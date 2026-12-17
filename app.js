@@ -19,6 +19,21 @@ function migrar(s) {
   if ((s.version || 0) < 3) rutina.forEach(d => d.ejercicios.forEach(x => { x.r = [6, 8]; x.d = Math.max(x.d, 90); }));
   // v4: descanso máximo 2 min (en máquinas basta).
   if ((s.version || 0) < 4) rutina.forEach(d => d.ejercicios.forEach(x => { x.d = Math.min(x.d, 120); }));
+  // v7: un entreno ya empezado adopta el orden/ejercicios actuales de su día (conserva lo hecho).
+  if ((s.version || 0) < 7 && s.activa) {
+    const d = rutina.find(x => x.id === s.activa.rutina);
+    if (d) {
+      const viejos = s.activa.items, usados = new Set();
+      const nuevos = d.ejercicios.map(x => {
+        const k = viejos.findIndex((it, i) => !usados.has(i) && it.ej === x.ej);
+        if (k >= 0) { usados.add(k); return viejos[k]; }
+        const o = (CATALOGO.find(e => e.id === x.ej) || {}).ori;
+        return { ...clone(x), sets: Array.from({ length: x.s }, () => ({ kg: o ?? '', reps: '', hecho: false, ant: '—', ph: x.r[1] })) };
+      });
+      viejos.forEach((it, i) => { if (!usados.has(i) && it.sets.some(z => z.hecho)) nuevos.push(it); }); // lo ya hecho nunca se pierde
+      s.activa.items = nuevos;
+    }
+  }
   // v6: día A alternando pecho y tríceps.
   if ((s.version || 0) < 6) { const A = rutina.find(d => d.id === 'A'), nA = RUTINA_INICIAL.find(d => d.id === 'A'); if (A && nA) A.ejercicios = clone(nA.ejercicios); }
   return Object.assign(s, { version: VERSION_RUTINA, propios: s.propios || [], rutina, siguiente: ok ? s.siguiente : 0, activa: ok ? s.activa : null });
@@ -79,6 +94,14 @@ function editarAjuste(id, luego) {
     $('#ajok', sh).onclick = () => { const v = i.value.trim(); if (v) S.ajustes[id] = v; else delete S.ajustes[id]; guardar(); cerrarHoja(); luego && luego(); };
   });
 }
+function videoBtn(id) { return ej(id).video ? `<button class="vbtn" data-video="${esc(id)}">▶ Cómo se hace</button>` : ''; }
+function verVideo(id) {
+  const e = ej(id), v = e.video;
+  hoja(`<div class="eyebrow">${esc(e.grupo)}</div><div class="t2" style="margin:6px 0 12px">${esc(e.nombre)}</div>
+    <div class="video ${e.vv ? 'vert' : ''}"><iframe src="https://www.youtube-nocookie.com/embed/${v}?autoplay=1&mute=1&playsinline=1&rel=0&loop=1&playlist=${v}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
+    <a class="btn sec2" style="margin-top:12px;text-decoration:none" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener">Abrir en YouTube</a>`);
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-video]'); if (b) { e.stopPropagation(); verVideo(b.dataset.video); } }, true);
 function toast(m) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); }
 
 // ================= Progresión =================
@@ -186,7 +209,7 @@ function vEntreno() {
     const e = ej(it.ej), sg = sugerencia(it, a.fecha), ok = it.sets.every(s => s.hecho);
     h += `<div class="ej ${ok ? 'hecho' : ''}"><div class="cab" data-info="${esc(it.ej)}">${foto(it.ej, 'g')}<div class="sp"><div class="t3">${esc(e.nombre)}</div>
         <div class="objetivo"><span class="chip">${it.sets.length} series × ${it.r[1]} reps</span><span class="chip">${tdesc(it.d)} entre series</span></div></div></div>
-      ${ajusteHTML(it.ej)}
+      <div class="row" style="gap:8px;flex-wrap:wrap">${videoBtn(it.ej)}${ajusteHTML(it.ej)}</div>
       <div class="consejo">${sg.sube ? SVG.flecha : SVG.rayo}<span>${sg.txt}</span></div>
       <div class="tabla"><div class="h">Serie</div><div class="h">Anterior</div><div class="h">Kg</div><div class="h">Reps</div><div></div>
       ${it.sets.map((s, j) => `<div class="n">${j + 1}</div><div class="ant">${s.ant || '—'}</div>
@@ -331,7 +354,7 @@ function ficha(id) {
   }
   const best = l.flatMap(x => x.sets).reduce((a, s) => Math.max(a, e1rm(s)), 0);
   hoja(`<div class="fotogrande">${e.img ? `<img src="fotos/${e.img}" alt="">` : ''}</div>
-    <div class="eyebrow">${esc(e.grupo)} · ${esc(e.tipo)}</div><div class="titulo" style="font-size:32px;margin:4px 0 12px">${esc(e.nombre)}</div><div style="margin:-4px 0 14px">${ajusteHTML(id)}</div>
+    <div class="eyebrow">${esc(e.grupo)} · ${esc(e.tipo)}</div><div class="titulo" style="font-size:32px;margin:4px 0 12px">${esc(e.nombre)}</div><div class="row" style="margin:-4px 0 14px;gap:8px;flex-wrap:wrap">${videoBtn(id)}${ajusteHTML(id)}</div>
     ${l.length ? `<div class="meta" style="margin:0 0 6px"><div><b>${kg(Math.max(...pts))}</b><span>máx kg</span></div><div><b>${kg(Math.round(best * 2) / 2)}</b><span>1RM estimado</span></div><div><b>${l.length}</b><span>sesiones</span></div></div>${svg}
       <div class="lista">${l.slice().reverse().map(x => `<div class="it"><span class="mut sm" style="width:52px">${fcorta(x.fecha)}</span><span class="sp sm">${x.sets.map(s => `<b>${kg(s.kg)}</b>×${s.reps}`).join(' · ')}</span></div>`).join('')}</div>`
       : `<p class="mut">Todavía no lo has hecho.${e.ori ? ` Peso orientativo para empezar: <b class="lima">${kg(e.ori)} kg</b>${e.tipo === 'Discos' ? ' (total de discos)' : ''}.` : ''}</p>`}`);

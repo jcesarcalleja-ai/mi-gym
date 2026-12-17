@@ -1,6 +1,7 @@
 // Catálogo sacado del vídeo de la app del gimnasio: solo máquinas, poleas y multipower de torso.
 // Generado desde catalogo.tsv. inc = incremento de peso (kg). ori = peso orientativo para 8 reps (discos: total cargado), ajustado a 1,88 m y 83 kg.
-const VERSION_RUTINA = 6;
+// video = YouTube corto de técnica en español; vv = vertical (Short).
+const VERSION_RUTINA = 7;
 const CATALOGO = [
 {
 "id": "pecho_egym",
@@ -9,7 +10,9 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "pecho_egym.jpg",
-"ori": 45.0
+"ori": 45.0,
+"video": "d-gwsl5BlMQ",
+"vv": false
 },
 {
 "id": "pecho_maq",
@@ -18,7 +21,9 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "pecho_maq.jpg",
-"ori": 50.0
+"ori": 50.0,
+"video": "d-gwsl5BlMQ",
+"vv": false
 },
 {
 "id": "pecho_inc_maq",
@@ -27,7 +32,9 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "pecho_inc_maq.jpg",
-"ori": 37.5
+"ori": 37.5,
+"video": "zB6e9axbDlc",
+"vv": true
 },
 {
 "id": "pecho_martillo",
@@ -36,7 +43,9 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "pecho_martillo.jpg",
-"ori": 50.0
+"ori": 50.0,
+"video": "AY7TVgUDd3g",
+"vv": true
 },
 {
 "id": "pecho_plate",
@@ -45,7 +54,9 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "pecho_plate.jpg",
-"ori": 45.0
+"ori": 45.0,
+"video": "iOP8y1tsvdM",
+"vv": true
 },
 {
 "id": "pecho_cerrado",
@@ -54,7 +65,9 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "pecho_cerrado.jpg",
-"ori": 32.5
+"ori": 32.5,
+"video": "02LN7Ccu6RU",
+"vv": true
 },
 {
 "id": "pecho_alt",
@@ -63,7 +76,9 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "pecho_alt.jpg",
-"ori": 45.0
+"ori": 45.0,
+"video": "Lbqu3Qt9-Kg",
+"vv": true
 },
 {
 "id": "banca_mp",
@@ -72,7 +87,9 @@ const CATALOGO = [
 "tipo": "Multipower",
 "inc": 2.5,
 "img": "banca_mp.jpg",
-"ori": 55.0
+"ori": 55.0,
+"video": "lKaGR8I0Syg",
+"vv": true
 },
 {
 "id": "inclinado_mp",
@@ -81,7 +98,9 @@ const CATALOGO = [
 "tipo": "Multipower",
 "inc": 2.5,
 "img": "inclinado_mp.jpg",
-"ori": 45.0
+"ori": 45.0,
+"video": "mUz3jOGyN_c",
+"vv": true
 },
 {
 "id": "declinado_mp",
@@ -90,7 +109,9 @@ const CATALOGO = [
 "tipo": "Multipower",
 "inc": 2.5,
 "img": "declinado_mp.jpg",
-"ori": 55.0
+"ori": 55.0,
+"video": "cJYRrM5cpbo",
+"vv": true
 },
 {
 "id": "mariposa",
@@ -99,7 +120,9 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "mariposa.jpg",
-"ori": 37.5
+"ori": 37.5,
+"video": "kbKQrwu-oZw",
+"vv": true
 },
 {
 "id": "mariposa_egym",
@@ -108,7 +131,9 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "mariposa_egym.jpg",
-"ori": 37.5
+"ori": 37.5,
+"video": "ZQC6fsWBGcY",
+"vv": true
 },
 {
 "id": "cruce_alta",
@@ -117,7 +142,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "cruce_alta.jpg",
-"ori": 12.5
+"ori": 12.5,
+"video": "QEW6RO0O-ak",
+"vv": true
 },
 {
 "id": "cruce_baja",
@@ -126,7 +153,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "cruce_baja.jpg",
-"ori": 10.0
+"ori": 10.0,
+"video": "oUEdlT7G0Uc",
+"vv": true
 },
 {
 "id": "press_polea",
@@ -135,7 +164,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "press_polea.jpg",
-"ori": 17.5
+"ori": 17.5,
+"video": "eoBkLu7pDRo",
+"vv": true
 },
 {
 "id": "cruce_plate",
@@ -144,7 +175,9 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "cruce_plate.jpg",
-"ori": 32.5
+"ori": 32.5,
+"video": "QHrIO139sWc",
+"vv": true
 },
 {
 "id": "jalon",
@@ -153,7 +186,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 5.0,
 "img": "jalon.jpg",
-"ori": 55.0
+"ori": 55.0,
+"video": "kpG7Y97DjZg",
+"vv": true
 },
 {
 "id": "jalon_supino",
@@ -162,7 +197,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 5.0,
 "img": "jalon_supino.jpg",
-"ori": 55.0
+"ori": 55.0,
+"video": "wnqlYRu1hHk",
+"vv": true
 },
 {
 "id": "jalon_maq",
@@ -171,7 +208,9 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "jalon_maq.jpg",
-"ori": 55.0
+"ori": 55.0,
+"video": "7vf281usCGs",
+"vv": true
 },
 {
 "id": "jalon_egym",
@@ -180,7 +219,9 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "jalon_egym.jpg",
-"ori": 50.0
+"ori": 50.0,
+"video": "W2x6zP9k7SM",
+"vv": true
 },
 {
 "id": "jalon_uni",
@@ -189,7 +230,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "jalon_uni.jpg",
-"ori": 25.0
+"ori": 25.0,
+"video": "dZ_8fdr4fyM",
+"vv": true
 },
 {
 "id": "jalon_uni_maq",
@@ -198,7 +241,9 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "jalon_uni_maq.jpg",
-"ori": 27.5
+"ori": 27.5,
+"video": "XiBlVI1Cm6s",
+"vv": true
 },
 {
 "id": "dominadas_asist",
@@ -208,7 +253,9 @@ const CATALOGO = [
 "inc": 5.0,
 "img": "dominadas_asist.jpg",
 "asistida": true,
-"ori": 32.5
+"ori": 32.5,
+"video": "gkbMyzclOjc",
+"vv": false
 },
 {
 "id": "remo_polea",
@@ -217,7 +264,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 5.0,
 "img": "remo_polea.jpg",
-"ori": 55.0
+"ori": 55.0,
+"video": "6tLHc_MzXpc",
+"vv": true
 },
 {
 "id": "remo_maq",
@@ -226,7 +275,9 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "remo_maq.jpg",
-"ori": 50.0
+"ori": 50.0,
+"video": "f-erDgYjlzQ",
+"vv": true
 },
 {
 "id": "remo_freemo",
@@ -235,7 +286,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "remo_freemo.jpg",
-"ori": 45.0
+"ori": 45.0,
+"video": "NI569qP8ykU",
+"vv": true
 },
 {
 "id": "remo_uni_maq",
@@ -244,7 +297,9 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "remo_uni_maq.jpg",
-"ori": 27.5
+"ori": 27.5,
+"video": "Q-xjSatXUV4",
+"vv": true
 },
 {
 "id": "remo_martillo",
@@ -253,7 +308,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 5.0,
 "img": "remo_martillo.jpg",
-"ori": 50.0
+"ori": 50.0,
+"video": "IoYs1QwBN_Q",
+"vv": true
 },
 {
 "id": "remo_uni_polea",
@@ -262,7 +319,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "remo_uni_polea.jpg",
-"ori": 25.0
+"ori": 25.0,
+"video": "S4GJ5PRbS5o",
+"vv": true
 },
 {
 "id": "remo_alto_plate",
@@ -271,7 +330,9 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "remo_alto_plate.jpg",
-"ori": 45.0
+"ori": 45.0,
+"video": "4ukQamKK9R4",
+"vv": true
 },
 {
 "id": "remo_plate",
@@ -280,7 +341,9 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "remo_plate.jpg",
-"ori": 45.0
+"ori": 45.0,
+"video": "ITh9Y3rifDw",
+"vv": true
 },
 {
 "id": "remo_egym",
@@ -289,7 +352,9 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "remo_egym.jpg",
-"ori": 50.0
+"ori": 50.0,
+"video": "VWyhefUKTp4",
+"vv": false
 },
 {
 "id": "pullover_maq",
@@ -298,7 +363,9 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "pullover_maq.jpg",
-"ori": 37.5
+"ori": 37.5,
+"video": "7gjRvxwsnEA",
+"vv": true
 },
 {
 "id": "pullover_polea",
@@ -307,7 +374,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "pullover_polea.jpg",
-"ori": 22.5
+"ori": 22.5,
+"video": "dX5DHCZ-7p8",
+"vv": true
 },
 {
 "id": "pullover_plate",
@@ -316,7 +385,9 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "pullover_plate.jpg",
-"ori": 32.5
+"ori": 32.5,
+"video": "dVKE0yprN68",
+"vv": true
 },
 {
 "id": "hombro_egym",
@@ -325,7 +396,9 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "hombro_egym.jpg",
-"ori": 32.5
+"ori": 32.5,
+"video": "3WJHE7FsVGc",
+"vv": true
 },
 {
 "id": "hombro_plate",
@@ -334,7 +407,9 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "hombro_plate.jpg",
-"ori": 32.5
+"ori": 32.5,
+"video": "_4-Z7wuVwEA",
+"vv": true
 },
 {
 "id": "hombro_mp",
@@ -343,7 +418,9 @@ const CATALOGO = [
 "tipo": "Multipower",
 "inc": 2.5,
 "img": "hombro_mp.jpg",
-"ori": 32.5
+"ori": 32.5,
+"video": "CTyVMijnP3Q",
+"vv": true
 },
 {
 "id": "lateral_maq",
@@ -352,7 +429,9 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "lateral_maq.jpg",
-"ori": 22.5
+"ori": 22.5,
+"video": "x86Ei__uhIo",
+"vv": true
 },
 {
 "id": "lateral_polea",
@@ -361,7 +440,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 1.25,
 "img": "lateral_polea.jpg",
-"ori": 5.0
+"ori": 5.0,
+"video": "wi8D8YHRMlA",
+"vv": true
 },
 {
 "id": "pajaro_maq",
@@ -370,7 +451,9 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "pajaro_maq.jpg",
-"ori": 27.5
+"ori": 27.5,
+"video": "LLgkANwIKzk",
+"vv": true
 },
 {
 "id": "pajaro_egym",
@@ -379,7 +462,9 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "pajaro_egym.jpg",
-"ori": 27.5
+"ori": 27.5,
+"video": "fVsMvzjwUvg",
+"vv": true
 },
 {
 "id": "facepull",
@@ -388,7 +473,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "facepull.jpg",
-"ori": 22.5
+"ori": 22.5,
+"video": "-iPCIEEl_X4",
+"vv": true
 },
 {
 "id": "pajaro_polea",
@@ -397,7 +484,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 1.25,
 "img": "pajaro_polea.jpg",
-"ori": 5.0
+"ori": 5.0,
+"video": "HcmIaWUBBpo",
+"vv": true
 },
 {
 "id": "encogim_mp",
@@ -406,7 +495,9 @@ const CATALOGO = [
 "tipo": "Multipower",
 "inc": 5.0,
 "img": "encogim_mp.jpg",
-"ori": 65.0
+"ori": 65.0,
+"video": "TzPGjTzkxj4",
+"vv": true
 },
 {
 "id": "menton_mp",
@@ -415,7 +506,9 @@ const CATALOGO = [
 "tipo": "Multipower",
 "inc": 2.5,
 "img": "menton_mp.jpg",
-"ori": 32.5
+"ori": 32.5,
+"video": "kFEahSr6yWc",
+"vv": true
 },
 {
 "id": "frontal_polea",
@@ -424,7 +517,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "frontal_polea.jpg",
-"ori": 10.0
+"ori": 10.0,
+"video": "wZkYRJm9N94",
+"vv": true
 },
 {
 "id": "curl_egym",
@@ -433,7 +528,9 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "curl_egym.jpg",
-"ori": 22.5
+"ori": 22.5,
+"video": "rQBUFxeAVZI",
+"vv": true
 },
 {
 "id": "curl_maq",
@@ -442,7 +539,9 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "curl_maq.jpg",
-"ori": 27.5
+"ori": 27.5,
+"video": "6ssvLqc05_E",
+"vv": true
 },
 {
 "id": "curl_pred_maq",
@@ -451,7 +550,9 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "curl_pred_maq.jpg",
-"ori": 27.5
+"ori": 27.5,
+"video": "uKFasGZJGb8",
+"vv": true
 },
 {
 "id": "curl_plate",
@@ -460,7 +561,9 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "curl_plate.jpg",
-"ori": 22.5
+"ori": 22.5,
+"video": "uKFasGZJGb8",
+"vv": true
 },
 {
 "id": "curl_polea",
@@ -469,7 +572,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "curl_polea.jpg",
-"ori": 22.5
+"ori": 22.5,
+"video": "D12CWwH7-X4",
+"vv": true
 },
 {
 "id": "curl_martillo",
@@ -478,7 +583,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "curl_martillo.jpg",
-"ori": 22.5
+"ori": 22.5,
+"video": "kiq_crHl4zw",
+"vv": true
 },
 {
 "id": "curl_bayesian",
@@ -487,7 +594,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 1.25,
 "img": "curl_bayesian.jpg",
-"ori": 7.5
+"ori": 7.5,
+"video": "X_pKGbuONzE",
+"vv": true
 },
 {
 "id": "curl_cristo",
@@ -496,7 +605,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 1.25,
 "img": "curl_cristo.jpg",
-"ori": 5.0
+"ori": 5.0,
+"video": "M7oJRjKHO6c",
+"vv": true
 },
 {
 "id": "curl_freemo",
@@ -505,7 +616,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "curl_freemo.jpg",
-"ori": 17.5
+"ori": 17.5,
+"video": "vDnOrc_bZKM",
+"vv": true
 },
 {
 "id": "triceps_egym",
@@ -514,7 +627,9 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "triceps_egym.jpg",
-"ori": 32.5
+"ori": 32.5,
+"video": "-tnYdPDikMw",
+"vv": false
 },
 {
 "id": "triceps_maq",
@@ -523,7 +638,9 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "triceps_maq.jpg",
-"ori": 32.5
+"ori": 32.5,
+"video": "4W31U8tTVAg",
+"vv": false
 },
 {
 "id": "triceps_cuerda",
@@ -532,7 +649,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "triceps_cuerda.jpg",
-"ori": 25.0
+"ori": 25.0,
+"video": "qdRDkVqVeOY",
+"vv": true
 },
 {
 "id": "frances_polea",
@@ -541,7 +660,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "frances_polea.jpg",
-"ori": 20.0
+"ori": 20.0,
+"video": "eFuMilqY3Kw",
+"vv": true
 },
 {
 "id": "triceps_uni",
@@ -550,7 +671,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 1.25,
 "img": "triceps_uni.jpg",
-"ori": 7.5
+"ori": 7.5,
+"video": "me9suJxPrRY",
+"vv": true
 },
 {
 "id": "frances_maq",
@@ -559,7 +682,9 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "frances_maq.jpg",
-"ori": 27.5
+"ori": 27.5,
+"video": "SfG5hJBMGLo",
+"vv": true
 },
 {
 "id": "triceps_sentado",
@@ -568,7 +693,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "triceps_sentado.jpg",
-"ori": 22.5
+"ori": 22.5,
+"video": "lc3x6Y0AVpQ",
+"vv": true
 },
 {
 "id": "abs_egym",
@@ -577,7 +704,9 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "abs_egym.jpg",
-"ori": 32.5
+"ori": 32.5,
+"video": "l98-SYsMO0s",
+"vv": true
 },
 {
 "id": "abs_maq",
@@ -586,7 +715,9 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "abs_maq.jpg",
-"ori": 32.5
+"ori": 32.5,
+"video": "_zXC8F5np_k",
+"vv": true
 },
 {
 "id": "abs_plate",
@@ -595,7 +726,9 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "abs_plate.jpg",
-"ori": 22.5
+"ori": 22.5,
+"video": "pvqkfpYzixE",
+"vv": true
 },
 {
 "id": "abs_polea",
@@ -604,7 +737,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "abs_polea.jpg",
-"ori": 32.5
+"ori": 32.5,
+"video": "p-kdPTKDgNs",
+"vv": true
 },
 {
 "id": "oblicuos_polea",
@@ -613,7 +748,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "oblicuos_polea.jpg",
-"ori": 17.5
+"ori": 17.5,
+"video": "kx287weiot8",
+"vv": true
 },
 {
 "id": "rotador_egym",
@@ -622,7 +759,9 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "rotador_egym.jpg",
-"ori": 27.5
+"ori": 27.5,
+"video": "DBhhZ9oyb5A",
+"vv": true
 },
 {
 "id": "rotacion_polea",
@@ -631,7 +770,9 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "rotacion_polea.jpg",
-"ori": 17.5
+"ori": 17.5,
+"video": "KHVk3mGld4g",
+"vv": true
 }
 ];
 // s = series, r = [mín, máx] reps, d = descanso (s). Todo a 6-8 reps (objetivo 8), petición del usuario.
