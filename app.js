@@ -8,6 +8,10 @@ function cargar() {
 }
 // Si cambia el catálogo, conserva historial y marcas pero pone la rutina nueva.
 function migrar(s) {
+  // Máquinas que no hay en el gimnasio -> su sustituta (también en un entreno a medias si aún no se hizo ninguna serie).
+  const QUITADAS = { fondos_maq: 'triceps_plate' };
+  (s.rutina || []).forEach(d => d.ejercicios.forEach(x => { if (QUITADAS[x.ej]) x.ej = QUITADAS[x.ej]; }));
+  if (s.activa) s.activa.items.forEach(it => { if (QUITADAS[it.ej] && !it.sets.some(z => z.hecho)) { it.ej = QUITADAS[it.ej]; const o = (CATALOGO.find(e => e.id === it.ej) || {}).ori; it.sets.forEach(z => { z.kg = o ?? ''; z.ant = '—'; }); } });
   const ids = new Set(CATALOGO.map(e => e.id).concat((s.propios || []).map(e => e.id)));
   const ok = s.rutina.every(d => d.ejercicios.every(x => ids.has(x.ej)));
   const rutina = ok ? s.rutina : clone(RUTINA_INICIAL);
