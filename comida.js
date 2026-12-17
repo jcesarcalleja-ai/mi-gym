@@ -79,14 +79,18 @@ function anadirComida(luego, momento) {
 function vComida() {
   const o = objetivos(), l = comidasHoy(), s = sumar(l);
   let h = cabecera('Nutrición · ' + o.plan.nombre, 'Comida');
-  h += `<div class="card">${resumenMacros(s, o)}<div class="consejo" style="margin-top:16px">${ic('idea', 16)}<span>${consejoComida(s, o)}</span></div></div>`;
+  // Un solo consejo para el día: el de la última comida analizada (ya cuenta todo lo comido); si no hay, el cálculo de lo que falta
+  const ultimo = l.slice().sort((a, b) => (a.h || '') < (b.h || '') ? -1 : 1).reverse().find(c => c.consejo);
+  h += `<div class="card">${resumenMacros(s, o)}</div>
+    <div class="card" style="margin-top:12px"><div class="row" style="gap:8px;margin-bottom:6px"><span class="lima">${ic('idea', 18)}</span><span class="t3">Para hoy</span>${ultimo ? `<span class="mut xs sp" style="text-align:right">tras ${esc(nombreMomento(momentoDe(ultimo)).toLowerCase())}</span>` : ''}</div>
+    <div class="sm" style="color:var(--sec);line-height:1.5">${ultimo ? esc(ultimo.consejo) : consejoComida(s, o)}</div></div>`;
   MOMENTOS.forEach(([k, n, icono]) => {
     const it = l.map((c, i) => ({ c, i })).filter(x => momentoDe(x.c) === k), sm = sumar(it.map(x => x.c));
     h += `<div class="momento" style="margin-top:12px"><div class="momento-h"><span class="icono">${ic(icono, 18)}</span><div class="sp"><div class="t3">${n}</div><div class="mut xs">${it.length ? `${sm.kcal} kcal · ${sm.p} g proteína` : k === 'picoteo' ? 'Lo que tomes entre horas' : 'Sin registrar'}</div></div>
       <button class="mini ${it.length ? '' : 'l'}" data-add="${k}">${ic('mas', 16)}${it.length ? 'Más' : 'Añadir'}</button></div>
       ${it.map(({ c, i }) => `<div class="plato">${c.foto ? `<img src="${c.foto}" alt="">` : `<span class="ph">${ic('comida', 20)}</span>`}<div class="sp"><div class="t3" style="font-size:15px">${esc(c.n)}</div>
         <div class="xs mut" style="margin-top:2px">${c.h ? c.h + ' · ' : ''}${c.kcal} kcal · <span style="color:var(--prot)">P ${c.p}</span> · <span style="color:var(--carb)">C ${c.carb || 0}</span> · <span style="color:var(--grasa)">G ${c.grasa || 0}</span></div>
-        ${c.consejo ? `<div class="xs" style="margin-top:6px;color:var(--sec)">${esc(c.consejo)}</div>` : ''}</div><button class="icono" data-delc="${i}" aria-label="Borrar" style="width:32px;height:32px">${ic('x', 16)}</button></div>`).join('')}</div>`;
+</div><button class="icono" data-delc="${i}" aria-label="Borrar" style="width:32px;height:32px">${ic('x', 16)}</button></div>`).join('')}</div>`;
   });
   // últimos 7 días
   const dias = Array.from({ length: 7 }, (_, i) => { const d = fdate(hoy()); d.setDate(d.getDate() - 6 + i); return fstr(d); });
