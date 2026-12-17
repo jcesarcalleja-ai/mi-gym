@@ -13,6 +13,8 @@ function migrar(s) {
   const rutina = ok ? s.rutina : clone(RUTINA_INICIAL);
   // v3: todo a 6-8 reps (objetivo 8) y accesorios con 90 s de descanso mínimo.
   if ((s.version || 0) < 3) rutina.forEach(d => d.ejercicios.forEach(x => { x.r = [6, 8]; x.d = Math.max(x.d, 90); }));
+  // v4: descanso máximo 2 min (en máquinas basta).
+  if ((s.version || 0) < 4) rutina.forEach(d => d.ejercicios.forEach(x => { x.d = Math.min(x.d, 120); }));
   return Object.assign(s, { version: VERSION_RUTINA, propios: s.propios || [], rutina, siguiente: ok ? s.siguiente : 0, activa: ok ? s.activa : null });
 }
 let S = cargar();
