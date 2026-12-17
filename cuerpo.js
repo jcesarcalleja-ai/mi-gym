@@ -91,8 +91,8 @@ async function preguntarIA(prompt, imagen, maxTokens, buscar) {
 // Reduce la foto para mandarla rápido (y una miniatura para guardar en el móvil).
 async function prepararFoto(file) {
   const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = URL.createObjectURL(file); });
-  const lado = (max) => { const e = Math.min(1, max / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * e); cv.height = Math.round(img.height * e); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.8); };
-  return { b64: lado(1024).split(',')[1], mini: lado(160) };
+  const lado = (max, q = 0.8) => { const e = Math.min(1, max / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * e); cv.height = Math.round(img.height * e); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', q); };
+  return { b64: lado(1024).split(',')[1], mini: lado(128, 0.6) };
 }
 
 // ---------- Pestaña Cuerpo ----------

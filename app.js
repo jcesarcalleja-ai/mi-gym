@@ -46,7 +46,20 @@ function migrar(s) {
 }
 let S = cargar();
 S.ajustes = S.ajustes || {}; // ajustes de cada máquina: { ejId: 'Asiento 5, respaldo 2' }
-function guardar() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('No se pudo guardar'); } }
+// Guardado a prueba de llenarse: Safari da ~5 MB por web. Las fotos de comida de más de 60 días se quitan
+// (se conservan los datos de la comida); si aun así no cabe, se liberan fotos de la más antigua a la más nueva.
+function limpiarFotos(dias) {
+  const lim = fdate(hoy()); lim.setDate(lim.getDate() - dias); const corte = fstr(lim); let n = 0;
+  Object.keys(S.comidas || {}).forEach(f => { if (f < corte) (S.comidas[f] || []).forEach(c => { if (c.foto) { delete c.foto; n++; } }); });
+  return n;
+}
+function guardar() {
+  for (const dias of [60, 30, 14, 7, 1, 0]) {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+    catch (e) { if (!limpiarFotos(dias) && dias === 0) break; }
+  }
+  toast('No se pudo guardar: exporta una copia en Ajustes'); return false;
+}
 guardar();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 

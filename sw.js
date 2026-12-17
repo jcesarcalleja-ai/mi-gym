@@ -10,6 +10,6 @@ self.addEventListener('fetch', e => {
   const propio = new URL(e.request.url).origin === location.origin;
   if (propio && e.request.url.includes('version.txt')) return; // siempre a la red
   e.respondWith(fetch(e.request, propio ? { cache: 'no-store' } : {})
-    .then(r => { if (r.ok) { const cp = r.clone(); caches.open(CV).then(c => c.put(e.request, cp)); } return r; })
+    .then(r => { if (r.ok || r.type === 'opaque') { const cp = r.clone(); caches.open(CV).then(c => c.put(e.request, cp)); } return r; })
     .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
 });
