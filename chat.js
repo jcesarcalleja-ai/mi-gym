@@ -35,6 +35,7 @@ Escribe tu respuesta normal. Después, SOLO si hace falta, añade al final estos
   {"tipo":"cambiar","dia":"A","ej":"id_actual","por":"id_nuevo","motivo":"..."}
   {"tipo":"anadir","dia":"A","ej":"id","s":n,"r0":n,"r1":n,"d":segundos,"pos":indice,"motivo":"..."}
   {"tipo":"quitar","dia":"A","ej":"id","motivo":"..."}
+  {"tipo":"objetivo","modo":"definicion|recomposicion|volumen","kcal":n_opcional,"motivo":"..."}  (objetivo de comida; kcal solo si quieres fijar una cifra concreta)
   SI ESTÁ ENTRENANDO AHORA (ver ENTRENO EN CURSO) y lo que pide es para la sesión de hoy, usa estos (cambian solo el entreno en curso, no el plan):
   {"tipo":"ahora_peso","ej":"id","kg":n,"motivo":"..."}   (peso para las series que le quedan de ese ejercicio)
   {"tipo":"ahora_series","ej":"id","s":n,"motivo":"..."}  (total de series de ese ejercicio hoy)

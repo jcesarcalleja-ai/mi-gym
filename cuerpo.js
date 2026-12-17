@@ -17,8 +17,15 @@ function tmb() {
 }
 // Objetivo: mantenimiento = TMB × 1,55 (4 días de pesas + vida normal). Con >=20 % de grasa, recomposición
 // (comer lo que gastas: ganas músculo y pierdes grasa); 15-20 % volumen suave +200; <15 % volumen +300. Proteína 2 g/kg.
+// Modos: definicion (perder grasa, -500), recomposicion (mantener), volumen (+250). Si no hay modo, automático por % de grasa.
+const MODOS = { definicion: { extra: -500, nombre: 'Perder grasa', protKg: 2.2 }, recomposicion: { extra: 0, nombre: 'Recomposición', protKg: 2 }, volumen: { extra: 250, nombre: 'Ganar músculo', protKg: 2 } };
 function objetivos() {
-  const t = tmb(), g = ((S.cuerpo || []).filter(x => x.grasa).slice(-1)[0] || {}).grasa;
+  const t = tmb(), g = ((S.cuerpo || []).filter(x => x.grasa).slice(-1)[0] || {}).grasa, modo = S.perfil && MODOS[S.perfil.modo];
+  if (modo) {
+    const manual = +(S.perfil.kcalManual || 0), kcal = manual || Math.round((t.v * 1.55 + modo.extra) / 50) * 50;
+    const prot = Math.round(pesoActual() * modo.protKg / 5) * 5, grasa = Math.round(pesoActual() * 0.8 / 5) * 5;
+    return { kcal, prot, grasa, carb: Math.max(0, Math.round((kcal - prot * 4 - grasa * 9) / 4 / 5) * 5), tmb: t, plan: { extra: manual ? kcal - Math.round(t.v * 1.55) : modo.extra, nombre: modo.nombre, por: manual ? 'objetivo ajustado' : (g != null ? `${kg(g)} % de grasa` : 'elegido por ti') } };
+  }
   const plan = g == null ? { extra: 200, nombre: 'Volumen suave', por: 'sin dato de grasa' } : g >= 20 ? { extra: 0, nombre: 'Recomposición', por: `${kg(g)} % de grasa` } : g >= 15 ? { extra: 200, nombre: 'Volumen suave', por: `${kg(g)} % de grasa` } : { extra: 300, nombre: 'Volumen limpio', por: `${kg(g)} % de grasa` };
   const kcal = Math.round((t.v * 1.55 + plan.extra) / 50) * 50, prot = Math.round(pesoActual() * 2 / 5) * 5, grasa = Math.round(pesoActual() * 0.9 / 5) * 5;
   return { kcal, prot, grasa, carb: Math.round((kcal - prot * 4 - grasa * 9) / 4 / 5) * 5, tmb: t, plan };

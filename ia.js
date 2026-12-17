@@ -17,7 +17,7 @@ function contextoIA() {
   const cat = catalogo().map(e => `${e.id}=${e.nombre} [${e.grupo}, ${e.tipo}]`).join('; ');
   const asist = Object.entries(S.dias).filter(([, x]) => x.estado === 'fui').map(([f]) => f).sort().slice(-12).join(', ') || 'ninguno';
   return `PERFIL: hombre, ${p.edad} años, ${p.altura} cm, ${kg(pesoActual())} kg. Entrena fuerza, objetivo 6-8 reps (top 8), SOLO máquinas, poleas y multipower, NADA de peso libre, NADA de pierna. Sesiones de 1 h - 1 h 15. Le gusta alternar grupos (pecho, tríceps, pecho, tríceps...). En discos y multipower los kg son solo discos, sin la barra.
-OBJETIVO NUTRICIÓN: ${o.plan.nombre}, ${o.kcal} kcal y ${o.prot} g proteína al día.
+OBJETIVO NUTRICIÓN: ${o.plan.nombre}, ${o.kcal} kcal y ${o.prot} g proteína al día (gasto estimado ${Math.round(o.tmb.v * 1.55)} kcal; metabolismo basal ${o.tmb.v}).
 RUTINA (rota A, B, C, D; próximo: día ${proximo().id}):
 ${rutina}
 ÚLTIMAS SESIONES POR EJERCICIO:
@@ -44,6 +44,7 @@ const itemActivo = id => S.activa ? S.activa.items.find(x => x.ej === id) : null
 const pendientes = it => it.sets.filter(s => !s.hecho);
 function validoCambio(c) {
   if (!c || !c.tipo) return false;
+  if (c.tipo === 'objetivo') return !!MODOS[c.modo] && (!c.kcal || (+c.kcal > 1200 && +c.kcal < 5000));
   if (c.tipo.startsWith('ahora_')) {
     const it = itemActivo(c.ej); if (!it) return false;
     if (c.tipo === 'ahora_peso') return +c.kg >= 0 && pendientes(it).length > 0;
@@ -68,6 +69,7 @@ function textoCambio(c) {
     cambiar: () => `${esc(nombreDia(c.dia))}: ${n(c.ej)} → <b>${n(c.por)}</b>`,
     anadir: () => `${esc(nombreDia(c.dia))}: añadir <b>${n(c.ej)}</b> ${c.s || 3} × ${c.r0 || 6}-${c.r1 || 8}`,
     quitar: () => `${esc(nombreDia(c.dia))}: quitar <b>${n(c.ej)}</b>`,
+    objetivo: () => `Objetivo de comida: <b>${MODOS[c.modo].nombre}</b>${c.kcal ? ` · ${c.kcal} kcal` : ''}`,
     ahora_peso: () => `Ahora · ${n(c.ej)}: series que quedan a <b>${kg(+c.kg)} kg</b>`,
     ahora_series: () => `Ahora · ${n(c.ej)}: <b>${c.s} series</b> en total`,
     ahora_cambiar: () => `Ahora · ${n(c.ej)} → <b>${n(c.por)}</b>`,
@@ -76,6 +78,7 @@ function textoCambio(c) {
 }
 function aplicarCambio(c) {
   if (c.tipo === 'peso') { S.proxPeso = S.proxPeso || {}; S.proxPeso[c.ej] = +c.kg; return; }
+  if (c.tipo === 'objetivo') { S.perfil = Object.assign(S.perfil || {}, { modo: c.modo, kcalManual: +c.kcal || 0 }); return; }
   if (c.tipo.startsWith('ahora_')) { // solo el entreno de hoy; el plan no se toca
     const a = S.activa, it = itemActivo(c.ej);
     if (c.tipo === 'ahora_peso') pendientes(it).forEach(s => { s.kg = +c.kg; });

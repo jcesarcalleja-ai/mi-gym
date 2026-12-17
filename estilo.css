@@ -457,3 +457,8 @@ nav button svg{width:22px;height:22px}
 .mi.hecho{background:#0f0f11;border:1.5px solid #0f0f11;color:#9a9aa3}
 .mi.hecho .mi-ic{background:#d4f24a;color:#0b0b0c}
 .mi.hecho .mi-n{color:#f4f4f5}
+
+/* Pendiente */
+.pend{padding:4px 12px}
+.pend-it{display:flex;align-items:center;gap:8px;padding:10px 0}
+.pend-it+.pend-it{border-top:1px solid var(--sep)}

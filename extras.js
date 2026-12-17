@@ -213,3 +213,29 @@ function cablearCopia() {
   const a = $('#cpAhora'); if (a) a.onclick = async () => { await hacerCopia(true); render(); };
   const r = $('#cpRest'); if (r) r.onclick = restaurarCopia;
 }
+
+// ---------- Pendiente (avisos de tareas en Inicio) ----------
+function pendientesHoy() {
+  const f = hoy(), l = [], ocult = (S.avisosOcultos || {})[f] || [];
+  const add = (id, icono, txt, sub, accion) => { if (!ocult.includes(id)) l.push({ id, icono, txt, sub, accion }); };
+  if (tocaPrueba()) add('prueba', 'grafica', 'Prueba de composición', ultimaPrueba() ? `Toca repetirla (hace ${diasDesdePrueba()} días)` : 'Pídela en el gym: báscula de bioimpedancia', () => nuevaPrueba(render));
+  const ff = fechasFotos()[0], dFotos = ff ? Math.floor((fdate(f) - fdate(ff)) / 864e5) : null;
+  if (dFotos === null || dFotos >= perfil().cadaSemanas * 7) add('fotos', 'camara', 'Fotos de progreso', dFotos === null ? 'Frente, perfil y espalda para ver tu cambio' : `Las últimas son de hace ${dFotos} días`, () => anadirFotos(render));
+  const ps = pesosTodos(), pu = ps[ps.length - 1], dPeso = pu ? Math.floor((fdate(f) - fdate(pu.f)) / 864e5) : null;
+  if (dPeso === null || dPeso >= 3) add('peso', 'cuerpo', 'Pesarte', dPeso === null ? 'Apúntalo 2-3 veces por semana' : `Último pesaje hace ${dPeso} días`, () => apuntarPeso(render));
+  const h = new Date().getHours(), com = comidasHoy(), tiene = k => com.some(c => momentoDe(c) === k);
+  if (h >= 12 && !tiene('desayuno')) add('desayuno', 'sol', 'Apuntar el desayuno', 'Aún no lo has registrado hoy', () => anadirComida(render, 'desayuno'));
+  if (h >= 17 && !tiene('comida')) add('comida', 'comida', 'Apuntar la comida', 'Aún no la has registrado hoy', () => anadirComida(render, 'comida'));
+  if (h >= 23 && !tiene('cena')) add('cena', 'luna', 'Apuntar la cena', 'Aún no la has registrado hoy', () => anadirComida(render, 'cena'));
+  if (confCopia() && Date.now() - ultimaCopia() > 3 * 864e5) add('copia', 'aviso', 'Copia de seguridad', 'Hace más de 3 días de la última copia en Drive', async () => { await hacerCopia(true); render(); });
+  return l;
+}
+function tarjetaPendientes() {
+  const l = pendientesHoy(); if (!l.length) return '';
+  return `<div class="sec" style="margin-top:20px"><span class="t2">Pendiente</span><span class="mut">${l.length}</span></div><div class="card pend">${l.map(p => `<div class="pend-it"><button class="row sp" data-pend="${p.id}" style="text-align:left"><span class="icono" style="background:var(--acc-tint);color:var(--acc)">${ic(p.icono, 17)}</span><div class="sp"><div class="t3" style="font-size:14px">${p.txt}</div><div class="mut xs">${p.sub}</div></div></button><button class="icono" data-pendx="${p.id}" aria-label="Hoy no" title="Ocultar hoy" style="width:30px;height:30px">${ic('x', 14)}</button></div>`).join('')}</div>`;
+}
+function cablearPendientes() {
+  const l = pendientesHoy();
+  $$('[data-pend]').forEach(b => b.onclick = () => { const p = l.find(x => x.id === b.dataset.pend); if (p) p.accion(); });
+  $$('[data-pendx]').forEach(b => b.onclick = () => { const f = hoy(); S.avisosOcultos = { [f]: [...((S.avisosOcultos || {})[f] || []), b.dataset.pendx] }; guardar(); render(); });
+}

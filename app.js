@@ -34,6 +34,8 @@ function migrar(s) {
       s.activa.items = nuevos;
     }
   }
+  // v12: quiere quitarse la tripa -> objetivo "Perder grasa" (déficit de 500 kcal)
+  if ((s.version || 0) < 12) { s.perfil = s.perfil || {}; if (!s.perfil.modo) s.perfil.modo = 'definicion'; }
   // v11: la memoria se asocia a la conversación de la que salió (la actual, para lo ya apuntado)
   if ((s.version || 0) < 11 && (s.chat || []).length) { s.chatId = s.chatId || 'c1'; (s.memoria || []).forEach(m => { if (!m.chat) m.chat = s.chatId; }); }
   // v10: memoria permanente del entrenador; los cambios ya aceptados en el chat pasan al historial
@@ -507,11 +509,15 @@ function vAjustes() {
   h += seccionCopia();
   h += `<div class="sec"><span class="t2">Archivo de copia</span></div><div class="card"><p class="mut sm" style="margin-bottom:12px">Además de Drive, puedes guardar o cargar una copia como archivo.</p>
     <div class="row"><button class="btn sp" id="exp">Exportar</button><button class="btn sp" id="imp" style="margin:0">Importar</button></div><input type="file" id="fimp" accept="application/json,.json" hidden></div>
+    <div class="sec"><span class="t2">Objetivo de comida</span></div>
+    <div class="card"><div class="tabs" style="margin:0 0 10px">${Object.entries(MODOS).map(([k, m]) => `<button class="${(S.perfil || {}).modo === k ? 'on' : ''}" data-modo="${k}">${m.nombre}</button>`).join('')}</div>
+    <div class="mut xs">${(() => { const o = objetivos(); return `${o.kcal} kcal y ${o.prot} g de proteína al día · gastas unas ${Math.round(o.tmb.v * 1.55)} kcal`; })()}</div></div>
     <div class="sec"><span class="t2">Plan de entreno</span></div>
     <div class="card row"><div class="sp"><div class="t3">Objetivo semanal</div><div class="mut xs">Entrenos por semana para mantener la racha</div></div><button class="icono" id="objMenos">${ic('baja', 16)}</button><b class="peso" style="width:28px;text-align:center">${objetivoSemana()}</b><button class="icono" id="objMas">${ic('sube', 16)}</button></div>
     <button class="btn sec2" id="reset" style="margin-top:12px">Restaurar el plan inicial</button>`;
   $('#app').innerHTML = h;
   $('#verMem').onclick = verMemoria;
+  $$('[data-modo]').forEach(b => b.onclick = () => { S.perfil = Object.assign(S.perfil || {}, { modo: b.dataset.modo, kcalManual: 0 }); guardar(); vAjustes(); toast('Objetivo: ' + MODOS[b.dataset.modo].nombre); });
   cablearCopia();
   const objCambio = d => { S.perfil = Object.assign(S.perfil || {}, { objetivoSemanal: Math.min(7, Math.max(1, objetivoSemana() + d)) }); guardar(); vAjustes(); };
   $('#objMenos').onclick = () => objCambio(-1); $('#objMas').onclick = () => objCambio(1);
