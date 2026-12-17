@@ -1,7 +1,7 @@
 // Catálogo sacado del vídeo de la app del gimnasio: solo máquinas, poleas y multipower de torso.
-// Generado desde catalogo.tsv. inc = incremento de peso (kg). ori = peso orientativo para 8 reps (discos: total cargado), ajustado a 1,88 m y 83 kg.
+// Generado desde catalogo.tsv. inc = incremento de peso (kg). ori = peso orientativo para 8 reps (discos y multipower: total de discos SIN la barra), ajustado a 1,88 m y 83 kg. aj = ajuste sugerido de la máquina.
 // video = YouTube corto de técnica en español; vv = vertical (Short).
-const VERSION_RUTINA = 7;
+const VERSION_RUTINA = 8;
 const CATALOGO = [
 {
 "id": "pecho_egym",
@@ -12,7 +12,8 @@ const CATALOGO = [
 "img": "pecho_egym.jpg",
 "ori": 45.0,
 "video": "d-gwsl5BlMQ",
-"vv": false
+"vv": false,
+"aj": "Asiento: agarres a mitad del pecho"
 },
 {
 "id": "pecho_maq",
@@ -23,7 +24,8 @@ const CATALOGO = [
 "img": "pecho_maq.jpg",
 "ori": 50.0,
 "video": "d-gwsl5BlMQ",
-"vv": false
+"vv": false,
+"aj": "Asiento: agarres a la altura de mitad del pecho"
 },
 {
 "id": "pecho_inc_maq",
@@ -52,7 +54,7 @@ const CATALOGO = [
 "nombre": "Press de pecho de pie (discos)",
 "grupo": "Pecho",
 "tipo": "Discos",
-"inc": 2.5,
+"inc": 5,
 "img": "pecho_plate.jpg",
 "ori": 45.0,
 "video": "iOP8y1tsvdM",
@@ -63,7 +65,7 @@ const CATALOGO = [
 "nombre": "Press de pecho cerrado (discos)",
 "grupo": "Pecho",
 "tipo": "Discos",
-"inc": 2.5,
+"inc": 5,
 "img": "pecho_cerrado.jpg",
 "ori": 32.5,
 "video": "02LN7Ccu6RU",
@@ -74,7 +76,7 @@ const CATALOGO = [
 "nombre": "Press de banca alterno (discos)",
 "grupo": "Pecho",
 "tipo": "Discos",
-"inc": 2.5,
+"inc": 5,
 "img": "pecho_alt.jpg",
 "ori": 45.0,
 "video": "Lbqu3Qt9-Kg",
@@ -85,33 +87,36 @@ const CATALOGO = [
 "nombre": "Press de banca en multipower",
 "grupo": "Pecho",
 "tipo": "Multipower",
-"inc": 2.5,
+"inc": 5,
 "img": "banca_mp.jpg",
-"ori": 55.0,
+"ori": 40,
 "video": "lKaGR8I0Syg",
-"vv": true
+"vv": true,
+"aj": "Banco plano; la barra baja a mitad del pecho"
 },
 {
 "id": "inclinado_mp",
 "nombre": "Press inclinado en multipower",
 "grupo": "Pecho",
 "tipo": "Multipower",
-"inc": 2.5,
+"inc": 5,
 "img": "inclinado_mp.jpg",
-"ori": 45.0,
+"ori": 30,
 "video": "mUz3jOGyN_c",
-"vv": true
+"vv": true,
+"aj": "Banco a 30° (2ª-3ª muesca desde plano)"
 },
 {
 "id": "declinado_mp",
 "nombre": "Press declinado en multipower",
 "grupo": "Pecho",
 "tipo": "Multipower",
-"inc": 2.5,
+"inc": 5,
 "img": "declinado_mp.jpg",
-"ori": 55.0,
+"ori": 40,
 "video": "cJYRrM5cpbo",
-"vv": true
+"vv": true,
+"aj": "Banco declinado unos 15-20°"
 },
 {
 "id": "mariposa",
@@ -122,7 +127,8 @@ const CATALOGO = [
 "img": "mariposa.jpg",
 "ori": 37.5,
 "video": "kbKQrwu-oZw",
-"vv": true
+"vv": true,
+"aj": "Asiento: agarres a la altura del pecho, codos algo por debajo del hombro"
 },
 {
 "id": "mariposa_egym",
@@ -173,7 +179,7 @@ const CATALOGO = [
 "nombre": "Cruce de pecho (discos)",
 "grupo": "Pecho",
 "tipo": "Discos",
-"inc": 2.5,
+"inc": 5,
 "img": "cruce_plate.jpg",
 "ori": 32.5,
 "video": "QHrIO139sWc",
@@ -188,7 +194,8 @@ const CATALOGO = [
 "img": "jalon.jpg",
 "ori": 55.0,
 "video": "kpG7Y97DjZg",
-"vv": true
+"vv": true,
+"aj": "Rodillos ajustados sobre los muslos"
 },
 {
 "id": "jalon_supino",
@@ -328,7 +335,7 @@ const CATALOGO = [
 "nombre": "Remo alto (discos)",
 "grupo": "Espalda",
 "tipo": "Discos",
-"inc": 2.5,
+"inc": 5,
 "img": "remo_alto_plate.jpg",
 "ori": 45.0,
 "video": "4ukQamKK9R4",
@@ -339,7 +346,7 @@ const CATALOGO = [
 "nombre": "Remo con apoyo de pecho (discos)",
 "grupo": "Espalda",
 "tipo": "Discos",
-"inc": 2.5,
+"inc": 5,
 "img": "remo_plate.jpg",
 "ori": 45.0,
 "video": "ITh9Y3rifDw",
@@ -383,7 +390,7 @@ const CATALOGO = [
 "nombre": "Pullover (discos)",
 "grupo": "Espalda",
 "tipo": "Discos",
-"inc": 2.5,
+"inc": 5,
 "img": "pullover_plate.jpg",
 "ori": 32.5,
 "video": "dVKE0yprN68",
@@ -405,22 +412,24 @@ const CATALOGO = [
 "nombre": "Press de hombro (discos)",
 "grupo": "Hombro",
 "tipo": "Discos",
-"inc": 2.5,
+"inc": 5,
 "img": "hombro_plate.jpg",
 "ori": 32.5,
 "video": "_4-Z7wuVwEA",
-"vv": true
+"vv": true,
+"aj": "Asiento: agarres a la altura de los hombros"
 },
 {
 "id": "hombro_mp",
 "nombre": "Press de hombros en multipower",
 "grupo": "Hombro",
 "tipo": "Multipower",
-"inc": 2.5,
+"inc": 5,
 "img": "hombro_mp.jpg",
-"ori": 32.5,
+"ori": 20,
 "video": "CTyVMijnP3Q",
-"vv": true
+"vv": true,
+"aj": "Respaldo casi vertical (80-90°); barra baja a la barbilla"
 },
 {
 "id": "lateral_maq",
@@ -431,7 +440,8 @@ const CATALOGO = [
 "img": "lateral_maq.jpg",
 "ori": 22.5,
 "video": "x86Ei__uhIo",
-"vv": true
+"vv": true,
+"aj": "Asiento: hombros alineados con el eje de giro"
 },
 {
 "id": "lateral_polea",
@@ -493,9 +503,9 @@ const CATALOGO = [
 "nombre": "Encogimientos en multipower",
 "grupo": "Hombro",
 "tipo": "Multipower",
-"inc": 5.0,
+"inc": 5,
 "img": "encogim_mp.jpg",
-"ori": 65.0,
+"ori": 50,
 "video": "TzPGjTzkxj4",
 "vv": true
 },
@@ -504,9 +514,9 @@ const CATALOGO = [
 "nombre": "Remo al mentón en multipower",
 "grupo": "Hombro",
 "tipo": "Multipower",
-"inc": 2.5,
+"inc": 5,
 "img": "menton_mp.jpg",
-"ori": 32.5,
+"ori": 20,
 "video": "kFEahSr6yWc",
 "vv": true
 },
@@ -559,11 +569,12 @@ const CATALOGO = [
 "nombre": "Curl predicador (discos)",
 "grupo": "Bíceps",
 "tipo": "Discos",
-"inc": 2.5,
+"inc": 5,
 "img": "curl_plate.jpg",
 "ori": 22.5,
 "video": "uKFasGZJGb8",
-"vv": true
+"vv": true,
+"aj": "Asiento: axilas apoyadas arriba del atril"
 },
 {
 "id": "curl_polea",
@@ -640,7 +651,8 @@ const CATALOGO = [
 "img": "triceps_maq.jpg",
 "ori": 32.5,
 "video": "4W31U8tTVAg",
-"vv": false
+"vv": false,
+"aj": "Asiento: agarres a la altura de las costillas bajas"
 },
 {
 "id": "triceps_cuerda",
@@ -724,7 +736,7 @@ const CATALOGO = [
 "nombre": "Crunch en máquina de discos",
 "grupo": "Abdomen",
 "tipo": "Discos",
-"inc": 2.5,
+"inc": 5,
 "img": "abs_plate.jpg",
 "ori": 22.5,
 "video": "pvqkfpYzixE",

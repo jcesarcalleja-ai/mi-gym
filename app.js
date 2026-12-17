@@ -81,12 +81,12 @@ function foto(id, cls = '') {
   return `<div class="foto ${cls}">${e.img ? `<img src="fotos/${e.img}" alt="" loading="lazy">` : `<div style="display:grid;place-items:center;height:100%">${SVG.maq}</div>`}</div>`;
 }
 function ajusteHTML(id) {
-  const t = S.ajustes[id];
-  return `<button class="ajuste ${t ? 'on' : ''}" data-ajuste="${esc(id)}">⚙️ ${t ? esc(t) : 'Apuntar asiento / ajustes'}</button>`;
+  const t = S.ajustes[id], sug = ej(id).aj;
+  return `<button class="ajuste ${t || sug ? 'on' : ''}" data-ajuste="${esc(id)}">⚙️ ${t ? esc(t) : sug ? esc(sug) : 'Apuntar asiento / ajustes'}</button>`;
 }
 function editarAjuste(id, luego) {
   hoja(`<div class="eyebrow">${esc(ej(id).nombre)}</div><div class="t2" style="margin:6px 0 12px">Ajustes de la máquina</div>
-    <input class="campo" id="aj" value="${esc(S.ajustes[id] || '')}" placeholder="Ej.: asiento 5, respaldo 2, agarre neutro" autocomplete="off">
+    <input class="campo" id="aj" value="${esc(S.ajustes[id] || ej(id).aj || '')}" placeholder="Ej.: asiento 5, respaldo 2, agarre neutro" autocomplete="off">
     <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:10px">${['Asiento ', 'Respaldo ', 'Rodillo ', 'Agarre neutro', 'Polea a la altura '].map(p => `<button class="chip" data-p="${p}">${p.trim()}</button>`).join('')}</div>
     <button class="btn pri" id="ajok" style="margin-top:14px">Guardar</button>`, null, sh => {
     const i = $('#aj', sh); setTimeout(() => i.focus(), 250);
@@ -113,17 +113,19 @@ function ultimo(id, antesDe) {
 function sugerencia(item, fecha) {
   const e = ej(item.ej), u = ultimo(item.ej, fecha);
   if (!u || !u.sets.length) return e.ori
-    ? { kg: e.ori, txt: `Peso orientativo: <b>${kg(e.ori)} kg</b>${e.tipo === 'Discos' ? ' (total de discos)' : ''}. Si sacas más de ${item.r[1]} fácil, sube; si no llegas a ${item.r[0]}, baja.` }
+    ? { kg: e.ori, txt: `Peso orientativo: <b>${kg(e.ori)} kg</b>${porLado(e, e.ori)}. Si sacas más de ${item.r[1]} fácil, sube; si no llegas a ${item.r[0]}, baja.` }
     : { kg: null, txt: `Primera vez: busca un peso con el que llegues <b>justo a ${item.r[1]} reps</b>.` };
   const base = Math.max(...u.sets.map(s => +s.kg || 0));
   const top = u.sets.filter(s => (+s.kg || 0) === base);
   if (top.length >= item.s && top.every(s => (+s.reps || 0) >= item.r[1])) {
     const n = e.asistida ? Math.max(0, base - e.inc) : base + e.inc;
-    return { kg: n, sube: true, txt: e.asistida ? `Quita asistencia: <b>${kg(n)} kg</b>` : `La última vez lo completaste todo. Hoy sube a <b>${kg(n)} kg</b>.` };
+    return { kg: n, sube: true, txt: e.asistida ? `Quita asistencia: <b>${kg(n)} kg</b>` : `La última vez lo completaste todo. Hoy sube a <b>${kg(n)} kg</b>${porLado(e, n)}.` };
   }
-  return { kg: base, txt: `Repite <b>${kg(base)} kg</b> y saca alguna rep más (objetivo ${item.r[1]}).` };
+  return { kg: base, txt: `Repite <b>${kg(base)} kg</b>${porLado(e, base)} y saca alguna rep más (objetivo ${item.r[1]}).` };
 }
 // Duración real: 45 s por serie + descansos entre series + 2 min por cambio de máquina + 10 min de calentamiento.
+const conDiscos = e => e.tipo === 'Discos' || e.tipo === 'Multipower';
+const porLado = (e, n) => conDiscos(e) && n ? ` (<b>${kg(n / 2)} kg por lado</b>, sin contar la barra)` : '';
 const tdesc = s => s % 60 ? `${Math.floor(s / 60)}:${pad(s % 60)} min` : `${s / 60} min`;
 const minutos = d => Math.round((d.ejercicios.reduce((a, x) => a + x.s * 45 + (x.s - 1) * x.d, 0) / 60 + d.ejercicios.length * 2 + 10) / 5) * 5;
 const grupos = d => [...new Set(d.ejercicios.map(x => ej(x.ej).grupo))];
@@ -357,7 +359,7 @@ function ficha(id) {
     <div class="eyebrow">${esc(e.grupo)} · ${esc(e.tipo)}</div><div class="titulo" style="font-size:32px;margin:4px 0 12px">${esc(e.nombre)}</div><div class="row" style="margin:-4px 0 14px;gap:8px;flex-wrap:wrap">${videoBtn(id)}${ajusteHTML(id)}</div>
     ${l.length ? `<div class="meta" style="margin:0 0 6px"><div><b>${kg(Math.max(...pts))}</b><span>máx kg</span></div><div><b>${kg(Math.round(best * 2) / 2)}</b><span>1RM estimado</span></div><div><b>${l.length}</b><span>sesiones</span></div></div>${svg}
       <div class="lista">${l.slice().reverse().map(x => `<div class="it"><span class="mut sm" style="width:52px">${fcorta(x.fecha)}</span><span class="sp sm">${x.sets.map(s => `<b>${kg(s.kg)}</b>×${s.reps}`).join(' · ')}</span></div>`).join('')}</div>`
-      : `<p class="mut">Todavía no lo has hecho.${e.ori ? ` Peso orientativo para empezar: <b class="lima">${kg(e.ori)} kg</b>${e.tipo === 'Discos' ? ' (total de discos)' : ''}.` : ''}</p>`}`);
+      : `<p class="mut">Todavía no lo has hecho.${e.ori ? ` Peso orientativo para empezar: <b class="lima">${kg(e.ori)} kg</b>${porLado(e, e.ori)}.` : ''}</p>`}`);
   $$('.sheet [data-ajuste]').forEach(b => b.onclick = () => editarAjuste(id, () => ficha(id)));
 }
 
