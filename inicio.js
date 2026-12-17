@@ -7,7 +7,6 @@ function vInicio() {
   const h0 = new Date().getHours(), saludo = h0 < 13 ? 'Buenos días' : h0 < 21 ? 'Buenas tardes' : 'Buenas noches';
   let h = cabecera(fbonita(f), saludo).replace('</div></div>', '</div></div>', 1);
 
-  h += tarjetaPendientes();
   // Nutrición
   h += `<div class="card lima-card"><div class="row" style="margin-bottom:16px"><div class="sp"><div class="t3">Nutrición</div><div class="mut xs">${esc(o.plan.nombre)} · ${o.kcal} kcal</div></div><button class="enlace" data-ir="comida">Ver ${ic('der', 16)}</button></div>
     <div class="row" style="gap:18px;align-items:center">${anillo(s.kcal, o.kcal, 112, 11, '#0b0b0c', `<b>${Math.max(0, o.kcal - s.kcal)}</b><span>kcal quedan</span>`)}
@@ -45,6 +44,7 @@ function vInicio() {
   h += `<div class="row" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--sep)"><div class="sp"><div class="t3" style="font-size:14px">Peso${pu ? `: ${kg(pu.kg)} kg` : ''}</div><div class="mut xs">${pu ? (hace === 0 ? 'Apuntado hoy' : `Último hace ${hace} ${hace === 1 ? 'día' : 'días'}`) : 'Apúntalo 2-3 veces por semana'}</div></div><button class="mini ${hace === null || hace >= 3 ? 'l' : ''}" id="iniPeso">${ic('mas', 14)}Peso</button></div>
     <div class="row" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--sep)"><span class="sp xs ${tocaPrueba() ? '' : 'mut'}" style="${tocaPrueba() ? 'color:var(--acc);font-weight:600' : ''}">${tocaPrueba() ? (u ? `Toca repetir la prueba (hace ${diasDesdePrueba()} días)` : 'Hazte la prueba de composición en el gym') : `Próxima prueba en ${perfil().cadaSemanas * 7 - diasDesdePrueba()} días`}</span>${tocaPrueba() ? `<button class="mini l" id="iniPrueba">${ic('mas', 16)}Apuntar</button>` : ''}</div></div>`;
 
+  h += tarjetaPendientes(); // los avisos van al final de Inicio
   $('#app').innerHTML = h;
   cablearPendientes();
   $$('[data-ir]').forEach(b => b.onclick = () => { tab = b.dataset.ir; render(); scrollTo(0, 0); });
