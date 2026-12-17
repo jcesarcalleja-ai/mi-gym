@@ -298,3 +298,9 @@ nav button svg{width:23px;height:23px}
 html.chat-abierto main,html.chat-abierto nav,html.chat-abierto #encurso,html.chat-abierto .timer{visibility:hidden}
 html.chat-abierto,html.chat-abierto body{background:var(--bg)}
 #chatp.teclado .ch-pie{padding-bottom:6px}
+
+/* Punto de comida en el calendario */
+.cal .d{position:relative}
+.cal .d .pc{position:absolute;bottom:3px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:99px;box-shadow:0 0 0 1.5px var(--bg)}
+.cal .d.fui .pc{box-shadow:0 0 0 1.5px var(--acc)}
+.pc-l{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:6px}

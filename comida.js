@@ -11,9 +11,10 @@ function momentoPorHora(hhmm) {
 }
 const momentoDe = c => c.t || momentoPorHora(c.h || '13:00');
 
-function resumenMacros(s, o, tam = 124) {
+function resumenMacros(s, o, tam = 124, pasado) {
   const quedan = Math.max(0, o.kcal - s.kcal);
-  return `<div class="row" style="gap:20px;align-items:center">${anillo(s.kcal, o.kcal, tam, 11, 'var(--acc)', `<b>${quedan}</b><span>kcal quedan</span>`)}
+  const centro = pasado ? `<b>${s.kcal}</b><span>de ${o.kcal} kcal</span>` : `<b>${quedan}</b><span>kcal quedan</span>`;
+  return `<div class="row" style="gap:20px;align-items:center">${anillo(s.kcal, o.kcal, tam, 11, 'var(--acc)', centro)}
     <div class="sp">${macro('Proteína', s.p, o.prot, 'var(--prot)')}${macro('Carbohidratos', s.c, o.carb, 'var(--carb)')}${macro('Grasa', s.g, o.grasa, 'var(--grasa)')}</div></div>`;
 }
 

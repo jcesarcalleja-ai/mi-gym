@@ -376,19 +376,32 @@ function beep() { try { const c = new (window.AudioContext || window.webkitAudio
 
 // ================= Calendario =================
 let calMes = new Date(); calMes.setDate(1);
+// Estado de la comida de un día respecto al objetivo: ok (cumplido), casi, mal, curso (hoy) o null (sin datos)
+function estadoComida(f) {
+  const l = (S.comidas || {})[f] || []; if (!l.length) return null;
+  const o = objetivos(), s = sumar(l);
+  if (f === hoy()) return 'curso';
+  const okK = Math.abs(s.kcal - o.kcal) <= o.kcal * 0.1, okP = s.p >= o.prot * 0.9;
+  if (okK && okP) return 'ok';
+  return Math.abs(s.kcal - o.kcal) <= o.kcal * 0.2 && s.p >= o.prot * 0.75 ? 'casi' : 'mal';
+}
+const COLOR_COMIDA = { ok: 'var(--ok)', casi: 'var(--carb)', mal: 'var(--mal)', curso: 'var(--ter)' };
+
 function vCal() {
   const y = calMes.getFullYear(), m = calMes.getMonth(), f0 = hoy();
-  const ini = (new Date(y, m, 1).getDay() + 6) % 7, nd = new Date(y, m + 1, 0).getDate();
-  const delMes = Object.keys(S.dias).filter(f => f.startsWith(`${y}-${pad(m + 1)}`));
-  const fui = delMes.filter(f => S.dias[f].estado === 'fui').length, no = delMes.filter(f => S.dias[f].estado === 'no').length;
-  let h = cabecera('Constancia', 'Calendario') + `<div class="mes"><button class="icono" id="prev">${SVG.izq}</button><div class="t2" style="font-size:26px">${MESES[m]} ${y}</div><button class="icono" id="next">${SVG.der}</button></div>
+  const ini = (new Date(y, m, 1).getDay() + 6) % 7, nd = new Date(y, m + 1, 0).getDate(), pref = `${y}-${pad(m + 1)}`;
+  const delMes = Object.keys(S.dias).filter(f => f.startsWith(pref));
+  const fui = delMes.filter(f => S.dias[f].estado === 'fui').length;
+  const conComida = Object.keys(S.comidas || {}).filter(f => f.startsWith(pref) && f < f0 && (S.comidas[f] || []).length);
+  const cumplidos = conComida.filter(f => estadoComida(f) === 'ok').length;
+  let h = cabecera('Entreno y comida', 'Calendario') + `<div class="mes"><button class="icono" id="prev">${ic('izq', 18)}</button><div class="t2">${MESES[m]} ${y}</div><button class="icono" id="next">${ic('der', 18)}</button></div>
     <div class="cal">${'LMXJVSD'.split('').map(d => `<div class="dw">${d}</div>`).join('')}${'<div></div>'.repeat(ini)}`;
   for (let d = 1; d <= nd; d++) {
-    const f = `${y}-${pad(m + 1)}-${pad(d)}`, x = S.dias[f];
-    h += `<button class="d ${x ? x.estado : ''} ${f === f0 ? 'hoy' : ''} ${f > f0 ? 'fut' : ''}" data-f="${f}">${d}${x && x.estado === 'fui' && x.rutina ? `<small>${esc(cortoDia(x.rutina))}</small>` : ''}</button>`;
+    const f = `${pref}-${pad(d)}`, x = S.dias[f], ec = f <= f0 ? estadoComida(f) : null;
+    h += `<button class="d ${x ? x.estado : ''} ${f === f0 ? 'hoy' : ''} ${f > f0 ? 'fut' : ''}" data-f="${f}">${d}${x && x.estado === 'fui' && x.rutina ? `<small>${esc(cortoDia(x.rutina))}</small>` : ''}${ec ? `<i class="pc" style="background:${COLOR_COMIDA[ec]}"></i>` : ''}</button>`;
   }
-  h += `</div><div class="leyenda"><span><i style="background:var(--lima)"></i>Fui</span><span><i style="background:rgba(255,92,108,.5)"></i>No fui</span><span class="sp" style="text-align:right">Toca un día para editarlo</span></div>
-    <div class="sec"><span class="t2">Este mes</span></div><div class="stats"><div class="stat"><b class="lima">${fui}</b><span>días entrenados</span></div><div class="stat"><b>${no}</b><span>días sin ir</span></div><div class="stat"><b>${racha()}</b><span>semanas seguidas</span></div></div>`;
+  h += `</div><div class="leyenda" style="flex-wrap:wrap;gap:8px 14px"><span><i style="background:var(--acc)"></i>Entrené</span><span><i style="background:rgba(255,69,58,.5)"></i>No fui</span><span><i class="pc-l" style="background:var(--ok)"></i>Comida cumplida</span><span><i class="pc-l" style="background:var(--carb)"></i>Cerca</span><span><i class="pc-l" style="background:var(--mal)"></i>Lejos</span></div>
+    <div class="sec"><span class="t2">Este mes</span></div><div class="stats"><div class="stat"><b class="lima">${fui}</b><span>días entrenados</span></div><div class="stat"><b style="color:var(--ok)">${cumplidos}<small class="mut" style="font-size:13px">/${conComida.length}</small></b><span>comida cumplida</span></div><div class="stat"><b>${racha()}</b><span>semanas seguidas</span></div></div>`;
   $('#app').innerHTML = h;
   $('#prev').onclick = () => { calMes.setMonth(m - 1); vCal(); };
   $('#next').onclick = () => { calMes.setMonth(m + 1); vCal(); };
@@ -397,12 +410,18 @@ function vCal() {
 function detalleDia(f) {
   if (f > hoy()) return;
   const x = S.dias[f], hechos = Object.entries(S.logs).filter(([, l]) => l.some(e => e.fecha === f));
-  hoja(`<div class="eyebrow">${x && x.estado === 'fui' ? 'Entrenaste' : x && x.estado === 'no' ? 'No fuiste' : 'Sin marcar'}</div><div class="t2" style="font-size:24px;margin:2px 0 14px;text-transform:capitalize">${fbonita(f)}</div>
-    ${x && x.estado === 'fui' && x.series ? `<div class="meta" style="margin:0 0 14px"><div><b>${x.series}</b><span>series</span></div><div><b>${kg(x.volumen || 0)}</b><span>kg</span></div>${x.min ? `<div><b>${x.min}</b><span>min</span></div>` : ''}</div>` : ''}
-    ${hechos.length ? `<div class="lista">${hechos.map(([id, l]) => `<div class="it">${foto(id)}<div class="sp"><div class="t3" style="font-size:14px">${esc(ej(id).nombre)}</div><div class="mut sm">${l.find(e => e.fecha === f).sets.map(s => `${kg(s.kg)}×${s.reps}`).join(' · ')}</div></div></div>`).join('')}</div>` : ''}
-    <div class="row" style="margin-top:16px"><button class="btn pri sp" id="mf">Fui</button><button class="btn sp" id="mn" style="margin:0">No fui</button></div>
-    ${hechos.length ? `<button class="btn pri" style="margin-top:10px" id="mver">${ic('pesa', 18)}Ver entreno</button>` : ''}
-    ${x ? '<button class="btn sec2" style="margin-top:10px" id="mb">Quitar marca</button>' : ''}`, null, sh => {
+  const l = (S.comidas || {})[f] || [], o = objetivos(), s = sumar(l), ec = estadoComida(f);
+  const textoComida = !l.length ? 'No apuntaste comida este día.' : ec === 'ok' ? '<b style="color:var(--ok)">Objetivo cumplido.</b>' : ec === 'curso' ? 'Día en curso.'
+    : [s.kcal < o.kcal * 0.9 ? `Faltaron <b>${o.kcal - s.kcal} kcal</b>` : s.kcal > o.kcal * 1.1 ? `Te pasaste <b>${s.kcal - o.kcal} kcal</b>` : 'Calorías bien', s.p < o.prot * 0.9 ? `faltaron <b>${o.prot - s.p} g de proteína</b>` : 'proteína bien'].join(' · ') + '.';
+  const fb = fbonita(f); hoja(`<div class="eyebrow">${fb[0].toUpperCase() + fb.slice(1)}</div><div class="t2" style="margin:2px 0 16px">Resumen del día</div>
+    <div class="row" style="margin-bottom:10px"><span class="t3 sp">Entreno</span><span class="mut sm">${x && x.estado === 'fui' ? esc(nombreDia(x.rutina)) : x && x.estado === 'no' ? 'No fuiste' : 'Sin marcar'}</span></div>
+    ${hechos.length ? `<div class="card" style="padding:2px 14px">${hechos.map(([id, lg]) => `<div class="it">${foto(id)}<div class="sp"><div class="t3" style="font-size:14px">${esc(ej(id).nombre)}</div><div class="mut xs">${lg.find(e => e.fecha === f).sets.map(z => `${kg(z.kg)}×${z.reps}`).join(' · ')}</div></div></div>`).join('')}</div>
+      <button class="btn pri" style="margin-top:10px" id="mver">${ic('pesa', 18)}Ver entreno</button>` : ''}
+    <div class="row" style="margin-top:10px;gap:8px"><button class="btn sp" id="mf">Fui</button><button class="btn sp" id="mn" style="margin:0">No fui</button>${x ? `<button class="icono" id="mb" aria-label="Quitar marca" style="width:52px;height:52px;border-radius:var(--r-m)">${ic('x', 18)}</button>` : ''}</div>
+    <div class="row" style="margin:24px 0 10px"><span class="t3 sp">Comida</span>${ec ? `<span class="row xs" style="gap:6px;color:${COLOR_COMIDA[ec]};font-weight:600"><i class="pc-l" style="background:${COLOR_COMIDA[ec]}"></i>${{ ok: 'Cumplida', casi: 'Cerca', mal: 'Lejos', curso: 'En curso' }[ec]}</span>` : ''}</div>
+    ${l.length ? `<div class="card">${resumenMacros(s, o, 104, f < hoy())}<div class="sm" style="margin-top:14px;color:var(--sec)">${textoComida}</div></div>
+      <div class="card" style="padding:2px 14px;margin-top:10px">${MOMENTOS.map(([k, n]) => { const it = l.filter(c => momentoDe(c) === k); return it.length ? it.map(c => `<div class="it">${c.foto ? `<img src="${c.foto}" style="width:44px;height:44px;border-radius:12px;object-fit:cover;flex:none">` : `<span class="icono">${ic('comida', 16)}</span>`}<div class="sp"><div class="xs t-ter">${n}${c.h ? ' · ' + c.h : ''}</div><div class="sm" style="font-weight:600">${esc(c.n)}</div></div><span class="mut xs">${c.kcal} kcal · ${c.p} g</span></div>`).join('') : ''; }).join('')}</div>`
+      : `<div class="mut sm">${textoComida}</div>`}`, null, sh => {
     const mv = $('#mver', sh); if (mv) mv.onclick = () => abrirSesion(f, 'cal');
     $('#mf', sh).onclick = () => { S.dias[f] = Object.assign(S.dias[f] || {}, { estado: 'fui' }); guardar(); cerrarHoja(); vCal(); };
     $('#mn', sh).onclick = () => { S.dias[f] = Object.assign(S.dias[f] || {}, { estado: 'no' }); guardar(); cerrarHoja(); vCal(); };
