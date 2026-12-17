@@ -34,6 +34,8 @@ function migrar(s) {
       s.activa.items = nuevos;
     }
   }
+  // v11: la memoria se asocia a la conversación de la que salió (la actual, para lo ya apuntado)
+  if ((s.version || 0) < 11 && (s.chat || []).length) { s.chatId = s.chatId || 'c1'; (s.memoria || []).forEach(m => { if (!m.chat) m.chat = s.chatId; }); }
   // v10: memoria permanente del entrenador; los cambios ya aceptados en el chat pasan al historial
   if ((s.version || 0) < 10) { s.memoria = s.memoria || []; s.cambiosHechos = s.cambiosHechos || []; (s.chat || []).forEach(m => (m.cambios || []).forEach((c, i) => { if ((m.aplicados || []).includes(i)) s.cambiosHechos.push({ f: '2026-12-17', t: c.tipo === 'peso' ? `${c.ej}: próxima vez ${c.kg} kg` : `${c.tipo} ${c.ej} (${c.dia || ''})` }); })); }
   // v9: su primera prueba de composición corporal (vídeo de la app del gym, 17-12-2026).

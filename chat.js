@@ -6,6 +6,7 @@
 // - S.chat: la conversación actual (se puede empezar una nueva).
 
 const MAX_MEMORIA = 80;
+const idChat = () => S.chatId || (S.chatId = 'c' + Date.now());
 const fechaCorta = () => hoy();
 
 function promptSistema() {
@@ -97,7 +98,7 @@ function md(t) {
 function recordar(lista) {
   S.memoria = S.memoria || [];
   const ya = new Set(S.memoria.map(m => m.t.toLowerCase()));
-  lista.filter(x => typeof x === 'string' && x.trim() && !ya.has(x.trim().toLowerCase())).forEach(x => S.memoria.push({ t: x.trim(), f: fechaCorta() }));
+  lista.filter(x => typeof x === 'string' && x.trim() && !ya.has(x.trim().toLowerCase())).forEach(x => S.memoria.push({ t: x.trim(), f: fechaCorta(), chat: idChat() }));
   S.memoria = S.memoria.slice(-MAX_MEMORIA);
 }
 
@@ -109,7 +110,7 @@ function abrirEntrenador(preguntaInicial) {
   let p = $('#chatp');
   if (!p) {
     p = document.createElement('div'); p.id = 'chatp';
-    p.innerHTML = `<div class="ch-top"><button class="icono" id="chCerrar" aria-label="Cerrar">${ic('izq', 18)}</button><div class="sp"><div class="t3 row" style="gap:6px"><span class="lima">${ic('ia', 18)}</span>Entrenador</div><div class="xs mut" id="chSub"></div></div><button class="mini" id="chNuevo">Nuevo chat</button></div>
+    p.innerHTML = `<div class="ch-top"><button class="icono" id="chCerrar" aria-label="Cerrar">${ic('izq', 18)}</button><div class="sp"><div class="t3 row" style="gap:6px"><span class="lima">${ic('ia', 18)}</span>Entrenador</div><div class="xs mut" id="chSub"></div></div><button class="icono" id="chNuevo" aria-label="Nuevo chat" title="Nuevo chat (mantiene la memoria)">${ic('mas', 18)}</button><button class="icono" id="chBorrar" aria-label="Borrar conversación" title="Borrar conversación y lo aprendido en ella">${ic('basura', 18)}</button></div>
       <div class="ch-msgs" id="chMsgs"></div>
       <div class="ch-pie"><textarea id="chQ" rows="1" placeholder="Escribe un mensaje…"></textarea><button id="chEnviar" aria-label="Enviar">${ic('enviar', 20)}</button></div>`;
     document.body.appendChild(p);
@@ -131,7 +132,14 @@ function abrirEntrenador(preguntaInicial) {
       window.removeEventListener('scroll', fijarScroll); document.documentElement.classList.remove('chat-abierto');
       p.remove(); render();
     };
-    $('#chNuevo').onclick = () => { if (!S.chat.length || confirm('¿Empezar un chat nuevo? Lo que el entrenador recuerda de ti se mantiene.')) { S.chat = []; guardar(); pintarChat(); } };
+    $('#chNuevo').onclick = () => { if (!S.chat.length) return; if (confirm('¿Empezar un chat nuevo? Lo que el entrenador recuerda de ti se mantiene.')) { S.chat = []; S.chatId = null; guardar(); pintarChat(); } };
+    $('#chBorrar').onclick = () => {
+      if (!S.chat.length) return;
+      const id = idChat(), n = (S.memoria || []).filter(m => m.chat === id).length;
+      if (!confirm(`¿Borrar esta conversación?${n ? ` También olvidará ${n === 1 ? 'lo que aprendió' : `las ${n} cosas que aprendió`} en ella.` : ''}`)) return;
+      S.memoria = (S.memoria || []).filter(m => m.chat !== id); S.chat = []; S.chatId = null; guardar(); pintarChat();
+      toast(n ? 'Conversación y memoria borradas' : 'Conversación borrada');
+    };
     const q = $('#chQ');
     q.oninput = () => { q.style.height = 'auto'; q.style.height = Math.min(120, q.scrollHeight) + 'px'; };
     q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarChat(q.value); } };
