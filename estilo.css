@@ -304,3 +304,112 @@ html.chat-abierto,html.chat-abierto body{background:var(--bg)}
 .cal .d .pc{position:absolute;bottom:3px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:99px;box-shadow:0 0 0 1.5px var(--bg)}
 .cal .d.fui .pc{box-shadow:0 0 0 1.5px var(--acc)}
 .pc-l{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:6px}
+
+/* =====================================================================
+   ESTILO v3 · inspirado en la referencia del usuario (dark + chartreuse)
+   Poppins, pesos medios, tarjetas gris oscuro muy redondeadas, una tarjeta
+   destacada en lima, pastillas, círculos lima y botón central elevado.
+   ===================================================================== */
+:root{
+  --bg:#0b0b0c; --s1:#17171a; --s2:#222226; --s3:#2e2e33; --sep:rgba(255,255,255,.06);
+  --txt:#f4f4f5; --sec:#9a9aa3; --ter:#62626b;
+  --acc:#d4f24a; --acc-press:#bcd93a; --acc-tint:rgba(212,242,74,.14); --on-acc:#0b0b0c;
+  --r-s:12px; --r-m:16px; --r-l:22px; --r-xl:28px;
+  --fuente:Poppins,-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,sans-serif;
+  --num:Poppins,-apple-system,BlinkMacSystemFont,sans-serif;
+  --tab:calc(64px + env(safe-area-inset-bottom));
+}
+html,body{font-size:14px;letter-spacing:0}
+.titulo{font-size:24px;font-weight:600;letter-spacing:-.01em}
+.t2{font-size:17px;font-weight:600;letter-spacing:0}
+.sec .t2{font-size:17px}
+.t3{font-size:15px;font-weight:500}
+.eyebrow{font-size:12px;font-weight:400}
+.mut,.t-sec{color:var(--sec)}
+.peso,.stat b,.meta b,.anillo-c b{font-weight:600;letter-spacing:0}
+.card,.ej,.momento,.dia,.stat,.hecho-hero{background:linear-gradient(180deg,#1b1b1e,#151517);border:1px solid var(--sep)}
+.card{border-radius:var(--r-l)}
+.head{padding:8px 0 18px}
+.head .titulo{margin-top:2px!important}
+
+/* Botones y pastillas */
+.btn{height:50px;border-radius:99px;font-weight:500;font-size:15px}
+.btn.pri{box-shadow:0 6px 20px rgba(212,242,74,.18)}
+.mini{height:32px;font-weight:500;font-size:13px;background:var(--s2);border:1px solid var(--sep)}
+.mini.l{border:0}
+.chip{font-weight:500;background:transparent;border:1px solid var(--s3);color:var(--sec)}
+.chip.l{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
+.tabs{background:transparent;padding:0;gap:8px}
+.tabs button{height:34px;border-radius:99px;border:1px solid var(--s3);font-weight:500}
+.tabs button.on{background:var(--acc);color:var(--on-acc);border-color:var(--acc);box-shadow:none}
+.icono{background:var(--s2);border:1px solid var(--sep)}
+.enlace{font-weight:500;font-size:13px;padding:4px 10px;border-radius:99px;background:var(--acc-tint)}
+
+/* Tarjeta destacada en lima (Nutrición en Inicio) */
+.lima-card{background:var(--acc)!important;border:0!important;color:#0b0b0c;
+  --acc:#0b0b0c; --txt:#0b0b0c; --sec:rgba(11,11,12,.62); --ter:rgba(11,11,12,.45); --s2:rgba(11,11,12,.08); --s3:rgba(11,11,12,.14);
+  --acc-tint:rgba(11,11,12,.12); --prot:#0b0b0c; --carb:rgba(11,11,12,.7); --grasa:rgba(11,11,12,.45); --on-acc:#d4f24a}
+.lima-card .t3{font-weight:600}
+.lima-card .enlace{background:rgba(11,11,12,.1)}
+.lima-card .macro-h b{color:#0b0b0c}
+
+/* Tarjeta de entreno de hoy (estilo "Today's Focus") */
+.foco{position:relative;display:flex;min-height:172px;border-radius:var(--r-xl);overflow:hidden;background:linear-gradient(135deg,#1e1e22,#141416);border:1px solid var(--sep)}
+.foco-txt{position:relative;z-index:1;flex:1.15;padding:18px 0 18px 18px;display:flex;flex-direction:column;align-items:flex-start}
+.foco-tag{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:500;padding:4px 10px;border-radius:99px;background:var(--s2);border:1px solid var(--sep);color:var(--txt)}
+.foco-tag i{width:6px;height:6px;border-radius:99px;background:var(--acc)}
+.foco-t{font-size:20px;font-weight:600;line-height:1.2;margin:12px 0 8px}
+.foco-meta{display:flex;gap:12px;font-size:12px;color:var(--sec)}
+.foco-meta span{display:inline-flex;align-items:center;gap:4px}
+.foco-meta svg{color:var(--acc)}
+.foco-btn{margin-top:auto;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 16px;border-radius:99px;background:var(--acc);color:var(--on-acc);font-weight:600;font-size:13px}
+.foco-img{flex:1;position:relative;margin:10px 10px 10px 0;border-radius:var(--r-l);overflow:hidden;background:var(--foto)}
+.foco-img img{width:100%;height:100%;object-fit:cover}
+
+/* Semana en pastillas */
+.semana{gap:6px}
+.semana .d{padding:8px 0 10px;border-radius:14px;background:var(--s1);border:1px solid var(--sep);gap:4px}
+.semana .d span{font-size:10px;font-weight:400;color:var(--sec)}
+.semana .d b{width:auto;height:auto;background:none;font-size:15px;font-weight:600;color:var(--txt)}
+.semana .d.hoy{border-color:var(--acc)}
+.semana .d.hoy b{box-shadow:none}
+.semana .d.fui{background:var(--acc);border-color:var(--acc)}
+.semana .d.fui span,.semana .d.fui b{color:var(--on-acc)}
+.semana .d.no b{color:var(--ter)}
+.card .semana .d{background:var(--s2)}
+
+/* Listas de ejercicios: número en círculo lima */
+.ejr .orden{width:24px;height:24px;border-radius:99px;background:var(--acc);color:var(--on-acc);display:grid;place-items:center;font-size:12px;font-weight:600}
+.foto{border-radius:14px}
+
+/* Barra de abajo */
+nav{height:var(--tab);background:rgba(17,17,19,.92);border-top:1px solid var(--sep)}
+nav button{font-size:9.5px;font-weight:500;gap:4px}
+nav button svg{width:22px;height:22px}
+/* Botón flotante de la IA (abajo a la derecha), con el estilo de la referencia */
+#fab{width:58px;height:58px;background:var(--acc);box-shadow:0 0 0 5px rgba(11,11,12,.85),0 10px 26px rgba(212,242,74,.3)}
+
+/* Chat y hojas con la misma letra */
+.msg-yo{font-weight:500}
+.ch-pie textarea{font-family:var(--fuente)}
+.campo{border-radius:var(--r-m)}
+/* Calendario: hoy + entrenado debe leerse (texto oscuro sobre lima) */
+.cal .d.fui,.cal .d.fui.hoy{color:var(--on-acc)}
+.cal .d.fui.hoy{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--acc)}
+.cal .d.fui small{color:var(--on-acc);opacity:.75}
+.cal .d.hoy:not(.fui){box-shadow:inset 0 0 0 1.5px var(--acc)}
+.cal .d{font-weight:500}
+.leyenda{font-size:11px}
+
+/* Asa de las hojas: siempre visible arriba; tocarla cierra */
+.sheet{padding-top:0}
+.asa{position:sticky;top:0;z-index:3;display:flex;justify-content:center;width:calc(100% + 32px);margin:0 -16px 8px;padding:10px 0 12px;background:var(--s1);border-radius:var(--r-xl) var(--r-xl) 0 0}
+.asa .bar{display:block;width:40px;height:5px;border-radius:9px;background:var(--s3);margin:0}
+.asa:active .bar{background:var(--sec)}
+/* Correcciones v3 */
+.lima-card{background:#d4f24a!important}
+.semana .d b{background:none!important;box-shadow:none!important;width:auto!important;height:auto!important}
+.semana .d.fui,.card .semana .d.fui{background:#d4f24a;border-color:#d4f24a}
+.semana .d.fui span,.semana .d.fui b{color:#0b0b0c!important}
+.semana .d.no b{text-decoration:line-through}
+#fab{box-shadow:0 0 0 4px var(--bg),0 10px 26px rgba(212,242,74,.28)}

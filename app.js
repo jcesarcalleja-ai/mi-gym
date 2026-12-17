@@ -169,7 +169,7 @@ const TABS = [['inicio', 'Inicio'], ['hoy', 'Entreno'], ['comida', 'Comida'], ['
 const PROGRESO = [['pesos', 'Fuerza'], ['cuerpo', 'Cuerpo']];
 let tab = 'inicio';
 const ICONO_TAB = { inicio: 'casa', hoy: 'pesa', comida: 'comida', cal: 'calendario', pesos: 'grafica', ajustes: 'ajustes' };
-function nav() { const t0 = tab === 'sesion' && vista ? vista.volver : tab, t = PROGRESO.some(([k]) => k === t0) ? 'pesos' : t0; $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${k === t ? 'on' : ''}" data-tab="${k}">${ic(ICONO_TAB[k], 24)}${n}</button>`).join(''); fab(); }
+function nav() { const t0 = tab === 'sesion' && vista ? vista.volver : tab, t = PROGRESO.some(([k]) => k === t0) ? 'pesos' : t0; $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${k === t ? 'on' : ''}" data-tab="${k}">${ic(ICONO_TAB[k], 22)}${n}</button>`).join(''); fab(); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; render(); scrollTo(0, 0); } });
 function render() {
   nav(); ({ inicio: vInicio, hoy: vHoy, comida: vComida, cal: vCal, pesos: vPesos, cuerpo: vCuerpo, ajustes: vAjustes, sesion: vSesion })[tab]();
@@ -216,11 +216,8 @@ function vHoy() {
       <button class="btn" style="margin-top:12px" id="verHoy">${ic('pesa', 18)}Ver entreno de hoy</button>
       <button class="btn sec2" id="otro-mas">Hacer otro entreno hoy</button>`;
   } else {
-    h += `<div class="hero"><div class="fotos">${fotos}</div><span class="tag">${dia && dia.estado === 'no' ? 'Marcado: no vas' : 'Hoy toca'}</span>
-      <div class="info"><div class="t2" style="font-size:24px">${esc(sig.nombre)}</div>
-      <div class="meta"><div><b>${sig.ejercicios.length}</b><span>ejercicios</span></div><div><b>${sig.ejercicios.reduce((a, x) => a + x.s, 0)}</b><span>series</span></div><div><b>~${minutos(sig)}</b><span>minutos</span></div></div></div></div>
-      <div style="margin-top:14px"><button class="btn pri" id="empezar">${ic('play', 18)}Empezar entreno</button>
-      ${dia && dia.estado === 'no' ? '' : '<button class="btn sec2" id="nofui">Hoy no voy al gym</button>'}</div>
+    h += foco(sig, 'empezar', dia && dia.estado === 'no' ? 'Hoy no vas · próximo' : 'Hoy toca') + `
+      ${dia && dia.estado === 'no' ? '' : '<button class="btn sec2" id="nofui" style="margin-top:12px">Hoy no voy al gym</button>'}
       <div class="sec"><span class="t2">Ejercicios</span><button class="mini" id="cambiar">Cambiar día</button></div>
       <div class="ejs card">${sig.ejercicios.map((x, i) => `<div class="ejr" data-info="${esc(x.ej)}"><span class="orden">${i + 1}</span>${foto(x.ej)}<div class="sp"><div class="t3">${esc(ej(x.ej).nombre)}</div><div class="mut sm">${x.s} series × ${x.r[1]} reps${S.ajustes[x.ej] ? ` · ${esc(S.ajustes[x.ej])}` : ''}${ultimo(x.ej) ? ` · <span class="lima">${kg(Math.max(...ultimo(x.ej).sets.map(s => s.kg)))} kg</span>` : ej(x.ej).ori ? ` · ~${kg(ej(x.ej).ori)} kg` : ''}</div></div></div>`).join('')}</div>`;
   }
@@ -401,7 +398,7 @@ function vCal() {
     h += `<button class="d ${x ? x.estado : ''} ${f === f0 ? 'hoy' : ''} ${f > f0 ? 'fut' : ''}" data-f="${f}">${d}${x && x.estado === 'fui' && x.rutina ? `<small>${esc(cortoDia(x.rutina))}</small>` : ''}${ec ? `<i class="pc" style="background:${COLOR_COMIDA[ec]}"></i>` : ''}</button>`;
   }
   h += `</div><div class="leyenda" style="flex-wrap:wrap;gap:8px 14px"><span><i style="background:var(--acc)"></i>Entrené</span><span><i style="background:rgba(255,69,58,.5)"></i>No fui</span><span><i class="pc-l" style="background:var(--ok)"></i>Comida cumplida</span><span><i class="pc-l" style="background:var(--carb)"></i>Cerca</span><span><i class="pc-l" style="background:var(--mal)"></i>Lejos</span></div>
-    <div class="sec"><span class="t2">Este mes</span></div><div class="stats"><div class="stat"><b class="lima">${fui}</b><span>días entrenados</span></div><div class="stat"><b style="color:var(--ok)">${cumplidos}<small class="mut" style="font-size:13px">/${conComida.length}</small></b><span>comida cumplida</span></div><div class="stat"><b>${racha()}</b><span>semanas seguidas</span></div></div>`;
+    <div class="sec"><span class="t2">Este mes</span></div><div class="stats"><div class="stat"><b class="lima">${fui}</b><span>días entrenados</span></div><div class="stat"><b style="color:var(--ok)">${conComida.length ? `${cumplidos}<small class="mut" style="font-size:13px">/${conComida.length}</small>` : "—"}</b><span>${conComida.length ? "días comida cumplida" : "comida: aún sin días cerrados"}</span></div><div class="stat"><b>${racha()}</b><span>semanas seguidas</span></div></div>`;
   $('#app').innerHTML = h;
   $('#prev').onclick = () => { calMes.setMonth(m - 1); vCal(); };
   $('#next').onclick = () => { calMes.setMonth(m + 1); vCal(); };
@@ -538,10 +535,17 @@ function hoja(html, onClose, wire) {
   const old = $('.sheet-bg'); if (old) old.remove();
   alCerrar = onClose || null;
   const bg = document.createElement('div'); bg.className = 'sheet-bg';
-  bg.innerHTML = `<div class="sheet"><div class="bar"></div>${html}<button class="btn sec2" style="margin-top:16px" data-cerrar>Cerrar</button></div>`;
+  bg.innerHTML = `<div class="sheet"><button class="asa" aria-label="Cerrar"><span class="bar"></span></button>${html}<button class="btn sec2" style="margin-top:16px" data-cerrar>Cerrar</button></div>`;
   bg.onclick = e => { if (e.target === bg) cerrarHoja(); };
   document.body.appendChild(bg);
   $('[data-cerrar]', bg).onclick = () => cerrarHoja();
+  // Como en iPhone: tocar la barrita de arriba cierra, y deslizar hacia abajo también
+  const sh = $('.sheet', bg), asa = $('.asa', bg);
+  asa.onclick = () => cerrarHoja();
+  let y0 = null, dy = 0;
+  sh.addEventListener('touchstart', e => { if (sh.scrollTop <= 0 || e.target.closest('.asa')) { y0 = e.touches[0].clientY; dy = 0; } else y0 = null; }, { passive: true });
+  sh.addEventListener('touchmove', e => { if (y0 == null) return; dy = e.touches[0].clientY - y0; if (dy > 0 && (sh.scrollTop <= 0)) { sh.style.transition = 'none'; sh.style.transform = `translateY(${dy}px)`; } }, { passive: true });
+  sh.addEventListener('touchend', () => { if (y0 == null) return; sh.style.transition = 'transform .2s'; if (dy > 110) { sh.style.transform = 'translateY(100%)'; setTimeout(cerrarHoja, 180); } else sh.style.transform = ''; y0 = null; });
   if (wire) wire($('.sheet', bg));
 }
 function cerrarHoja() { const bg = $('.sheet-bg'); if (bg) bg.remove(); const f = alCerrar; alCerrar = null; if (f) f(); }

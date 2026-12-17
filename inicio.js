@@ -8,7 +8,7 @@ function vInicio() {
   let h = cabecera(fbonita(f), saludo).replace('</div></div>', '</div></div>', 1);
 
   // Nutrición
-  h += `<div class="card"><div class="row" style="margin-bottom:16px"><div class="sp"><div class="t3">Nutrición</div><div class="mut xs">${esc(o.plan.nombre)} · ${o.kcal} kcal</div></div><button class="enlace" data-ir="comida">Ver ${ic('der', 16)}</button></div>
+  h += `<div class="card lima-card"><div class="row" style="margin-bottom:16px"><div class="sp"><div class="t3">Nutrición</div><div class="mut xs">${esc(o.plan.nombre)} · ${o.kcal} kcal</div></div><button class="enlace" data-ir="comida">Ver ${ic('der', 16)}</button></div>
     ${resumenMacros(s, o, 116)}
     <div class="row" style="gap:6px;margin-top:16px">${MOMENTOS.map(([k, n, icono]) => { const hay = l.some(c => momentoDe(c) === k);
       return `<button class="sp" data-mom="${k}" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;border-radius:var(--r-m);background:${hay ? 'var(--acc-tint)' : 'var(--s2)'};color:${hay ? 'var(--acc)' : 'var(--sec)'}">${ic(hay ? 'check' : icono, 18)}<span class="xs" style="font-weight:600">${n}</span></button>`; }).join('')}</div></div>`;
@@ -21,9 +21,7 @@ function vInicio() {
     h += `<div class="sec"><span class="t2">Entreno</span></div><button class="card row" id="iniVer" style="width:100%"><span class="icono" style="background:var(--acc-tint);color:var(--acc)">${ic('check', 18)}</span><div class="sp"><div class="t3">Hecho · ${esc(nombreDia(dia.rutina))}</div><div class="mut sm">${dia.series || 0} series${dia.min ? ` · ${dia.min} min` : ''} · Próximo: ${esc(sig.nombre.toLowerCase())}</div></div><span class="enlace">Ver ${ic('der', 16)}</span></button>`;
   } else {
     h += `<div class="sec"><span class="t2">${dia && dia.estado === 'no' ? 'Próximo entreno' : 'Entreno de hoy'}</span></div>
-      <div class="hero"><div class="fotos">${sig.ejercicios.slice(0, 3).map(x => `<div>${ej(x.ej).img ? `<img src="fotos/${ej(x.ej).img}" alt="">` : ''}</div>`).join('')}</div>
-      <div class="info"><div class="eyebrow">${sig.ejercicios.length} ejercicios · ~${minutos(sig)} min</div><div class="t2" style="margin:2px 0 14px">${esc(sig.nombre)}</div>
-      <button class="btn pri" id="iniEmp">${ic('play', 18)}Empezar entreno</button></div></div>`;
+      ${foco(sig, 'iniEmp', dia && dia.estado === 'no' ? 'Próximo' : 'Hoy toca')}`;
   }
 
   // Semana
