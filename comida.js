@@ -18,11 +18,12 @@ function resumenMacros(s, o, tam = 124) {
 }
 
 // Pide a la IA y pinta el resultado editable en `res`; al guardar llama a `despues`.
-async function analizarComida(res, file, texto, despues, momento) {
-  res.innerHTML = `<div class="card" style="margin-top:16px;text-align:center;padding:24px"><div class="t3">Analizando…</div><div class="mut sm" style="margin-top:4px">Calculando calorías y macros</div></div>`;
+async function analizarComida(res, files, texto, despues, momento) {
+  files = files || [];
+  res.innerHTML = `<div class="card" style="margin-top:16px;text-align:center;padding:24px"><div class="t3">Analizando${files.length > 1 ? ` ${files.length} fotos` : ''}…</div><div class="mut sm" style="margin-top:4px">${files.length > 1 ? 'Leyendo etiquetas y buscando las marcas' : 'Calculando calorías y macros'}</div></div>`;
   try {
-    const f = file ? await prepararFoto(file) : null;
-    const d = await preguntarIA(promptComida(texto), f && f.b64);
+    const fotos = await Promise.all(files.map(prepararFoto)), f = fotos[0] || null;
+    const d = await preguntarIA(promptComida(texto), fotos.map(x => x.b64), 1200, !!files.length);
     const n = v => Math.round(+v || 0);
     res.innerHTML = `<div class="card" style="margin-top:16px">${f ? `<img src="${f.mini}" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:var(--r-m);margin-bottom:12px">` : ''}
       <div class="t3">${esc(d.nombre || 'Comida')}</div>
@@ -43,25 +44,35 @@ async function analizarComida(res, file, texto, despues, momento) {
   }
 }
 
-// Hoja para añadir comida a un momento (se puede cambiar el momento arriba)
+// Hoja para añadir comida: varias fotos (plato + envases/etiquetas) y/o texto; se analiza al pulsar "Analizar".
 function anadirComida(luego, momento) {
   let t = momento || momentoPorHora();
-  const pintar = () => {
-    if (!claveIA()) { hoja(`<div class="t2">Añadir comida</div><p class="mut" style="margin:8px 0 16px">Para analizar fotos hace falta tu clave de la API de Claude.</p><button class="btn pri" id="irk">Ponerla en Ajustes</button>`, luego, sh => { $('#irk', sh).onclick = () => { cerrarHoja(); tab = 'ajustes'; render(); }; }); return; }
-    hoja(`<div class="t2" style="margin-bottom:14px">Añadir comida</div>
-      <div class="tabs">${MOMENTOS.map(([k, n]) => `<button class="${k === t ? 'on' : ''}" data-m="${k}">${n}</button>`).join('')}</div>
-      <div class="row" style="gap:8px"><label class="btn pri sp" style="cursor:pointer">${ic('camara')}Hacer foto<input type="file" accept="image/*" capture="environment" id="cf" hidden></label>
-      <label class="btn sp" style="cursor:pointer;margin:0">${ic('galeria')}Galería<input type="file" accept="image/*" id="cg" hidden></label></div>
-      <div class="row" style="margin-top:10px;gap:8px"><input class="campo sp" id="ct" placeholder="O descríbelo: dos huevos y una tostada"><button class="icono" id="ctok" style="width:48px;height:48px;background:var(--acc);color:var(--on-acc)" aria-label="Analizar">${ic('enviar')}</button></div>
-      <div id="cres"></div>`, luego, sh => {
-      $$('[data-m]', sh).forEach(b => b.onclick = () => { t = b.dataset.m; $$('[data-m]', sh).forEach(x => x.classList.toggle('on', x === b)); $('#cres', sh).querySelector('[data-r="ok"]') && ($('#cres', sh).querySelector('[data-r="ok"]').textContent = 'Guardar en ' + nombreMomento(t).toLowerCase()); });
-      const res = $('#cres', sh), fin = () => cerrarHoja();
-      ['#cf', '#cg'].forEach(id => { const i = $(id, sh); i.onchange = () => i.files[0] && analizarComida(res, i.files[0], '', fin, t); });
-      const go = () => { const x = $('#ct', sh).value.trim(); if (x) analizarComida(res, null, x, fin, t); };
-      $('#ctok', sh).onclick = go; $('#ct', sh).onkeydown = e => { if (e.key === 'Enter') go(); };
-    });
-  };
-  pintar();
+  if (!claveIA()) { hoja(`<div class="t2">Añadir comida</div><p class="mut" style="margin:8px 0 16px">Para analizar fotos hace falta tu clave de la API de Claude.</p><button class="btn pri" id="irk">Ponerla en Ajustes</button>`, luego, sh => { $('#irk', sh).onclick = () => { cerrarHoja(); tab = 'ajustes'; render(); }; }); return; }
+  const files = [];
+  hoja(`<div class="t2" style="margin-bottom:14px">Añadir comida</div>
+    <div class="tabs">${MOMENTOS.map(([k, n]) => `<button class="${k === t ? 'on' : ''}" data-m="${k}">${n}</button>`).join('')}</div>
+    <div class="fotos-sel" id="fs"></div>
+    <div class="mut xs" style="margin:10px 0 12px">Añade la foto del plato y, si quieres, la del envase o la etiqueta: así sale exacto.</div>
+    <input class="campo" id="ct" placeholder="Detalles (opcional): cantidad, marca…">
+    <button class="btn pri" id="ctok" style="margin-top:12px" disabled>${ic('ia', 18)}Analizar</button>
+    <input type="file" accept="image/*" capture="environment" id="cf" hidden><input type="file" accept="image/*" multiple id="cg" hidden>
+    <div id="cres"></div>`, luego, sh => {
+    const res = $('#cres', sh), ok = $('#ctok', sh), txt = $('#ct', sh);
+    const pintarFotos = () => {
+      $('#fs', sh).innerHTML = files.map((f, i) => `<div class="fs-it"><img src="${f.url}" alt=""><button data-q="${i}" aria-label="Quitar foto">${ic('x', 14)}</button></div>`).join('')
+        + `<button class="fs-add" id="fsCam">${ic('camara', 22)}<span>Cámara</span></button><button class="fs-add" id="fsGal">${ic('galeria', 22)}<span>${files.length ? 'Más fotos' : 'Galería'}</span></button>`;
+      $$('[data-q]', sh).forEach(b => b.onclick = () => { URL.revokeObjectURL(files[+b.dataset.q].url); files.splice(+b.dataset.q, 1); pintarFotos(); });
+      $('#fsCam', sh).onclick = () => $('#cf', sh).click(); $('#fsGal', sh).onclick = () => $('#cg', sh).click();
+      ok.disabled = !files.length && !txt.value.trim();
+    };
+    const meter = lista => { [...lista].slice(0, 6 - files.length).forEach(f => files.push({ file: f, url: URL.createObjectURL(f) })); pintarFotos(); };
+    $('#cf', sh).onchange = e => { meter(e.target.files); e.target.value = ''; };
+    $('#cg', sh).onchange = e => { meter(e.target.files); e.target.value = ''; };
+    txt.oninput = () => { ok.disabled = !files.length && !txt.value.trim(); };
+    $$('[data-m]', sh).forEach(b => b.onclick = () => { t = b.dataset.m; $$('[data-m]', sh).forEach(x => x.classList.toggle('on', x === b)); const g = res.querySelector('[data-r="ok"]'); if (g) g.textContent = 'Guardar en ' + nombreMomento(t).toLowerCase(); });
+    ok.onclick = () => analizarComida(res, files.map(f => f.file), txt.value.trim(), () => cerrarHoja(), t);
+    pintarFotos();
+  });
 }
 
 // Pestaña Comida

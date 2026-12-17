@@ -24,6 +24,7 @@ ${cuerpo}
 COMIDA ÚLTIMOS DÍAS:
 ${dias}
 AJUSTES DE MÁQUINAS: ${JSON.stringify(S.ajustes || {})}
+YA APLICADO Y PENDIENTE (no lo vuelvas a proponer): ${pendientesIA()}
 CATÁLOGO DE MÁQUINAS DE SU GIMNASIO (usa SOLO estos ids): ${cat}`;
 }
 
@@ -37,13 +38,14 @@ Si propones cambios aplicables en la app, añádelos en "cambios". Tipos permiti
 - {"tipo":"anadir","dia":"A","ej":"id","s":n,"r0":n,"r1":n,"d":segundos,"pos":indice_desde_0}
 - {"tipo":"quitar","dia":"A","ej":"id"}
 Cada cambio lleva también "motivo" (frase corta). No propongas peso libre ni pierna. Usa solo ids del catálogo.
+Propón SOLO lo necesario: como mucho 3 cambios, y únicamente si sus datos lo justifican claramente. Si algo ya está como debe (la rutina actual ya lo tiene o aparece en "YA APLICADO"), NO lo propongas. Si no hace falta cambiar nada, "cambios": [].
 Responde SOLO con JSON válido: {"mensaje":"tu respuesta","cambios":[...]}`;
 
 async function preguntarEntrenador(pregunta) {
   const hist = (S.chat || []).slice(-8).map(m => `${m.rol === 'yo' ? 'ÉL' : 'TÚ'}: ${m.txt}`).join('\n');
   const prompt = `${INSTRUCCIONES_IA}\n\nDATOS:\n${contextoIA()}\n\nCONVERSACIÓN PREVIA:\n${hist || '(ninguna)'}\n\nAHORA ÉL DICE: ${pregunta}`;
   const d = await preguntarIA(prompt, null, 2500);
-  return { txt: String(d.mensaje || '').trim() || 'No tengo nada que añadir.', cambios: Array.isArray(d.cambios) ? d.cambios.filter(validoCambio) : [] };
+  return { txt: String(d.mensaje || '').trim() || 'No tengo nada que añadir.', cambios: Array.isArray(d.cambios) ? d.cambios.filter(validoCambio).filter(c => !yaAplicado(c)).slice(0, 3) : [] };
 }
 
 const existeEj = id => catalogo().some(e => e.id === id);
@@ -125,4 +127,23 @@ function cablearIA() {
   ok.onclick = () => { const v = $('#iaClave').value.trim(); if (!v) return; try { localStorage.setItem('migym.ia', v); } catch (e) {} toast('Clave guardada'); render(); };
   const bo = $('#iaBorra'); if (bo) bo.onclick = () => { if (confirm('¿Quitar la clave de este móvil?')) { try { localStorage.removeItem('migym.ia'); } catch (e) {} render(); } };
   const te = $('#iaTest'); if (te) te.onclick = async () => { te.textContent = 'Probando…'; try { await preguntarIA('Responde solo con JSON: {"ok":true}', null, 50); toast('Funciona correctamente'); } catch (e) { toast('Error: ' + e.message.slice(0, 60)); } te.textContent = 'Probar'; };
+}
+
+// Lo que ya está hecho/pendiente, para que la IA no lo repita
+function pendientesIA() {
+  const l = [];
+  Object.entries(S.proxPeso || {}).forEach(([id, k]) => l.push(`${ej(id).nombre}: próxima vez ${k} kg (pendiente)`));
+  (S.chat || []).forEach(m => (m.cambios || []).forEach((c, i) => { if ((m.aplicados || []).includes(i)) l.push(textoCambio(c).replace(/<[^>]+>/g, '') + ' (aplicado)'); }));
+  return l.slice(-25).join('; ') || 'nada';
+}
+// ¿El cambio ya coincide con lo que tiene? (entonces no se muestra)
+function yaAplicado(c) {
+  if (c.tipo === 'peso') return (S.proxPeso || {})[c.ej] === +c.kg;
+  const d = S.rutina.find(x => x.id === c.dia); if (!d) return false;
+  const x = d.ejercicios.find(e => e.ej === c.ej);
+  if (c.tipo === 'series') return !!x && x.s === +c.s && x.r[0] === +c.r0 && x.r[1] === +c.r1;
+  if (c.tipo === 'descanso') return !!x && x.d === +c.d;
+  if (c.tipo === 'cambiar') return !x && d.ejercicios.some(e => e.ej === c.por);
+  if (c.tipo === 'anadir') return d.ejercicios.some(e => e.ej === c.ej);
+  return false;
 }

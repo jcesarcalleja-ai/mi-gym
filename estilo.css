@@ -257,3 +257,11 @@ body:has(#encurso) main::after{height:140px}
 .sheet .num{background:var(--bg);color:var(--txt);font-size:16px;width:52px;height:38px}
 .sheet .num{width:46px}
 .sheet .num[data-d]{width:54px!important}
+
+/* Varias fotos por comida */
+.fotos-sel{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
+.fs-it{position:relative;aspect-ratio:1;border-radius:var(--r-m);overflow:hidden;background:var(--s2)}
+.fs-it img{width:100%;height:100%;object-fit:cover}
+.fs-it button{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:99px;background:rgba(0,0,0,.65);color:#fff;display:grid;place-items:center}
+.fs-add{aspect-ratio:1;border-radius:var(--r-m);border:1.5px dashed var(--s3);color:var(--sec);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:600}
+.btn:disabled{opacity:.35}
