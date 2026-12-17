@@ -55,8 +55,7 @@ curl_bayesian	Curl bayesian en polea	Bíceps	Polea	1.25	0164	7.5
 curl_cristo	Curl cristo en polea	Bíceps	Polea	1.25	0175	5
 curl_freemo	Bíceps Freemotion	Bíceps	Polea	2.5	0139	17.5
 triceps_egym	EGYM Prensa de tríceps	Tríceps	EGYM	1	0254	32.5
-triceps_maq	Extensión de tríceps en máquina	Tríceps	Máquina	2.5	0347	32.5
-triceps_plate	Press de tríceps (discos)	Tríceps	Discos	2.5	0972	32.5
+triceps_maq	Press de tríceps en máquina	Tríceps	Máquina	2.5	0347	32.5
 triceps_cuerda	Extensión de tríceps en polea con cuerda	Tríceps	Polea	2.5	0350	25
 frances_polea	Press francés en polea con cuerda	Tríceps	Polea	2.5	0663	20
 triceps_uni	Extensión de tríceps unilateral en polea	Tríceps	Polea	1.25	0356	7.5

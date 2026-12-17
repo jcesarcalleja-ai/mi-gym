@@ -1,6 +1,6 @@
 // Catálogo sacado del vídeo de la app del gimnasio: solo máquinas, poleas y multipower de torso.
 // Generado desde catalogo.tsv. inc = incremento de peso (kg). ori = peso orientativo para 8 reps (discos: total cargado), ajustado a 1,88 m y 83 kg.
-const VERSION_RUTINA = 5;
+const VERSION_RUTINA = 6;
 const CATALOGO = [
 {
 "id": "pecho_egym",
@@ -518,20 +518,11 @@ const CATALOGO = [
 },
 {
 "id": "triceps_maq",
-"nombre": "Extensión de tríceps en máquina",
+"nombre": "Press de tríceps en máquina",
 "grupo": "Tríceps",
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "triceps_maq.jpg",
-"ori": 32.5
-},
-{
-"id": "triceps_plate",
-"nombre": "Press de tríceps (discos)",
-"grupo": "Tríceps",
-"tipo": "Discos",
-"inc": 2.5,
-"img": "triceps_plate.jpg",
 "ori": 32.5
 },
 {
@@ -644,4 +635,4 @@ const CATALOGO = [
 }
 ];
 // s = series, r = [mín, máx] reps, d = descanso (s). Todo a 6-8 reps (objetivo 8), petición del usuario.
-const RUTINA_INICIAL = [{"id": "A", "nombre": "Pecho y tríceps", "ejercicios": [{"ej": "pecho_maq", "s": 4, "r": [6, 8], "d": 120}, {"ej": "inclinado_mp", "s": 3, "r": [6, 8], "d": 120}, {"ej": "mariposa", "s": 3, "r": [6, 8], "d": 90}, {"ej": "cruce_alta", "s": 3, "r": [6, 8], "d": 90}, {"ej": "triceps_plate", "s": 3, "r": [6, 8], "d": 90}, {"ej": "triceps_cuerda", "s": 3, "r": [6, 8], "d": 90}]}, {"id": "B", "nombre": "Espalda y bíceps", "ejercicios": [{"ej": "jalon", "s": 4, "r": [6, 8], "d": 120}, {"ej": "remo_alto_plate", "s": 3, "r": [6, 8], "d": 120}, {"ej": "remo_polea", "s": 3, "r": [6, 8], "d": 120}, {"ej": "pullover_polea", "s": 3, "r": [6, 8], "d": 90}, {"ej": "curl_plate", "s": 3, "r": [6, 8], "d": 90}, {"ej": "curl_martillo", "s": 3, "r": [6, 8], "d": 90}]}, {"id": "C", "nombre": "Hombro y abdomen", "ejercicios": [{"ej": "hombro_plate", "s": 4, "r": [6, 8], "d": 120}, {"ej": "lateral_maq", "s": 3, "r": [6, 8], "d": 90}, {"ej": "lateral_polea", "s": 3, "r": [6, 8], "d": 90}, {"ej": "facepull", "s": 3, "r": [6, 8], "d": 90}, {"ej": "encogim_mp", "s": 3, "r": [6, 8], "d": 90}, {"ej": "abs_plate", "s": 3, "r": [6, 8], "d": 90}, {"ej": "abs_polea", "s": 3, "r": [6, 8], "d": 90}]}, {"id": "D", "nombre": "Torso completo", "ejercicios": [{"ej": "pecho_egym", "s": 3, "r": [6, 8], "d": 120}, {"ej": "jalon_uni_maq", "s": 3, "r": [6, 8], "d": 90}, {"ej": "hombro_mp", "s": 3, "r": [6, 8], "d": 120}, {"ej": "remo_maq", "s": 3, "r": [6, 8], "d": 120}, {"ej": "frances_maq", "s": 3, "r": [6, 8], "d": 90}, {"ej": "curl_bayesian", "s": 3, "r": [6, 8], "d": 90}]}];
+const RUTINA_INICIAL = [{"id": "A", "nombre": "Pecho y tríceps", "ejercicios": [{"ej": "pecho_maq", "s": 4, "r": [6, 8], "d": 120}, {"ej": "triceps_maq", "s": 3, "r": [6, 8], "d": 90}, {"ej": "inclinado_mp", "s": 3, "r": [6, 8], "d": 120}, {"ej": "triceps_cuerda", "s": 3, "r": [6, 8], "d": 90}, {"ej": "mariposa", "s": 3, "r": [6, 8], "d": 90}, {"ej": "frances_polea", "s": 3, "r": [6, 8], "d": 90}]}, {"id": "B", "nombre": "Espalda y bíceps", "ejercicios": [{"ej": "jalon", "s": 4, "r": [6, 8], "d": 120}, {"ej": "remo_alto_plate", "s": 3, "r": [6, 8], "d": 120}, {"ej": "remo_polea", "s": 3, "r": [6, 8], "d": 120}, {"ej": "pullover_polea", "s": 3, "r": [6, 8], "d": 90}, {"ej": "curl_plate", "s": 3, "r": [6, 8], "d": 90}, {"ej": "curl_martillo", "s": 3, "r": [6, 8], "d": 90}]}, {"id": "C", "nombre": "Hombro y abdomen", "ejercicios": [{"ej": "hombro_plate", "s": 4, "r": [6, 8], "d": 120}, {"ej": "lateral_maq", "s": 3, "r": [6, 8], "d": 90}, {"ej": "lateral_polea", "s": 3, "r": [6, 8], "d": 90}, {"ej": "facepull", "s": 3, "r": [6, 8], "d": 90}, {"ej": "encogim_mp", "s": 3, "r": [6, 8], "d": 90}, {"ej": "abs_plate", "s": 3, "r": [6, 8], "d": 90}, {"ej": "abs_polea", "s": 3, "r": [6, 8], "d": 90}]}, {"id": "D", "nombre": "Torso completo", "ejercicios": [{"ej": "pecho_egym", "s": 3, "r": [6, 8], "d": 120}, {"ej": "jalon_uni_maq", "s": 3, "r": [6, 8], "d": 90}, {"ej": "hombro_mp", "s": 3, "r": [6, 8], "d": 120}, {"ej": "remo_maq", "s": 3, "r": [6, 8], "d": 120}, {"ej": "frances_maq", "s": 3, "r": [6, 8], "d": 90}, {"ej": "curl_bayesian", "s": 3, "r": [6, 8], "d": 90}]}];

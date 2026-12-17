@@ -9,7 +9,7 @@ function cargar() {
 // Si cambia el catálogo, conserva historial y marcas pero pone la rutina nueva.
 function migrar(s) {
   // Máquinas que no hay en el gimnasio -> su sustituta (también en un entreno a medias si aún no se hizo ninguna serie).
-  const QUITADAS = { fondos_maq: 'triceps_plate' };
+  const QUITADAS = { fondos_maq: 'triceps_maq', triceps_plate: 'triceps_maq' };
   (s.rutina || []).forEach(d => d.ejercicios.forEach(x => { if (QUITADAS[x.ej]) x.ej = QUITADAS[x.ej]; }));
   if (s.activa) s.activa.items.forEach(it => { if (QUITADAS[it.ej] && !it.sets.some(z => z.hecho)) { it.ej = QUITADAS[it.ej]; const o = (CATALOGO.find(e => e.id === it.ej) || {}).ori; it.sets.forEach(z => { z.kg = o ?? ''; z.ant = '—'; }); } });
   const ids = new Set(CATALOGO.map(e => e.id).concat((s.propios || []).map(e => e.id)));
@@ -19,6 +19,8 @@ function migrar(s) {
   if ((s.version || 0) < 3) rutina.forEach(d => d.ejercicios.forEach(x => { x.r = [6, 8]; x.d = Math.max(x.d, 90); }));
   // v4: descanso máximo 2 min (en máquinas basta).
   if ((s.version || 0) < 4) rutina.forEach(d => d.ejercicios.forEach(x => { x.d = Math.min(x.d, 120); }));
+  // v6: día A alternando pecho y tríceps.
+  if ((s.version || 0) < 6) { const A = rutina.find(d => d.id === 'A'), nA = RUTINA_INICIAL.find(d => d.id === 'A'); if (A && nA) A.ejercicios = clone(nA.ejercicios); }
   return Object.assign(s, { version: VERSION_RUTINA, propios: s.propios || [], rutina, siguiente: ok ? s.siguiente : 0, activa: ok ? s.activa : null });
 }
 let S = cargar();
