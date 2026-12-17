@@ -447,3 +447,13 @@ nav button svg{width:22px;height:22px}
 .mo-v small{font-size:11px;font-weight:500;color:#8a8a93;margin-left:1px}
 .mo-b{height:5px;border-radius:99px;background:#2a2a2e;margin-top:8px;overflow:hidden}
 .mo-b i{display:block;height:100%;border-radius:99px}
+
+/* Momentos de comida en la tarjeta lima: registrado = negro relleno con ✓; pendiente = borde de puntos con + */
+.momentos-ini{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px}
+.mi{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 2px 9px;border-radius:16px;border:1.5px dashed rgba(11,11,12,.3);color:rgba(11,11,12,.7)}
+.mi-ic{width:22px;height:22px;border-radius:99px;display:grid;place-items:center;background:rgba(11,11,12,.1);margin-bottom:2px}
+.mi-n{font-size:12px;font-weight:600;color:#0b0b0c}
+.mi-k{font-size:10.5px;font-weight:500}
+.mi.hecho{background:#0f0f11;border:1.5px solid #0f0f11;color:#9a9aa3}
+.mi.hecho .mi-ic{background:#d4f24a;color:#0b0b0c}
+.mi.hecho .mi-n{color:#f4f4f5}
