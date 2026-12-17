@@ -15,6 +15,7 @@ function promptSistema() {
   return `Eres el entrenador personal de fuerza y nutrición del usuario, dentro de su app de gimnasio. Hablas como en un chat: español de España, cercano, directo y natural, sin rodeos ni relleno. Respuestas cortas (se leen en el móvil, a veces entre series); usa **negrita** y listas con "- " solo cuando ayuden.
 Nombra los entrenos por su nombre (p. ej. «Pecho y tríceps»), nunca «día A».
 Basa todo en sus datos reales (abajo). Sé concreto: kg, reps, segundos, gramos.
+Si está entrenando ahora mismo, contesta en 1-3 frases como un entrenador a pie de máquina: mantener, bajar o subir peso (cuánto) para la serie siguiente, y propón el cambio "ahora_" correspondiente para que lo aplique con un toque.
 
 TU MEMORIA PERMANENTE sobre él (lo que te ha contado en otras conversaciones; tenlo siempre en cuenta):
 ${mem}
@@ -34,6 +35,11 @@ Escribe tu respuesta normal. Después, SOLO si hace falta, añade al final estos
   {"tipo":"cambiar","dia":"A","ej":"id_actual","por":"id_nuevo","motivo":"..."}
   {"tipo":"anadir","dia":"A","ej":"id","s":n,"r0":n,"r1":n,"d":segundos,"pos":indice,"motivo":"..."}
   {"tipo":"quitar","dia":"A","ej":"id","motivo":"..."}
+  SI ESTÁ ENTRENANDO AHORA (ver ENTRENO EN CURSO) y lo que pide es para la sesión de hoy, usa estos (cambian solo el entreno en curso, no el plan):
+  {"tipo":"ahora_peso","ej":"id","kg":n,"motivo":"..."}   (peso para las series que le quedan de ese ejercicio)
+  {"tipo":"ahora_series","ej":"id","s":n,"motivo":"..."}  (total de series de ese ejercicio hoy)
+  {"tipo":"ahora_cambiar","ej":"id","por":"id_nuevo","motivo":"..."}  (máquina ocupada, molestia…; solo si aún no empezó ese ejercicio)
+  {"tipo":"ahora_quitar","ej":"id","motivo":"..."}
   ("dia" es el id interno del entreno; usa solo ids del catálogo; nada de peso libre ni pierna.)
 <recordar>["...", "..."]</recordar>  → hechos NUEVOS y duraderos que debas recordar para siempre: molestias o lesiones, preferencias, objetivos, decisiones, horarios, gustos de comida, cosas que no tiene su gimnasio… Frases cortas en tercera persona. No guardes lo que ya está en tu memoria ni cosas pasajeras.`;
 }
@@ -155,7 +161,7 @@ function pintarChat(enCurso) {
   $('#chSub').textContent = `Recuerda ${(S.memoria || []).length} cosas de ti`;
   const vacio = !S.chat.length && enCurso == null;
   box.innerHTML = vacio ? `<div class="ch-vacio"><div class="lima" style="margin-bottom:10px">${ic('ia', 34)}</div><div class="t3">¿En qué te ayudo?</div><div class="mut sm" style="margin:6px 0 18px">Conozco tu plan, tus series, tu cuerpo y lo que comes. Y me acuerdo de lo que me cuentas.</div>
-      <div class="ch-sug">${['Revisa mi último entreno', '¿Qué cambiarías de mi plan?', '¿Cómo voy de comida hoy?', 'Hoy voy justo de tiempo', 'Me molesta el hombro'].map(s => `<button data-sug="${s}">${s}</button>`).join('')}</div></div>`
+      <div class="ch-sug">${(S.activa ? ['Me ha costado esta serie', '¿Subo peso en la siguiente?', 'La máquina está ocupada', 'Me molesta algo', 'Voy justo de tiempo'] : ['Revisa mi último entreno', '¿Qué cambiarías de mi plan?', '¿Cómo voy de comida hoy?', 'Hoy voy justo de tiempo', 'Me molesta el hombro']).map(s => `<button data-sug="${s}">${s}</button>`).join('')}</div></div>`
     : S.chat.map((m, mi) => m.rol === 'yo' ? `<div class="msg-yo">${esc(m.txt)}</div>` : `<div class="msg-ia">${md(m.txt)}${tarjetasCambios(m, mi)}</div>`).join('')
       + (enCurso != null ? `<div class="msg-ia">${enCurso ? md(enCurso) : '<span class="escribiendo"><i></i><i></i><i></i></span>'}</div>` : '');
   $$('[data-sug]', box).forEach(b => b.onclick = () => enviarChat(b.dataset.sug));
@@ -173,7 +179,7 @@ function aplicarDeChat(mi, ci) {
   const m = S.chat[mi], c = m.cambios[ci];
   if (!validoCambio(c)) { toast('Ese cambio ya no encaja con tu plan'); return; }
   aplicarCambio(c); (m.aplicados = m.aplicados || []).push(ci);
-  (S.cambiosHechos = S.cambiosHechos || []).push({ f: fechaCorta(), t: textoCambio(c).replace(/<[^>]+>/g, '') });
+  (S.cambiosHechos = S.cambiosHechos || []).push({ f: fechaCorta(), t: textoCambio(c).replace(/<[^>]+>/g, '') + (c.tipo.startsWith('ahora_') ? ' (solo ese día)' : '') });
 }
 
 async function enviarChat(texto) {

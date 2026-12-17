@@ -27,6 +27,7 @@ ${ordenDias}
 DÍAS ENTRENADOS RECIENTES: ${asist}
 COMPOSICIÓN CORPORAL:
 ${cuerpo}
+${entrenoEnCurso()}
 COMIDA ÚLTIMOS DÍAS:
 ${dias}
 AJUSTES DE MÁQUINAS: ${JSON.stringify(S.ajustes || {})}
@@ -35,8 +36,19 @@ CATÁLOGO DE MÁQUINAS DE SU GIMNASIO (usa SOLO estos ids): ${cat}`;
 }
 
 const existeEj = id => catalogo().some(e => e.id === id);
+// Item del entreno en curso por id de ejercicio (null si no hay entreno o no está)
+const itemActivo = id => S.activa ? S.activa.items.find(x => x.ej === id) : null;
+const pendientes = it => it.sets.filter(s => !s.hecho);
 function validoCambio(c) {
   if (!c || !c.tipo) return false;
+  if (c.tipo.startsWith('ahora_')) {
+    const it = itemActivo(c.ej); if (!it) return false;
+    if (c.tipo === 'ahora_peso') return +c.kg >= 0 && pendientes(it).length > 0;
+    if (c.tipo === 'ahora_series') return +c.s >= it.sets.filter(s => s.hecho).length;
+    if (c.tipo === 'ahora_cambiar') return existeEj(c.por) && !it.sets.some(s => s.hecho);
+    if (c.tipo === 'ahora_quitar') return !it.sets.some(s => s.hecho);
+    return false;
+  }
   if (c.tipo === 'peso') return existeEj(c.ej) && +c.kg >= 0;
   const d = S.rutina.find(x => x.id === c.dia); if (!d) return false;
   const tiene = d.ejercicios.some(x => x.ej === c.ej);
@@ -53,10 +65,23 @@ function textoCambio(c) {
     cambiar: () => `${esc(nombreDia(c.dia))}: ${n(c.ej)} → <b>${n(c.por)}</b>`,
     anadir: () => `${esc(nombreDia(c.dia))}: añadir <b>${n(c.ej)}</b> ${c.s || 3} × ${c.r0 || 6}-${c.r1 || 8}`,
     quitar: () => `${esc(nombreDia(c.dia))}: quitar <b>${n(c.ej)}</b>`,
+    ahora_peso: () => `Ahora · ${n(c.ej)}: series que quedan a <b>${kg(+c.kg)} kg</b>`,
+    ahora_series: () => `Ahora · ${n(c.ej)}: <b>${c.s} series</b> en total`,
+    ahora_cambiar: () => `Ahora · ${n(c.ej)} → <b>${n(c.por)}</b>`,
+    ahora_quitar: () => `Ahora · quitar <b>${n(c.ej)}</b> de hoy`,
   })[c.tipo]();
 }
 function aplicarCambio(c) {
   if (c.tipo === 'peso') { S.proxPeso = S.proxPeso || {}; S.proxPeso[c.ej] = +c.kg; return; }
+  if (c.tipo.startsWith('ahora_')) { // solo el entreno de hoy; el plan no se toca
+    const a = S.activa, it = itemActivo(c.ej);
+    if (c.tipo === 'ahora_peso') pendientes(it).forEach(s => { s.kg = +c.kg; });
+    if (c.tipo === 'ahora_series') { const n = Math.max(1, +c.s); while (it.sets.length < n) { const l = it.sets[it.sets.length - 1]; it.sets.push({ kg: l ? l.kg : '', reps: '', hecho: false, ant: '—', ph: it.r[1] }); } while (it.sets.length > n && !it.sets[it.sets.length - 1].hecho) it.sets.pop(); }
+    if (c.tipo === 'ahora_cambiar') { it.ej = c.por; const o = ej(c.por).ori; it.sets.forEach(s => { s.kg = o ?? ''; s.ant = '—'; }); }
+    if (c.tipo === 'ahora_quitar') a.items.splice(a.items.indexOf(it), 1);
+    if (tab === 'hoy') setTimeout(() => { if (!$('#chatp')) render(); }, 0);
+    return;
+  }
   const d = S.rutina.find(x => x.id === c.dia), i = d.ejercicios.findIndex(x => x.ej === c.ej);
   if (c.tipo === 'series') Object.assign(d.ejercicios[i], { s: Math.max(1, +c.s || 3), r: [+c.r0 || 6, +c.r1 || 8] });
   if (c.tipo === 'descanso') d.ejercicios[i].d = Math.max(30, +c.d || 90);
@@ -98,4 +123,16 @@ function yaAplicado(c) {
   if (c.tipo === 'cambiar') return !x && d.ejercicios.some(e => e.ej === c.por);
   if (c.tipo === 'anadir') return d.ejercicios.some(e => e.ej === c.ej);
   return false;
+}
+
+// Entreno en directo para el entrenador: qué lleva hecho y qué le queda
+function entrenoEnCurso() {
+  const a = S.activa; if (!a) return 'ENTRENO EN CURSO: ninguno ahora mismo.';
+  const min = Math.round((Date.now() - a.inicio) / 60000);
+  const filas = ordenReal(a.items).map(([it]) => {
+    const h = it.sets.filter(s => s.hecho), p = pendientes(it);
+    return `- ${it.ej} (${ej(it.ej).nombre}) objetivo ${it.sets.length}x${it.r[1]}: hechas ${h.length ? h.map(s => `${s.kg}x${s.reps}`).join(', ') : 'ninguna'}; quedan ${p.length}${p.length ? ` a ${p[0].kg || '?'} kg` : ''}${it.nota ? ` [nota: ${it.nota}]` : ''}`;
+  }).join('\n');
+  const ult = a.items.flatMap(it => it.sets.filter(s => s.hecho && s.t).map(s => ({ it, t: s.t }))).sort((x, y) => y.t - x.t)[0];
+  return `ENTRENO EN CURSO AHORA (${nombreDia(a.rutina)}, lleva ${min} min)${ult ? `; está con: ${ej(ult.it.ej).nombre}` : ''}:\n${filas}`;
 }

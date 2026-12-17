@@ -413,3 +413,8 @@ nav button svg{width:22px;height:22px}
 .semana .d.fui span,.semana .d.fui b{color:#0b0b0c!important}
 .semana .d.no b{text-decoration:line-through}
 #fab{box-shadow:0 0 0 4px var(--bg),0 10px 26px rgba(212,242,74,.28)}
+
+/* Macros distinguibles sobre la tarjeta lima */
+.lima-card{--prot:#0a58ff;--carb:#c2410c;--grasa:#c0136b}
+.lima-card .barra{background:rgba(11,11,12,.12);height:7px}
+.lima-card .macro-h span:first-child{color:#0b0b0c;font-weight:500}
