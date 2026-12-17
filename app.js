@@ -110,18 +110,36 @@ function ultimo(id, antesDe) {
   return l.length ? l[l.length - 1] : null;
 }
 // Doble progresión: si todas las series llegan al tope de reps, sube peso; si no, mismo peso y más reps.
+// Entrenador: mira la última sesión (reps por serie, tendencia y comentarios) y propone qué hacer hoy.
+const MOLESTIA = /dolor|duele|molest|pincha|tir[oó]n|lesi/i;
 function sugerencia(item, fecha) {
-  const e = ej(item.ej), u = ultimo(item.ej, fecha);
+  const e = ej(item.ej), logs = (S.logs[item.ej] || []).filter(x => !fecha || x.fecha < fecha), u = logs[logs.length - 1];
   if (!u || !u.sets.length) return e.ori
     ? { kg: e.ori, txt: `Peso orientativo: <b>${kg(e.ori)} kg</b>${porLado(e, e.ori)}. Si sacas más de ${item.r[1]} fácil, sube; si no llegas a ${item.r[0]}, baja.` }
     : { kg: null, txt: `Primera vez: busca un peso con el que llegues <b>justo a ${item.r[1]} reps</b>.` };
-  const base = Math.max(...u.sets.map(s => +s.kg || 0));
-  const top = u.sets.filter(s => (+s.kg || 0) === base);
-  if (top.length >= item.s && top.every(s => (+s.reps || 0) >= item.r[1])) {
-    const n = e.asistida ? Math.max(0, base - e.inc) : base + e.inc;
-    return { kg: n, sube: true, txt: e.asistida ? `Quita asistencia: <b>${kg(n)} kg</b>` : `La última vez lo completaste todo. Hoy sube a <b>${kg(n)} kg</b>${porLado(e, n)}.` };
+  const [r0, r1] = item.r, base = Math.max(...u.sets.map(s => +s.kg || 0));
+  const reps = u.sets.filter(s => (+s.kg || 0) === base).map(s => +s.reps || 0);
+  const lista = reps.join(', '), extra = [];
+  if (u.nota && MOLESTIA.test(u.nota)) extra.push(`Apuntaste «${esc(u.nota)}»: si sigue molestando, baja un 10 % y revisa la técnica en el vídeo.`);
+  // Estancamiento: 3 sesiones con el mismo peso sin ganar reps
+  const ult3 = logs.slice(-3);
+  if (ult3.length === 3 && ult3.every(x => Math.max(...x.sets.map(s => s.kg)) === base)) {
+    const tot = ult3.map(x => x.sets.filter(s => s.kg === base).reduce((t, s) => t + s.reps, 0));
+    if (tot[2] <= tot[0]) extra.push('Llevas 3 sesiones sin progresar con este peso: añade una serie o cambia a otra máquina del mismo músculo un par de semanas.');
   }
-  return { kg: base, txt: `Repite <b>${kg(base)} kg</b>${porLado(e, base)} y saca alguna rep más (objetivo ${item.r[1]}).` };
+  const fin = h => ({ ...h, txt: h.txt + (extra.length ? '<br>' + extra.join('<br>') : '') });
+  if (reps.length >= item.s && reps.every(r => r >= r1)) {
+    const n = e.asistida ? Math.max(0, base - e.inc) : base + e.inc;
+    return fin({ kg: n, sube: true, txt: e.asistida ? `Hiciste ${lista}: quita asistencia, <b>${kg(n)} kg</b>.` : `Hiciste ${lista}: ¡todo completo! Sube a <b>${kg(n)} kg</b>${porLado(e, n)}.` });
+  }
+  // Bajo el mínimo, o empezando justo en el mínimo y cayendo por debajo (p. ej. 6, 6, 5): el peso está alto.
+  if (Math.max(...reps) < r0 || (reps[0] <= r0 && reps[reps.length - 1] < r0)) {
+    const n = e.asistida ? base + e.inc : Math.max(0, base - e.inc);
+    return fin({ kg: n, baja: true, txt: `Hiciste ${lista}: el peso es demasiado alto para ${r1}. Baja a <b>${kg(n)} kg</b>${porLado(e, n)} y busca ${r1} limpias.` });
+  }
+  if (reps[0] >= r1 && reps[reps.length - 1] < r0)
+    return fin({ kg: base, txt: `Hiciste ${lista}: empiezas bien pero te caes al final. Repite <b>${kg(base)} kg</b>${porLado(e, base)} y <b>descansa 30 s más</b> entre series.` });
+  return fin({ kg: base, txt: `Hiciste ${lista}: repite <b>${kg(base)} kg</b>${porLado(e, base)} e intenta sacar alguna rep más (objetivo ${r1} en todas).` });
 }
 // Duración real: 45 s por serie + descansos entre series + 2 min por cambio de máquina + 10 min de calentamiento.
 const conDiscos = e => e.tipo === 'Discos' || e.tipo === 'Multipower';
@@ -211,7 +229,7 @@ function vEntreno() {
     const e = ej(it.ej), sg = sugerencia(it, a.fecha), ok = it.sets.every(s => s.hecho);
     h += `<div class="ej ${ok ? 'hecho' : ''}"><div class="cab" data-info="${esc(it.ej)}">${foto(it.ej, 'g')}<div class="sp"><div class="t3">${esc(e.nombre)}</div>
         <div class="objetivo"><span class="chip">${it.sets.length} series × ${it.r[1]} reps</span><span class="chip">${tdesc(it.d)} entre series</span></div></div></div>
-      <div class="row" style="gap:8px;flex-wrap:wrap">${videoBtn(it.ej)}${ajusteHTML(it.ej)}</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">${videoBtn(it.ej)}${ajusteHTML(it.ej)}<button class="ajuste ${it.nota ? 'on' : ''}" data-nota="${i}">💬 ${it.nota ? esc(it.nota) : 'Comentario'}</button></div>
       <div class="consejo">${sg.sube ? SVG.flecha : SVG.rayo}<span>${sg.txt}</span></div>
       <div class="tabla"><div class="h">Serie</div><div class="h">Anterior</div><div class="h">Kg</div><div class="h">Reps</div><div></div>
       ${it.sets.map((s, j) => `<div class="n">${j + 1}</div><div class="ant">${s.ant || '—'}</div>
@@ -244,6 +262,17 @@ function vEntreno() {
   }, ej(a.items[b.dataset.swap].ej).grupo));
   $$('[data-info]').forEach(b => b.onclick = () => ficha(b.dataset.info));
   $$('[data-ajuste]').forEach(b => b.onclick = () => editarAjuste(b.dataset.ajuste, vEntreno));
+  $$('[data-nota]').forEach(b => b.onclick = () => {
+    const it = a.items[b.dataset.nota];
+    hoja(`<div class="eyebrow">${esc(ej(it.ej).nombre)}</div><div class="t2" style="margin:6px 0 12px">¿Cómo ha ido?</div>
+      <textarea class="campo" id="nt" rows="4" style="height:auto;padding:12px" placeholder="Ej.: la última serie me costó mucho, me molesta el hombro, la máquina estaba ocupada…">${esc(it.nota || '')}</textarea>
+      <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:10px">${['Muy fácil', 'Justo', 'Muy duro', 'Me molesta ', 'No noté el músculo', 'Máquina ocupada'].map(p => `<button class="chip" data-p="${p}">${p.trim()}</button>`).join('')}</div>
+      <button class="btn pri" id="ntok" style="margin-top:14px">Guardar</button>`, null, sh => {
+      const t = $('#nt', sh); setTimeout(() => t.focus(), 250);
+      $$('[data-p]', sh).forEach(x => x.onclick = () => { t.value = (t.value ? t.value.replace(/\s*$/, '. ') : '') + x.dataset.p; t.focus(); });
+      $('#ntok', sh).onclick = () => { it.nota = t.value.trim(); guardar(); cerrarHoja(); vEntreno(); };
+    });
+  });
   $('#cancel').onclick = () => hoja(`<div class="t2">¿Salir del entreno?</div><p class="mut" style="margin:8px 0 16px">Puedes guardar lo que llevas o descartarlo.</p>
     <button class="btn pri" id="sg">Guardar lo hecho y terminar</button><button class="btn" id="sd" style="color:var(--rojo)">Descartar entreno</button>`, null, sh => {
     $('#sg', sh).onclick = () => { cerrarHoja(); terminar(); };
@@ -260,15 +289,50 @@ function terminar() {
     series += sets.length; vol += sets.reduce((x, s) => x + s.kg * s.reps, 0);
     const l = S.logs[it.ej] = S.logs[it.ej] || [];
     const p = l.findIndex(x => x.fecha === a.fecha);
-    if (p >= 0) l[p].sets = l[p].sets.concat(sets); else l.push({ fecha: a.fecha, sets });
+    if (p >= 0) { l[p].sets = l[p].sets.concat(sets); if (it.nota) l[p].nota = [l[p].nota, it.nota].filter(Boolean).join(' · '); }
+    else l.push(it.nota ? { fecha: a.fecha, sets, nota: it.nota } : { fecha: a.fecha, sets });
     l.sort((x, y) => x.fecha < y.fecha ? -1 : 1);
   });
   if (series) {
     S.dias[a.fecha] = { estado: 'fui', rutina: a.rutina, series, volumen: Math.round(vol), min: Math.round((Date.now() - a.inicio) / 60000) };
     S.siguiente = (a.idx + 1) % S.rutina.length;
   }
+  const hechos = a.items.filter(it => it.sets.some(s => s.hecho));
   S.activa = null; guardar(); pararTimer(); clearInterval(crono); render(); scrollTo(0, 0);
-  toast(series ? `💪 Guardado: ${series} series` : 'Entreno vacío, no se guardó nada');
+  if (!series) { toast('Entreno vacío, no se guardó nada'); return; }
+  revision(a.fecha, a.rutina, hechos);
+}
+
+// Resumen del entreno con la propuesta del entrenador para la próxima vez, y envío a Claude.
+function revision(fecha, rutinaId, items) {
+  const filas = items.map(it => {
+    const e = ej(it.ej), l = (S.logs[it.ej] || []).find(x => x.fecha === fecha), sg = sugerencia(it, null);
+    return { e, it, l, sg };
+  });
+  hoja(`<div class="eyebrow">Revisión del entrenador</div><div class="titulo" style="font-size:32px;margin:4px 0 14px">Para la próxima</div>
+    <div class="lista">${filas.map(({ e, it, l, sg }) => `<div class="it" style="align-items:flex-start">${foto(it.ej)}<div class="sp"><div class="t3" style="font-size:14px">${esc(e.nombre)}</div>
+      <div class="mut xs">${l ? l.sets.map(s => `${kg(s.kg)}×${s.reps}`).join(' · ') : ''}${l && l.nota ? ` · 💬 ${esc(l.nota)}` : ''}</div>
+      <div class="sm" style="margin-top:6px">${sg.sube ? '⬆️ ' : sg.baja ? '⬇️ ' : '➡️ '}${sg.txt}</div></div></div>`).join('')}</div>
+    <button class="btn pri" id="aclaude" style="margin-top:16px">📩 Mandar a Claude para revisar</button>
+    <p class="mut xs" style="margin-top:8px;text-align:center">Te llega a tu correo; cuando me digas «revisa mis entrenos», lo leo y te propongo cambios.</p>`, null, sh => {
+    $('#aclaude', sh).onclick = () => mandarAClaude(fecha);
+  });
+}
+function resumenTexto(fecha) {
+  const d = S.dias[fecha] || {}, r = diaRutina(d.rutina) || { nombre: '' };
+  let t = `MI GYM · ENTRENO ${fecha} · Día ${d.rutina || ''} ${r.nombre}\n${d.series || 0} series · ${d.volumen || 0} kg · ${d.min ?? '?'} min\n\n`;
+  Object.entries(S.logs).forEach(([id, l]) => {
+    const x = l.find(z => z.fecha === fecha); if (!x) return;
+    const prev = l.filter(z => z.fecha < fecha).slice(-1)[0];
+    t += `- ${ej(id).nombre}: ${x.sets.map(s => `${kg(s.kg)}x${s.reps}`).join(', ')}` + (prev ? ` (anterior ${prev.fecha}: ${prev.sets.map(s => `${kg(s.kg)}x${s.reps}`).join(', ')})` : '') + (x.nota ? `\n  Comentario: ${x.nota}` : '') + (S.ajustes[id] ? `\n  Ajustes: ${S.ajustes[id]}` : '') + '\n';
+  });
+  t += `\nDATOS: ${JSON.stringify({ fecha, dia: d, logs: Object.fromEntries(Object.entries(S.logs).map(([id, l]) => [id, l.filter(z => z.fecha === fecha)]).filter(([, l]) => l.length)) })}`;
+  return t;
+}
+function mandarAClaude(fecha) {
+  let to = S.correo;
+  if (!to) { to = (prompt('¿A qué correo te lo mando? (el tuyo; solo se pregunta una vez)') || '').trim(); if (!/.+@.+\..+/.test(to)) return; S.correo = to; guardar(); }
+  location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent('[Mi Gym] Entreno ' + fecha)}&body=${encodeURIComponent(resumenTexto(fecha))}`;
 }
 
 // ================= Descanso =================
@@ -316,7 +380,9 @@ function detalleDia(f) {
     ${x && x.estado === 'fui' && x.series ? `<div class="meta" style="margin:0 0 14px"><div><b>${x.series}</b><span>series</span></div><div><b>${kg(x.volumen || 0)}</b><span>kg</span></div>${x.min ? `<div><b>${x.min}</b><span>min</span></div>` : ''}</div>` : ''}
     ${hechos.length ? `<div class="lista">${hechos.map(([id, l]) => `<div class="it">${foto(id)}<div class="sp"><div class="t3" style="font-size:14px">${esc(ej(id).nombre)}</div><div class="mut sm">${l.find(e => e.fecha === f).sets.map(s => `${kg(s.kg)}×${s.reps}`).join(' · ')}</div></div></div>`).join('')}</div>` : ''}
     <div class="row" style="margin-top:16px"><button class="btn pri sp" id="mf">Fui</button><button class="btn sp" id="mn" style="margin:0">No fui</button></div>
+    ${hechos.length ? '<button class="btn" style="margin-top:10px" id="mrev">Ver revisión / mandar a Claude</button>' : ''}
     ${x ? '<button class="btn sec2" style="margin-top:10px" id="mb">Quitar marca</button>' : ''}`, null, sh => {
+    const rv = $('#mrev', sh); if (rv) rv.onclick = () => revision(f, x && x.rutina, hechos.map(([id]) => ({ ej: id, s: 3, r: [6, 8] })));
     $('#mf', sh).onclick = () => { S.dias[f] = Object.assign(S.dias[f] || {}, { estado: 'fui' }); guardar(); cerrarHoja(); vCal(); };
     $('#mn', sh).onclick = () => { S.dias[f] = Object.assign(S.dias[f] || {}, { estado: 'no' }); guardar(); cerrarHoja(); vCal(); };
     const b = $('#mb', sh); if (b) b.onclick = () => { delete S.dias[f]; guardar(); cerrarHoja(); vCal(); };
@@ -358,7 +424,7 @@ function ficha(id) {
   hoja(`<div class="fotogrande">${e.img ? `<img src="fotos/${e.img}" alt="">` : ''}</div>
     <div class="eyebrow">${esc(e.grupo)} · ${esc(e.tipo)}</div><div class="titulo" style="font-size:32px;margin:4px 0 12px">${esc(e.nombre)}</div><div class="row" style="margin:-4px 0 14px;gap:8px;flex-wrap:wrap">${videoBtn(id)}${ajusteHTML(id)}</div>
     ${l.length ? `<div class="meta" style="margin:0 0 6px"><div><b>${kg(Math.max(...pts))}</b><span>máx kg</span></div><div><b>${kg(Math.round(best * 2) / 2)}</b><span>1RM estimado</span></div><div><b>${l.length}</b><span>sesiones</span></div></div>${svg}
-      <div class="lista">${l.slice().reverse().map(x => `<div class="it"><span class="mut sm" style="width:52px">${fcorta(x.fecha)}</span><span class="sp sm">${x.sets.map(s => `<b>${kg(s.kg)}</b>×${s.reps}`).join(' · ')}</span></div>`).join('')}</div>`
+      <div class="lista">${l.slice().reverse().map(x => `<div class="it"><span class="mut sm" style="width:52px">${fcorta(x.fecha)}</span><span class="sp sm">${x.sets.map(s => `<b>${kg(s.kg)}</b>×${s.reps}`).join(' · ')}${x.nota ? `<br><span class="mut">💬 ${esc(x.nota)}</span>` : ''}</span></div>`).join('')}</div>`
       : `<p class="mut">Todavía no lo has hecho.${e.ori ? ` Peso orientativo para empezar: <b class="lima">${kg(e.ori)} kg</b>${porLado(e, e.ori)}.` : ''}</p>`}`);
   $$('.sheet [data-ajuste]').forEach(b => b.onclick = () => editarAjuste(id, () => ficha(id)));
 }
@@ -376,10 +442,13 @@ function vRut() {
     <div class="sec"><span class="t2">Copia de seguridad</span></div><p class="mut sm" style="margin-bottom:12px">Tus datos viven en este móvil. Exporta una copia de vez en cuando por si cambias de teléfono.</p>
     <div class="row"><button class="btn sp" id="exp">Exportar</button><button class="btn sp" id="imp" style="margin:0">Importar</button></div>
     <input type="file" id="fimp" accept="application/json,.json" hidden>
+    <div class="sec"><span class="t2">Revisión con Claude</span></div><p class="mut sm" style="margin-bottom:10px">Correo al que se mandan los resúmenes de entreno (con tus comentarios) para que Claude los revise.</p>
+    <input class="campo" id="correo" type="email" placeholder="tu@correo.com" value="${esc(S.correo || '')}">
     <button class="btn sec2" style="margin-top:10px" id="reset">Restaurar rutina inicial</button>`;
   $('#app').innerHTML = h;
   $$('[data-edit]').forEach(b => b.onclick = () => editarDia(+b.dataset.edit));
   $('#nuevodia').onclick = () => { const id = 'ABCDEFGHIJ'[S.rutina.length] || String(S.rutina.length + 1); S.rutina.push({ id, nombre: 'Nuevo día', ejercicios: [] }); guardar(); editarDia(S.rutina.length - 1); };
+  $('#correo').onchange = e => { S.correo = e.target.value.trim(); guardar(); toast('Correo guardado'); };
   $('#exp').onclick = exportar; $('#imp').onclick = () => $('#fimp').click(); $('#fimp').onchange = importar;
   $('#reset').onclick = () => { if (confirm('¿Volver a la rutina inicial? Tu historial de pesos se mantiene.')) { S.rutina = clone(RUTINA_INICIAL); S.siguiente = 0; guardar(); vRut(); } };
 }
