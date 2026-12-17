@@ -193,9 +193,23 @@ function seccionCopia() {
   return `<div class="sec"><span class="t2">Copia en Google Drive</span></div><div class="card">${c
     ? `<div class="row"><span style="color:var(--ok)">${ic('checkC', 20)}</span><div class="sp"><div class="t3">Activada</div><div class="mut xs">Última copia: ${cuando}. Se guarda sola al terminar cada entreno, siempre en el mismo archivo.</div></div></div>
       <div class="row" style="margin-top:12px;gap:8px"><button class="btn sp" id="cpAhora">Hacer copia ahora</button><button class="btn sp" id="cpRest" style="margin:0">Restaurar</button></div>`
-    : '<div class="mut sm">Sin activar. Ábrela con el enlace de activación.</div>'}</div>`;
+    : `<div class="t3">Sin activar</div><div class="mut xs" style="margin:4px 0 12px">Pega aquí el código de activación que te pasó Claude (mantén pulsado el código en el chat → Copiar).</div>
+      <button class="btn pri" id="cpPegar">${ic('mas', 18)}Pegar código</button>
+      <div class="row" style="margin-top:10px;gap:8px"><input class="campo sp" id="cpCod" placeholder="o pégalo aquí a mano" autocomplete="off"><button class="mini l" id="cpOk" style="height:48px">Activar</button></div>`}</div>`;
+}
+// Acepta el código suelto o el enlace entero
+function activarCodigo(txt) {
+  const m = String(txt || '').trim().match(/(?:copia=)?([A-Za-z0-9_-]{40,})/);
+  if (!m) { toast('Ese código no parece correcto'); return false; }
+  try {
+    const conf = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((m[1].length + 3) % 4)));
+    if (!conf.u || !conf.k) throw 0;
+    localStorage.setItem('migym.copia', JSON.stringify(conf)); toast('Copia en Drive activada'); hacerCopia(true).then(() => render()); return true;
+  } catch (e) { toast('Ese código no parece correcto'); return false; }
 }
 function cablearCopia() {
+  const pg = $('#cpPegar'); if (pg) pg.onclick = async () => { try { const x = await navigator.clipboard.readText(); activarCodigo(x); } catch (e) { toast('Pégalo en el recuadro de abajo'); $('#cpCod').focus(); } };
+  const ok = $('#cpOk'); if (ok) ok.onclick = () => activarCodigo($('#cpCod').value);
   const a = $('#cpAhora'); if (a) a.onclick = async () => { await hacerCopia(true); render(); };
   const r = $('#cpRest'); if (r) r.onclick = restaurarCopia;
 }
