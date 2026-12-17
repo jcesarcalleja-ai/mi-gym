@@ -26,22 +26,26 @@ function vInicio() {
 
   // Semana
   const mes = Object.keys(S.dias).filter(x => S.dias[x].estado === 'fui' && x.slice(0, 7) === f.slice(0, 7)).length, r = racha();
-  h += `<div class="sec"><span class="t2">Esta semana</span><span class="mut row" style="gap:4px;color:${r ? 'var(--carb)' : 'var(--ter)'}">${ic('llama', 14)}${r} ${r === 1 ? 'semana' : 'semanas'}</span></div>
-    <div class="card">${tiraSemana()}<div class="mut xs" style="margin-top:12px;text-align:center">${mes} ${mes === 1 ? 'entreno' : 'entrenos'} este mes · ${Object.values(S.dias).filter(x => x.estado === 'fui').length} en total</div></div>`;
+  const hechosSem = entrenosSemana(lunes(f)), objS = objetivoSemana();
+  h += `<div class="sec"><span class="t2">Esta semana</span><span class="mut row" style="gap:4px;color:${r ? 'var(--carb)' : 'var(--ter)'}">${ic('llama', 14)}${r} ${r === 1 ? 'semana' : 'semanas'} cumpliendo</span></div>
+    <div class="card"><div class="row" style="margin-bottom:12px"><span class="t3 sp">${hechosSem >= objS ? '¡Objetivo cumplido!' : `Llevas ${hechosSem} de ${objS} entrenos`}</span><b class="peso" style="font-size:18px">${hechosSem}<small>/${objS}</small></b></div><div class="prog" style="margin-bottom:14px"><i style="width:${Math.min(100, hechosSem / objS * 100)}%"></i></div>${tiraSemana()}<div class="mut xs" style="margin-top:12px;text-align:center">${mes} ${mes === 1 ? 'entreno' : 'entrenos'} este mes · ${Object.values(S.dias).filter(x => x.estado === 'fui').length} en total</div></div>`;
 
   // Cuerpo
   const u = ultimaPrueba(), p2 = (S.cuerpo || []).length > 1 ? S.cuerpo[S.cuerpo.length - 2] : null;
+  const ps = pesosTodos(), pu = ps[ps.length - 1], hace = pu ? Math.floor((fdate(f) - fdate(pu.f)) / 864e5) : null;
   h += `<div class="sec"><span class="t2">Tu cuerpo</span><button class="enlace" data-ir="cuerpo">Ver todo ${ic('der', 16)}</button></div><div class="card">`;
   if (u) {
     const dato = (k, n, ud, menos) => u[k] == null ? '' : `<div><div class="mut xs">${n}</div><div class="row" style="gap:6px;margin-top:2px"><span class="peso" style="text-align:left;font-size:22px">${kg(u[k])}<small>${ud}</small></span>${p2 && p2[k] != null ? (menos === null ? `<span class="delta" style="color:var(--sec);background:var(--s2)">${kg(Math.round((u[k] - p2[k]) * 10) / 10)}</span>` : delta(Math.round((u[k] - p2[k]) * 10) / 10, '', menos)) : ''}</div></div>`;
     h += `<div class="grid-ej" style="gap:16px 12px">${dato('peso', 'Peso', 'kg', null)}${dato('grasa', 'Grasa corporal', '%', true)}${dato('musculo', 'Músculo', 'kg')}${dato('tmb', 'Metabolismo basal', 'kcal')}</div>`;
   }
-  h += `<div class="row" style="margin-top:${u ? 16 : 0}px;padding-top:${u ? 14 : 0}px;border-top:${u ? '1px solid var(--sep)' : '0'}"><span class="sp xs ${tocaPrueba() ? '' : 'mut'}" style="${tocaPrueba() ? 'color:var(--acc);font-weight:600' : ''}">${tocaPrueba() ? (u ? `Toca repetir la prueba (hace ${diasDesdePrueba()} días)` : 'Hazte la prueba de composición en el gym') : `Próxima prueba en ${perfil().cadaSemanas * 7 - diasDesdePrueba()} días`}</span>${tocaPrueba() ? `<button class="mini l" id="iniPrueba">${ic('mas', 16)}Apuntar</button>` : ''}</div></div>`;
+  h += `<div class="row" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--sep)"><div class="sp"><div class="t3" style="font-size:14px">Peso${pu ? `: ${kg(pu.kg)} kg` : ''}</div><div class="mut xs">${pu ? (hace === 0 ? 'Apuntado hoy' : `Último hace ${hace} ${hace === 1 ? 'día' : 'días'}`) : 'Apúntalo 2-3 veces por semana'}</div></div><button class="mini ${hace === null || hace >= 3 ? 'l' : ''}" id="iniPeso">${ic('mas', 14)}Peso</button></div>
+    <div class="row" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--sep)"><span class="sp xs ${tocaPrueba() ? '' : 'mut'}" style="${tocaPrueba() ? 'color:var(--acc);font-weight:600' : ''}">${tocaPrueba() ? (u ? `Toca repetir la prueba (hace ${diasDesdePrueba()} días)` : 'Hazte la prueba de composición en el gym') : `Próxima prueba en ${perfil().cadaSemanas * 7 - diasDesdePrueba()} días`}</span>${tocaPrueba() ? `<button class="mini l" id="iniPrueba">${ic('mas', 16)}Apuntar</button>` : ''}</div></div>`;
 
   $('#app').innerHTML = h;
   $$('[data-ir]').forEach(b => b.onclick = () => { tab = b.dataset.ir; render(); scrollTo(0, 0); });
   $$('[data-mom]').forEach(b => b.onclick = () => anadirComida(vInicio, b.dataset.mom));
   const e = $('#iniEmp'); if (e) e.onclick = () => { tab = 'hoy'; empezar(S.siguiente % S.rutina.length); };
   const v = $('#iniVer'); if (v) v.onclick = () => abrirSesion(f, 'inicio');
+  { const b = $('#iniPeso'); if (b) b.onclick = () => apuntarPeso(vInicio); }
   const p = $('#iniPrueba'); if (p) p.onclick = () => nuevaPrueba(vInicio);
 }

@@ -27,6 +27,9 @@ ${ordenDias}
 DÍAS ENTRENADOS RECIENTES: ${asist}
 COMPOSICIÓN CORPORAL:
 ${cuerpo}
+OBJETIVO SEMANAL: ${objetivoSemana()} entrenos; esta semana lleva ${entrenosSemana(lunes(hoy()))}.
+PESAJES RECIENTES: ${pesosTodos().slice(-10).map(x => `${x.f} ${x.kg} kg`).join(', ') || 'ninguno'}
+RÉCORDS: ${records().slice(0, 10).map(r => `${ej(r.id).nombre} ${r.s.kg}x${r.s.reps} (${r.fecha})`).join('; ') || 'ninguno'}
 ${entrenoEnCurso()}
 COMIDA ÚLTIMOS DÍAS:
 ${dias}

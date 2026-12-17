@@ -1,0 +1,158 @@
+'use strict';
+// ================= Mejoras de la revisión =================
+// Récords personales · calentamiento · objetivo semanal · peso corporal · "voy justo de tiempo" · fotos de progreso
+
+// ---------- Récords personales (por 1RM estimado) ----------
+const e1 = s => (+s.kg || 0) * (1 + (+s.reps || 0) / 30);
+function mejorMarca(id, antesDe) {
+  return (S.logs[id] || []).filter(x => !antesDe || x.fecha < antesDe).flatMap(x => x.sets).reduce((a, s) => Math.max(a, e1(s)), 0);
+}
+// ¿La serie j del item supera todo lo anterior (historial + series ya hechas hoy)?
+function esRecord(it, j, fecha) {
+  const s = it.sets[j]; if (!s || !s.hecho || !+s.kg) return false;
+  const prev = Math.max(mejorMarca(it.ej, fecha), ...it.sets.filter((x, k) => x.hecho && k !== j && k < j).map(e1), 0);
+  return prev > 0 && e1(s) > prev + 0.01;
+}
+function records() {
+  return Object.entries(S.logs).map(([id, l]) => {
+    let best = null;
+    l.forEach(x => x.sets.forEach(s => { if (!best || e1(s) > e1(best.s)) best = { s, fecha: x.fecha }; }));
+    return best && { id, ...best };
+  }).filter(Boolean).sort((a, b) => b.fecha.localeCompare(a.fecha));
+}
+
+// ---------- Calentamiento ----------
+// Para los ejercicios pesados (descanso ≥ 2 min): 50 % × 10 y 70 % × 5 del peso de trabajo. No cuenta como serie.
+function calentamientoHTML(it, i) {
+  if (it.d < 120 || it.sets.some(s => s.hecho)) return '';
+  const base = +it.sets[0].kg; if (!base) return '';
+  const e = ej(it.ej), paso = e.inc || 2.5, red = v => Math.max(paso, Math.round(v / paso) * paso);
+  const series = [[red(base * 0.5), 10], [red(base * 0.7), 5]], hechas = it.cal || [];
+  return `<div class="calent"><div class="row xs" style="gap:6px;margin-bottom:6px"><span class="lima">${ic('llama', 14)}</span><b>Calentamiento</b><span class="t-ter">· no cuenta como serie</span></div>
+    ${series.map(([k, r], c) => `<button class="cal-fila ${hechas[c] ? 'on' : ''}" data-cal="${i}:${c}"><span>${kg(k)} kg × ${r}</span>${porLado(e, k) ? `<span class="t-ter xs">${kg(k / 2)} por lado</span>` : ''}<span class="sp"></span>${ic(hechas[c] ? 'checkC' : 'check', 18)}</button>`).join('')}</div>`;
+}
+
+// ---------- Objetivo semanal ----------
+const objetivoSemana = () => (S.perfil && S.perfil.objetivoSemanal) || 4;
+const entrenosSemana = lun => Object.keys(S.dias).filter(f => S.dias[f].estado === 'fui' && lunes(f) === lun).length;
+// Racha = semanas seguidas cumpliendo el objetivo (la actual cuenta si ya está cumplida)
+function rachaObjetivo() {
+  const obj = objetivoSemana(); let n = 0; const d = fdate(lunes(hoy()));
+  if (entrenosSemana(fstr(d)) < obj) d.setDate(d.getDate() - 7);
+  while (entrenosSemana(fstr(d)) >= obj) { n++; d.setDate(d.getDate() - 7); }
+  return n;
+}
+
+// ---------- Peso corporal entre pruebas ----------
+function pesosTodos() {
+  const l = (S.pesos || []).map(x => ({ f: x.f, kg: x.kg }));
+  (S.cuerpo || []).forEach(x => { if (x.peso && !l.some(y => y.f === x.fecha)) l.push({ f: x.fecha, kg: x.peso }); });
+  return l.sort((a, b) => a.f.localeCompare(b.f));
+}
+function apuntarPeso(luego) {
+  const ult = pesosTodos().slice(-1)[0];
+  hoja(`<div class="t2" style="margin-bottom:4px">Peso de hoy</div><p class="mut sm" style="margin-bottom:14px">Mejor por la mañana, en ayunas y después del baño. Con 2 o 3 veces por semana basta.</p>
+    <div class="row"><input class="campo sp" id="pw" type="number" inputmode="decimal" step="0.1" placeholder="${ult ? kg(ult.kg) : '82'}" style="font-size:22px;font-weight:600;text-align:center"><span class="t3">kg</span></div>
+    <button class="btn pri" id="pwok" style="margin-top:14px">Guardar</button>`, luego, sh => {
+    const i = $('#pw', sh); setTimeout(() => i.focus(), 250);
+    $('#pwok', sh).onclick = () => { const v = +String(i.value).replace(',', '.'); if (!(v > 30 && v < 250)) { toast('Pon un peso válido'); return; }
+      S.pesos = (S.pesos || []).filter(x => x.f !== hoy()).concat({ f: hoy(), kg: v }).slice(-400); guardar(); cerrarHoja(); toast(`Peso apuntado: ${kg(v)} kg`); };
+  });
+}
+function graficaPeso(alto = 90) {
+  const l = pesosTodos().slice(-30); if (l.length < 2) return '';
+  const v = l.map(x => x.kg), mn = Math.min(...v) - 0.3, mx = Math.max(...v) + 0.3, W = 320, H = alto;
+  const xy = v.map((p, i) => [8 + i * (W - 16) / (v.length - 1), H - 8 - (p - mn) / (mx - mn) * (H - 16)]);
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${alto}px;display:block"><polyline fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${xy.map(p => p.join(',')).join(' ')}"/>${xy.map((p, i) => i === xy.length - 1 ? `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--acc)"/>` : '').join('')}</svg>`;
+}
+
+// ---------- Voy justo de tiempo ----------
+// Recorta un entreno a X minutos: primero quita series a los accesorios, luego quita accesorios del final; lo pesado se queda.
+function minutosItems(items, conCalentar) {
+  return Math.round(items.reduce((a, x) => a + (x.sets ? x.sets.filter(s => !s.hecho).length : x.s) * 45 + Math.max(0, (x.sets ? x.sets.filter(s => !s.hecho).length : x.s) - 1) * x.d, 0) / 60 + items.length * 2 + (conCalentar ? 10 : 0));
+}
+function recortar(items, objetivo, conCalentar) {
+  const tocable = x => !(x.sets && x.sets.some(s => s.hecho)), nS = x => x.sets ? x.sets.length : x.s;
+  const quitarSerie = x => { if (x.sets) x.sets.pop(); else x.s--; };
+  for (let g = 0; g < 60 && minutosItems(items, conCalentar) > objetivo; g++) {
+    const acc = items.filter(x => tocable(x) && x.d < 120);
+    const conSeries = acc.filter(x => nS(x) > 2);
+    if (conSeries.length) { quitarSerie(conSeries[conSeries.length - 1]); continue; }
+    if (acc.length) { items.splice(items.lastIndexOf(acc[acc.length - 1]), 1); continue; }
+    const base = items.filter(x => tocable(x) && nS(x) > 2);
+    if (base.length) { quitarSerie(base[base.length - 1]); continue; }
+    break;
+  }
+  return items;
+}
+function justoDeTiempo() {
+  const enCurso = !!S.activa;
+  const base = enCurso ? S.activa.items : proximo().ejercicios;
+  const pintar = obj => {
+    const prop = recortar(clone(base), obj, !enCurso);
+    hoja(`<div class="t2" style="margin-bottom:4px">Voy justo de tiempo</div><p class="mut sm" style="margin-bottom:12px">${enCurso ? '¿Cuánto tiempo te queda?' : '¿Cuánto tiempo tienes hoy?'} Quito primero series de los accesorios; lo pesado se queda.</p>
+      <div class="tabs">${[30, 40, 45, 50].map(m => `<button class="${m === obj ? 'on' : ''}" data-min="${m}">${m} min</button>`).join('')}</div>
+      <div class="card" style="padding:4px 14px">${prop.map(x => `<div class="it"><span class="sp sm">${esc(ej(x.ej).nombre)}</span><span class="mut xs">${x.sets ? x.sets.length : x.s} series</span></div>`).join('')}</div>
+      <div class="mut xs" style="margin-top:8px">Unos ${minutosItems(prop, !enCurso)} min${enCurso ? ' para lo que te queda' : ' con calentamiento'} · solo para hoy, tu plan no cambia.</div>
+      <button class="btn pri" id="jtok" style="margin-top:14px">${enCurso ? 'Aplicar al entreno' : 'Empezar así'}</button>`, null, sh => {
+      $$('[data-min]', sh).forEach(b => b.onclick = () => pintar(+b.dataset.min));
+      $('#jtok', sh).onclick = () => {
+        cerrarHoja();
+        if (enCurso) { S.activa.items = prop; guardar(); render(); toast('Entreno recortado'); }
+        else { empezar(S.siguiente % S.rutina.length); const keep = new Map(prop.map(x => [x.ej, x.s])); S.activa.items = S.activa.items.filter(it => keep.has(it.ej)); S.activa.items.forEach(it => { it.sets = it.sets.slice(0, keep.get(it.ej)); }); guardar(); tab = 'hoy'; render(); toast('Entreno de hoy recortado'); }
+      };
+    });
+  };
+  pintar(40);
+}
+
+// ---------- Fotos de progreso (en IndexedDB: no ocupan el almacenamiento de los datos) ----------
+const idb = (() => {
+  let p; const db = () => p || (p = new Promise((ok, ko) => { const r = indexedDB.open('migym', 1); r.onupgradeneeded = () => r.result.createObjectStore('fotos'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }));
+  const op = (modo, fn) => db().then(d => new Promise((ok, ko) => { const t = d.transaction('fotos', modo), s = t.objectStore('fotos'), r = fn(s); t.oncomplete = () => ok(r && r.result); t.onerror = () => ko(t.error); }));
+  return { put: (k, v) => op('readwrite', s => s.put(v, k)), get: k => op('readonly', s => s.get(k)), del: k => op('readwrite', s => s.delete(k)) };
+})();
+const TIPOS_FOTO = [['frente', 'Frente'], ['perfil', 'Perfil'], ['espalda', 'Espalda']];
+async function fotoGrande(file) {
+  const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = URL.createObjectURL(file); });
+  const e = Math.min(1, 1100 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+  cv.width = Math.round(img.width * e); cv.height = Math.round(img.height * e); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  return cv.toDataURL('image/jpeg', 0.82);
+}
+function fechasFotos() { return [...new Set((S.fotosProgreso || []).map(x => x.f))].sort().reverse(); }
+function seccionFotos() {
+  const fs = fechasFotos();
+  return `<div class="sec"><span class="t2">Fotos de progreso</span><button class="mini l" id="fpAdd">${ic('camara', 14)}Añadir</button></div>
+    ${fs.length ? `<div class="card" id="fpLista">${fs.slice(0, 6).map(f => `<div class="fp-dia"><div class="row xs mut" style="margin-bottom:6px"><span class="sp">${fcorta(f)}</span><button class="enlace" data-fpver="${f}">Ver</button></div><div class="fp-fila">${TIPOS_FOTO.map(([t]) => { const x = (S.fotosProgreso || []).find(y => y.f === f && y.t === t); return x ? `<img data-fpid="${x.id}" alt="">` : '<span></span>'; }).join('')}</div></div>`).join('')}
+      ${fs.length > 1 ? `<button class="btn" id="fpComp" style="margin-top:12px">Comparar primera y última</button>` : ''}</div>`
+      : `<div class="card mut sm">Hazte fotos de frente, de perfil y de espalda cada 4 semanas, junto a la prueba de composición. Se quedan solo en tu móvil.</div>`}`;
+}
+async function cargarMiniaturas(raiz) { for (const im of $$('img[data-fpid]', raiz || document)) { try { const v = await idb.get(im.dataset.fpid); if (v) im.src = v; } catch (e) {} } }
+function cablearFotos(luego) {
+  const a = $('#fpAdd'); if (a) a.onclick = () => anadirFotos(luego);
+  $$('[data-fpver]').forEach(b => b.onclick = () => verFotos([b.dataset.fpver]));
+  const c = $('#fpComp'); if (c) c.onclick = () => { const fs = fechasFotos(); verFotos([fs[fs.length - 1], fs[0]]); };
+  cargarMiniaturas();
+}
+function anadirFotos(luego) {
+  const nuevas = {};
+  hoja(`<div class="t2" style="margin-bottom:4px">Fotos de progreso</div><p class="mut sm" style="margin-bottom:14px">Misma luz, mismo sitio y misma postura cada vez: así se nota de verdad el cambio.</p>
+    <div class="fp-fila grande">${TIPOS_FOTO.map(([t, n]) => `<label class="fp-hueco" data-t="${t}">${ic('camara', 22)}<span>${n}</span><input type="file" accept="image/*" hidden></label>`).join('')}</div>
+    <button class="btn pri" id="fpOk" style="margin-top:14px" disabled>Guardar fotos</button>`, luego, sh => {
+    $$('.fp-hueco', sh).forEach(l => { const inp = $('input', l); inp.onchange = async () => { if (!inp.files[0]) return; const d = await fotoGrande(inp.files[0]); nuevas[l.dataset.t] = d; l.style.backgroundImage = `url(${d})`; l.classList.add('lleno'); $('#fpOk', sh).disabled = false; }; });
+    $('#fpOk', sh).onclick = async () => {
+      S.fotosProgreso = (S.fotosProgreso || []).filter(x => !(x.f === hoy() && nuevas[x.t]));
+      for (const [t, d] of Object.entries(nuevas)) { const id = 'fp' + Date.now() + t; await idb.put(id, d); S.fotosProgreso.push({ id, f: hoy(), t }); }
+      guardar(); cerrarHoja(); toast('Fotos guardadas');
+    };
+  });
+}
+function verFotos(fechas) {
+  hoja(`<div class="t2" style="margin-bottom:12px">${fechas.length > 1 ? 'Antes y ahora' : fcorta(fechas[0])}</div>
+    ${TIPOS_FOTO.map(([t, n]) => { const xs = fechas.map(f => (S.fotosProgreso || []).find(y => y.f === f && y.t === t)); if (!xs.some(Boolean)) return '';
+      return `<div class="xs mut" style="margin:10px 0 6px">${n}</div><div class="fp-comp" style="grid-template-columns:repeat(${fechas.length},1fr)">${xs.map((x, i) => `<div>${x ? `<img data-fpid="${x.id}" alt="">` : '<span></span>'}<div class="xs t-ter" style="text-align:center;margin-top:4px">${fcorta(fechas[i])}</div></div>`).join('')}</div>`; }).join('')}
+    ${fechas.length === 1 ? `<button class="btn sec2" id="fpBorra" style="margin-top:14px;color:var(--mal)">Borrar las fotos de este día</button>` : ''}`, () => render(), sh => {
+    cargarMiniaturas(sh);
+    const b = $('#fpBorra', sh); if (b) b.onclick = async () => { if (!confirm('¿Borrar estas fotos?')) return; for (const x of (S.fotosProgreso || []).filter(y => y.f === fechas[0])) await idb.del(x.id).catch(() => {}); S.fotosProgreso = S.fotosProgreso.filter(y => y.f !== fechas[0]); guardar(); cerrarHoja(); };
+  });
+}

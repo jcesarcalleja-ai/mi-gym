@@ -21,6 +21,7 @@ const IC = {
   play: '<path d="M7 4.5v15l12-7.5z"/>',
   enviar: '<path d="M4 12l16-8-6 16-2.5-6.5z"/>',
   basura: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  trofeo: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
   rayo: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
   reloj: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   grafica: '<path d="M4 19h16M6 15l4-5 3 3 6-7"/>',

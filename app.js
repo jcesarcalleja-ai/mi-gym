@@ -196,7 +196,8 @@ function render() {
 }
 
 // ================= HOY =================
-function racha() {
+function racha() { return rachaObjetivo(); }
+function rachaAntigua() {
   const sem = new Set(Object.keys(S.dias).filter(f => S.dias[f].estado === 'fui').map(lunes));
   let n = 0; const d = fdate(lunes(hoy()));
   if (!sem.has(fstr(d))) d.setDate(d.getDate() - 7);
@@ -230,7 +231,7 @@ function vHoy() {
       <button class="btn sec2" id="otro-mas">Hacer otro entreno hoy</button>`;
   } else {
     h += foco(sig, 'empezar', dia && dia.estado === 'no' ? 'Hoy no vas · próximo' : 'Hoy toca') + `
-      ${dia && dia.estado === 'no' ? '' : '<button class="btn sec2" id="nofui" style="margin-top:12px">Hoy no voy al gym</button>'}
+      <div class="row" style="margin-top:12px;gap:8px"><button class="btn sp" id="justo">${ic('reloj', 18)}Voy justo de tiempo</button>${dia && dia.estado === 'no' ? '' : '<button class="btn sec2 sp" id="nofui" style="margin:0">Hoy no voy</button>'}</div>
       <div class="sec"><span class="t2">Ejercicios</span><button class="mini" id="cambiar">Cambiar día</button></div>
       <div class="ejs card">${sig.ejercicios.map((x, i) => `<div class="ejr" data-info="${esc(x.ej)}"><span class="orden">${i + 1}</span>${foto(x.ej)}<div class="sp"><div class="t3">${esc(ej(x.ej).nombre)}</div><div class="mut sm">${x.s} series × ${x.r[1]} reps${S.ajustes[x.ej] ? ` · ${esc(S.ajustes[x.ej])}` : ''}${ultimo(x.ej) ? ` · <span class="lima">${kg(Math.max(...ultimo(x.ej).sets.map(s => s.kg)))} kg</span>` : ej(x.ej).ori ? ` · ~${kg(ej(x.ej).ori)} kg` : ''}</div></div></div>`).join('')}</div>`;
   }
@@ -241,6 +242,7 @@ function vHoy() {
   on('empezar', () => empezar(S.siguiente % S.rutina.length));
   on('otro-mas', () => empezar(S.siguiente % S.rutina.length));
   on('verHoy', () => abrirSesion(f, 'hoy'));
+  on('justo', justoDeTiempo);
   on('nofui', () => { S.dias[f] = { estado: 'no' }; guardar(); vHoy(); toast('Vale, día de descanso'); });
   on('cambiar', () => hoja(`<div class="t2" style="margin-bottom:12px">¿Qué día quieres hacer?</div>` + S.rutina.map((d, i) => `<button class="ejr" style="width:100%;margin-bottom:8px;text-align:left" data-pick="${i}">${foto(d.ejercicios[0]?.ej)}<div class="sp"><div class="t3">${esc(d.nombre)}</div><div class="mut sm">${grupos(d).join(' · ')}</div></div></button>`).join(''), null, sh => $$('[data-pick]', sh).forEach(b => b.onclick = () => { S.siguiente = +b.dataset.pick; guardar(); cerrarHoja(); vHoy(); })));
   $$('[data-info]').forEach(b => b.onclick = () => ficha(b.dataset.info));
@@ -262,7 +264,7 @@ let crono = null;
 function vEntreno() {
   const a = S.activa, d = diaRutina(a.rutina) || { nombre: '' };
   const tot = a.items.reduce((x, it) => x + it.sets.length, 0), hechas = a.items.reduce((x, it) => x + it.sets.filter(s => s.hecho).length, 0);
-  let h = `<div class="top"><div class="row"><div class="sp"><div class="eyebrow">En curso · <span class="crono" id="crono"></span></div><div class="titulo" style="font-size:22px;margin-top:2px">${esc(d.nombre)}</div></div><button class="mini" id="cancel">Salir</button></div>
+  let h = `<div class="top"><div class="row"><div class="sp"><div class="eyebrow">En curso · <span class="crono" id="crono"></span></div><div class="titulo" style="font-size:22px;margin-top:2px">${esc(d.nombre)}</div></div><button class="mini" id="recortar" style="margin-right:6px">${ic('reloj', 14)}Recortar</button><button class="mini" id="cancel">Salir</button></div>
     <div class="prog"><i style="width:${tot ? hechas / tot * 100 : 0}%"></i></div><div class="xs mut" style="margin-top:6px">${hechas} de ${tot} series</div></div>`;
   ordenReal(a.items).forEach(([it, i]) => {
     const e = ej(it.ej), sg = sugerencia(it, a.fecha), ok = it.sets.every(s => s.hecho);
@@ -271,8 +273,9 @@ function vEntreno() {
       <div class="barra-acc">${e.video ? `<button data-video="${esc(it.ej)}">${ic('play', 16)}Vídeo</button>` : ''}<button data-ajuste="${esc(it.ej)}">${ic('ajustes', 16)}Ajustes</button><button data-nota="${i}" class="${it.nota ? 'on' : ''}">${ic('nota', 16)}Nota</button></div>
       ${it.nota ? `<div class="xs mut" style="margin-top:8px">«${esc(it.nota)}»</div>` : ''}
       <div class="consejo">${ic(sg.sube ? 'sube' : sg.baja ? 'baja' : 'rayo', 16)}<span>${sg.txt}</span></div>
+      ${calentamientoHTML(it, i)}
       <div class="tabla"><div class="h">Serie</div><div class="h">Anterior</div><div class="h">Kg</div><div class="h">Reps</div><div></div>
-      ${it.sets.map((s, j) => `<div class="n">${j + 1}</div><div class="ant">${s.ant || '—'}</div>
+      ${it.sets.map((s, j) => `<div class="n">${s.pr ? `<span class="lima" title="Récord">${ic('trofeo', 16)}</span>` : j + 1}</div><div class="ant">${s.ant || '—'}</div>
         <div class="${s.hecho ? 'ok' : ''}"><input type="number" inputmode="decimal" step="0.25" value="${s.kg}" placeholder="0" data-i="${i}" data-j="${j}" data-k="kg"></div>
         <div class="${s.hecho ? 'ok' : ''}"><input type="number" inputmode="numeric" value="${s.reps}" placeholder="${s.ph}" data-i="${i}" data-j="${j}" data-k="reps"></div>
         <button class="chk ${s.hecho ? 'on' : ''}" data-i="${i}" data-j="${j}">${SVG.check}</button>`).join('')}</div>
@@ -289,8 +292,8 @@ function vEntreno() {
     if (!s.hecho && s.reps === '') s.reps = String(s.ph);
     if (!s.hecho && (s.kg === '' || s.kg == null)) { toast('Pon el peso primero'); $(`input[data-i="${b.dataset.i}"][data-j="${j}"][data-k=kg]`).focus(); return; }
     s.hecho = !s.hecho;
-    if (s.hecho) { s.t = Date.now(); if (it.orden == null) it.orden = 1 + Math.max(0, ...a.items.map(x => x.orden || 0)); }
-    else if (!it.sets.some(x => x.hecho)) it.orden = null; // si desmarcas todo, vuelve a su sitio
+    if (s.hecho) { s.t = Date.now(); if (it.orden == null) it.orden = 1 + Math.max(0, ...a.items.map(x => x.orden || 0)); s.pr = esRecord(it, j, a.fecha); if (s.pr) toast(`¡Nuevo récord! ${ej(it.ej).nombre}: ${kg(+s.kg)} kg × ${s.reps}`); }
+    else { s.pr = false; if (!it.sets.some(x => x.hecho)) it.orden = null; } // si desmarcas todo, vuelve a su sitio
     if (s.hecho) it.sets.forEach((x, k) => { if (k > j && !x.hecho) x.kg = s.kg; });
     guardar(); vEntreno();
     if (s.hecho) { if (navigator.vibrate) navigator.vibrate(30); iniciarTimer(it.d); }
@@ -315,6 +318,8 @@ function vEntreno() {
       $('#ntok', sh).onclick = () => { it.nota = t.value.trim(); guardar(); cerrarHoja(); vEntreno(); };
     });
   });
+  $$('[data-cal]').forEach(b => b.onclick = () => { const [i, c] = b.dataset.cal.split(':').map(Number), it = a.items[i]; it.cal = it.cal || []; it.cal[c] = !it.cal[c]; guardar(); vEntreno(); });
+  { const r = $('#recortar'); if (r) r.onclick = justoDeTiempo; }
   $('#cancel').onclick = () => hoja(`<div class="t2">¿Salir del entreno?</div><p class="mut" style="margin:8px 0 16px">Puedes guardar lo que llevas o descartarlo.</p>
     <button class="btn pri" id="sg">Guardar lo hecho y terminar</button><button class="btn" id="sd" style="color:var(--rojo)">Descartar entreno</button>`, null, sh => {
     $('#sg', sh).onclick = () => { cerrarHoja(); terminar(); };
@@ -444,6 +449,8 @@ const e1rm = s => s.kg * (1 + s.reps / 30);
 function vPesos() {
   const ids = Object.keys(S.logs).filter(id => S.logs[id].length);
   let h = cabecera('Tus pesos', 'Progreso');
+  const rec = records();
+  if (rec.length) h += `<div class="sec" style="margin-top:0"><span class="t2 row" style="gap:6px"><span class="lima">${ic('trofeo', 18)}</span>Tus récords</span></div><div class="card lista" style="padding:4px 14px">${rec.slice(0, 8).map(r => `<div class="it" data-info="${esc(r.id)}">${foto(r.id)}<div class="sp"><div class="t3" style="font-size:14px">${esc(ej(r.id).nombre)}</div><div class="mut xs">${fcorta(r.fecha)} · 1RM est. ${kg(Math.round(e1(r.s) * 2) / 2)} kg</div></div><div class="peso">${kg(r.s.kg)}<small>× ${r.s.reps}</small></div></div>`).join('')}</div>`;
   if (!ids.length) { $('#app').innerHTML = h + `<div class="vacio"><div class="titulo">Aún nada</div>Termina tu primer entreno y aquí verás el peso de cada máquina y cómo vas subiendo.</div>`; return; }
   const gr = {}; ids.forEach(id => (gr[ej(id).grupo] = gr[ej(id).grupo] || []).push(id));
   Object.keys(gr).forEach(g => {
@@ -498,9 +505,13 @@ function vAjustes() {
   h += seccionIA();
   h += `<div class="sec"><span class="t2">Copia de seguridad</span></div><div class="card"><p class="mut sm" style="margin-bottom:12px">Tus datos viven en este móvil. Exporta una copia de vez en cuando por si cambias de teléfono.</p>
     <div class="row"><button class="btn sp" id="exp">Exportar</button><button class="btn sp" id="imp" style="margin:0">Importar</button></div><input type="file" id="fimp" accept="application/json,.json" hidden></div>
-    <div class="sec"><span class="t2">Plan de entreno</span></div><button class="btn sec2" id="reset">Restaurar el plan inicial</button>`;
+    <div class="sec"><span class="t2">Plan de entreno</span></div>
+    <div class="card row"><div class="sp"><div class="t3">Objetivo semanal</div><div class="mut xs">Entrenos por semana para mantener la racha</div></div><button class="icono" id="objMenos">${ic('baja', 16)}</button><b class="peso" style="width:28px;text-align:center">${objetivoSemana()}</b><button class="icono" id="objMas">${ic('sube', 16)}</button></div>
+    <button class="btn sec2" id="reset" style="margin-top:12px">Restaurar el plan inicial</button>`;
   $('#app').innerHTML = h;
   $('#verMem').onclick = verMemoria;
+  const objCambio = d => { S.perfil = Object.assign(S.perfil || {}, { objetivoSemanal: Math.min(7, Math.max(1, objetivoSemana() + d)) }); guardar(); vAjustes(); };
+  $('#objMenos').onclick = () => objCambio(-1); $('#objMas').onclick = () => objCambio(1);
   cablearIA();
   $('#exp').onclick = exportar; $('#imp').onclick = () => $('#fimp').click(); $('#fimp').onchange = importar;
   $('#reset').onclick = () => { if (confirm('¿Volver al plan inicial? Tu historial de pesos se mantiene.')) { S.rutina = clone(RUTINA_INICIAL); S.siguiente = 0; guardar(); toast('Plan restaurado'); } };
