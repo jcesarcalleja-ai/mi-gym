@@ -4,7 +4,7 @@ const KEY = 'migym.v1';
 const clone = o => JSON.parse(JSON.stringify(o));
 function cargar() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.rutina && s.version === VERSION_RUTINA) return s; if (s && s.rutina) return migrar(s); } catch (e) {}
-  return { version: VERSION_RUTINA, rutina: clone(RUTINA_INICIAL), siguiente: 0, dias: {}, logs: {}, activa: null, propios: [] };
+  return { version: VERSION_RUTINA, rutina: clone(RUTINA_INICIAL), siguiente: 0, dias: {}, logs: {}, activa: null, propios: [], cuerpo: [{ fecha: '2026-12-17', peso: 82, grasa: 21.5, musculo: 36.3, tmb: 1928, visceral: 4, edadMet: 29, agua: 55.4 }] };
 }
 // Si cambia el catálogo, conserva historial y marcas pero pone la rutina nueva.
 function migrar(s) {
@@ -69,6 +69,8 @@ const SVG = {
   hoy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>',
   cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   pesos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16M6 15l4-5 3 3 6-7"/></svg>',
+  inicio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>',
+  comida: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1.5-3 4-3 7h3v11"/></svg>',
   cuerpo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2"/><path d="M5 9l7 1.5L19 9M12 10.5V15M9 21l3-6 3 6"/></svg>',
   rut: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -117,6 +119,8 @@ function ultimo(id, antesDe) {
 const MOLESTIA = /dolor|duele|molest|pincha|tir[oó]n|lesi/i;
 function sugerencia(item, fecha) {
   const e = ej(item.ej), logs = (S.logs[item.ej] || []).filter(x => !fecha || x.fecha < fecha), u = logs[logs.length - 1];
+  const ia = (S.proxPeso || {})[item.ej];
+  if (ia != null) return { kg: ia, txt: `🤖 Tu entrenador IA propone <b>${kg(ia)} kg</b>${porLado(e, ia)}${u ? ` (la última vez: ${u.sets.map(s => s.reps).join(', ')} reps con ${kg(Math.max(...u.sets.map(s => s.kg)))} kg)` : ''}.` };
   if (!u || !u.sets.length) return e.ori
     ? { kg: e.ori, txt: `Peso orientativo: <b>${kg(e.ori)} kg</b>${porLado(e, e.ori)}. Si sacas más de ${item.r[1]} fácil, sube; si no llegas a ${item.r[0]}, baja.` }
     : { kg: null, txt: `Primera vez: busca un peso con el que llegues <b>justo a ${item.r[1]} reps</b>.` };
@@ -152,11 +156,20 @@ const minutos = d => Math.round((d.ejercicios.reduce((a, x) => a + x.s * 45 + (x
 const grupos = d => [...new Set(d.ejercicios.map(x => ej(x.ej).grupo))];
 
 // ================= Navegación =================
-const TABS = [['hoy', 'Hoy'], ['cal', 'Calendario'], ['pesos', 'Progreso'], ['cuerpo', 'Cuerpo'], ['rut', 'Rutina']];
-let tab = 'hoy';
-function nav() { $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" data-tab="${k}">${SVG[k]}${n}</button>`).join(''); }
+const TABS = [['inicio', 'Inicio'], ['hoy', 'Entreno'], ['comida', 'Comida'], ['pesos', 'Progreso'], ['rut', 'Rutina']];
+const PROGRESO = [['pesos', 'Fuerza'], ['cuerpo', 'Cuerpo'], ['cal', 'Calendario']];
+let tab = 'inicio';
+function nav() { const t = PROGRESO.some(([k]) => k === tab) ? 'pesos' : tab; $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${k === t ? 'on' : ''}" data-tab="${k}">${SVG[k]}${n}</button>`).join(''); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; render(); scrollTo(0, 0); } });
-function render() { nav(); ({ hoy: vHoy, cal: vCal, pesos: vPesos, cuerpo: vCuerpo, rut: vRut })[tab](); }
+function render() {
+  nav(); ({ inicio: vInicio, hoy: vHoy, comida: vComida, cal: vCal, pesos: vPesos, cuerpo: vCuerpo, rut: vRut })[tab]();
+  // Progreso agrupa Fuerza / Cuerpo / Calendario con un selector arriba
+  if (PROGRESO.some(([k]) => k === tab)) {
+    const d = document.createElement('div'); d.className = 'tabs'; d.style.margin = '0 0 14px';
+    d.innerHTML = PROGRESO.map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('');
+    const head = $('#app .head'); head ? head.after(d) : $('#app').prepend(d);
+  }
+}
 
 // ================= HOY =================
 function racha() {
@@ -200,15 +213,12 @@ function vHoy() {
       <div class="sec"><span class="t2">Ejercicios</span><button class="mini" id="cambiar">Cambiar día</button></div>
       <div class="ejs">${sig.ejercicios.map((x, i) => `<div class="ejr" data-info="${esc(x.ej)}"><span class="num">${i + 1}</span>${foto(x.ej)}<div class="sp"><div class="t3">${esc(ej(x.ej).nombre)}</div><div class="mut sm">${x.s} series × ${x.r[1]} reps${S.ajustes[x.ej] ? ` · ⚙️ ${esc(S.ajustes[x.ej])}` : ''}${ultimo(x.ej) ? ` · <span class="lima">${kg(Math.max(...ultimo(x.ej).sets.map(s => s.kg)))} kg</span>` : ej(x.ej).ori ? ` · ~${kg(ej(x.ej).ori)} kg` : ''}</div></div></div>`).join('')}</div>`;
   }
-  h += tarjetaComidaHoy();
-  h += `<div class="sec"><span class="t2">Tus números</span></div><div class="stats"><div class="stat"><b>${semana}</b><span>esta semana</span></div><div class="stat"><b class="lima">${racha()}</b><span>semanas seguidas</span></div><div class="stat"><b>${total}</b><span>entrenos</span></div></div>`;
   $('#app').innerHTML = h;
   const on = (id, fn) => { const b = $('#' + id); if (b) b.onclick = fn; };
   on('empezar', () => empezar(S.siguiente % S.rutina.length));
   on('otro-mas', () => empezar(S.siguiente % S.rutina.length));
   on('nofui', () => { S.dias[f] = { estado: 'no' }; guardar(); vHoy(); toast('Vale, día de descanso'); });
   on('cambiar', () => hoja(`<div class="t2" style="margin-bottom:12px">¿Qué día quieres hacer?</div>` + S.rutina.map((d, i) => `<button class="ejr" style="width:100%;margin-bottom:8px;text-align:left" data-pick="${i}">${foto(d.ejercicios[0]?.ej)}<div class="sp"><div class="t3">Día ${esc(d.id)} · ${esc(d.nombre)}</div><div class="mut sm">${grupos(d).join(' · ')}</div></div></button>`).join(''), null, sh => $$('[data-pick]', sh).forEach(b => b.onclick = () => { S.siguiente = +b.dataset.pick; guardar(); cerrarHoja(); vHoy(); })));
-  cablearComidaHoy();
   $$('[data-info]').forEach(b => b.onclick = () => ficha(b.dataset.info));
 }
 
@@ -228,7 +238,7 @@ let crono = null;
 function vEntreno() {
   const a = S.activa, d = diaRutina(a.rutina) || { nombre: '' };
   const tot = a.items.reduce((x, it) => x + it.sets.length, 0), hechas = a.items.reduce((x, it) => x + it.sets.filter(s => s.hecho).length, 0);
-  let h = `<div class="top"><div class="row"><div class="sp"><div class="eyebrow">Día ${esc(a.rutina)} · <span class="crono" id="crono"></span></div><div class="titulo" style="font-size:32px;margin-top:4px">${esc(d.nombre)}</div></div><button class="mini" id="cancel">Salir</button></div>
+  let h = `<div class="top"><div class="row"><div class="sp"><div class="eyebrow">Día ${esc(a.rutina)} · <span class="crono" id="crono"></span></div><div class="titulo" style="font-size:32px;margin-top:4px">${esc(d.nombre)}</div></div><button class="mini" id="iaEnt" style="margin-right:6px">🤖</button><button class="mini" id="cancel">Salir</button></div>
     <div class="prog"><i style="width:${tot ? hechas / tot * 100 : 0}%"></i></div><div class="xs mut" style="margin-top:6px">${hechas} de ${tot} series</div></div>`;
   a.items.forEach((it, i) => {
     const e = ej(it.ej), sg = sugerencia(it, a.fecha), ok = it.sets.every(s => s.hecho);
@@ -284,6 +294,7 @@ function vEntreno() {
     $('#sd', sh).onclick = () => { S.activa = null; guardar(); pararTimer(); cerrarHoja(); render(); };
   });
   $('#fin').onclick = () => terminar();
+  $('#iaEnt').onclick = () => abrirEntrenador();
 }
 
 function terminar() {
@@ -292,6 +303,7 @@ function terminar() {
     const sets = it.sets.filter(s => s.hecho && s.kg !== '').map(s => ({ kg: +s.kg, reps: +s.reps || 0 }));
     if (!sets.length) return;
     series += sets.length; vol += sets.reduce((x, s) => x + s.kg * s.reps, 0);
+    if (S.proxPeso) delete S.proxPeso[it.ej]; // la propuesta de la IA ya se ha usado
     const l = S.logs[it.ej] = S.logs[it.ej] || [];
     const p = l.findIndex(x => x.fecha === a.fecha);
     if (p >= 0) { l[p].sets = l[p].sets.concat(sets); if (it.nota) l[p].nota = [l[p].nota, it.nota].filter(Boolean).join(' · '); }
@@ -318,26 +330,10 @@ function revision(fecha, rutinaId, items) {
     <div class="lista">${filas.map(({ e, it, l, sg }) => `<div class="it" style="align-items:flex-start">${foto(it.ej)}<div class="sp"><div class="t3" style="font-size:14px">${esc(e.nombre)}</div>
       <div class="mut xs">${l ? l.sets.map(s => `${kg(s.kg)}×${s.reps}`).join(' · ') : ''}${l && l.nota ? ` · 💬 ${esc(l.nota)}` : ''}</div>
       <div class="sm" style="margin-top:6px">${sg.sube ? '⬆️ ' : sg.baja ? '⬇️ ' : '➡️ '}${sg.txt}</div></div></div>`).join('')}</div>
-    <button class="btn pri" id="aclaude" style="margin-top:16px">📩 Mandar a Claude para revisar</button>
-    <p class="mut xs" style="margin-top:8px;text-align:center">Te llega a tu correo; cuando me digas «revisa mis entrenos», lo leo y te propongo cambios.</p>`, null, sh => {
-    $('#aclaude', sh).onclick = () => mandarAClaude(fecha);
+    <button class="btn pri" id="arevia" style="margin-top:16px">🤖 Revisar con el entrenador IA</button>
+`, null, sh => {
+    $('#arevia', sh).onclick = () => abrirEntrenador(`Revisa el entreno que acabo de terminar (${fecha}) ejercicio por ejercicio y dime qué cambiarías para la próxima.`);
   });
-}
-function resumenTexto(fecha) {
-  const d = S.dias[fecha] || {}, r = diaRutina(d.rutina) || { nombre: '' };
-  let t = `MI GYM · ENTRENO ${fecha} · Día ${d.rutina || ''} ${r.nombre}\n${d.series || 0} series · ${d.volumen || 0} kg · ${d.min ?? '?'} min\n\n`;
-  Object.entries(S.logs).forEach(([id, l]) => {
-    const x = l.find(z => z.fecha === fecha); if (!x) return;
-    const prev = l.filter(z => z.fecha < fecha).slice(-1)[0];
-    t += `- ${ej(id).nombre}: ${x.sets.map(s => `${kg(s.kg)}x${s.reps}`).join(', ')}` + (prev ? ` (anterior ${prev.fecha}: ${prev.sets.map(s => `${kg(s.kg)}x${s.reps}`).join(', ')})` : '') + (x.nota ? `\n  Comentario: ${x.nota}` : '') + (S.ajustes[id] ? `\n  Ajustes: ${S.ajustes[id]}` : '') + '\n';
-  });
-  t += `\nDATOS: ${JSON.stringify({ fecha, dia: d, logs: Object.fromEntries(Object.entries(S.logs).map(([id, l]) => [id, l.filter(z => z.fecha === fecha)]).filter(([, l]) => l.length)) })}`;
-  return t;
-}
-function mandarAClaude(fecha) {
-  let to = S.correo;
-  if (!to) { to = (prompt('¿A qué correo te lo mando? (el tuyo; solo se pregunta una vez)') || '').trim(); if (!/.+@.+\..+/.test(to)) return; S.correo = to; guardar(); }
-  location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent('[Mi Gym] Entreno ' + fecha)}&body=${encodeURIComponent(resumenTexto(fecha))}`;
 }
 
 // ================= Descanso =================
@@ -385,7 +381,7 @@ function detalleDia(f) {
     ${x && x.estado === 'fui' && x.series ? `<div class="meta" style="margin:0 0 14px"><div><b>${x.series}</b><span>series</span></div><div><b>${kg(x.volumen || 0)}</b><span>kg</span></div>${x.min ? `<div><b>${x.min}</b><span>min</span></div>` : ''}</div>` : ''}
     ${hechos.length ? `<div class="lista">${hechos.map(([id, l]) => `<div class="it">${foto(id)}<div class="sp"><div class="t3" style="font-size:14px">${esc(ej(id).nombre)}</div><div class="mut sm">${l.find(e => e.fecha === f).sets.map(s => `${kg(s.kg)}×${s.reps}`).join(' · ')}</div></div></div>`).join('')}</div>` : ''}
     <div class="row" style="margin-top:16px"><button class="btn pri sp" id="mf">Fui</button><button class="btn sp" id="mn" style="margin:0">No fui</button></div>
-    ${hechos.length ? '<button class="btn" style="margin-top:10px" id="mrev">Ver revisión / mandar a Claude</button>' : ''}
+    ${hechos.length ? '<button class="btn" style="margin-top:10px" id="mrev">Ver revisión del entreno</button>' : ''}
     ${x ? '<button class="btn sec2" style="margin-top:10px" id="mb">Quitar marca</button>' : ''}`, null, sh => {
     const rv = $('#mrev', sh); if (rv) rv.onclick = () => revision(f, x && x.rutina, hechos.map(([id]) => ({ ej: id, s: 3, r: [6, 8] })));
     $('#mf', sh).onclick = () => { S.dias[f] = Object.assign(S.dias[f] || {}, { estado: 'fui' }); guardar(); cerrarHoja(); vCal(); };
@@ -447,13 +443,12 @@ function vRut() {
     <div class="sec"><span class="t2">Copia de seguridad</span></div><p class="mut sm" style="margin-bottom:12px">Tus datos viven en este móvil. Exporta una copia de vez en cuando por si cambias de teléfono.</p>
     <div class="row"><button class="btn sp" id="exp">Exportar</button><button class="btn sp" id="imp" style="margin:0">Importar</button></div>
     <input type="file" id="fimp" accept="application/json,.json" hidden>
-    <div class="sec"><span class="t2">Revisión con Claude</span></div><p class="mut sm" style="margin-bottom:10px">Correo al que se mandan los resúmenes de entreno (con tus comentarios) para que Claude los revise.</p>
-    <input class="campo" id="correo" type="email" placeholder="tu@correo.com" value="${esc(S.correo || '')}">
+    ${seccionIA()}
     <button class="btn sec2" style="margin-top:10px" id="reset">Restaurar rutina inicial</button>`;
   $('#app').innerHTML = h;
   $$('[data-edit]').forEach(b => b.onclick = () => editarDia(+b.dataset.edit));
   $('#nuevodia').onclick = () => { const id = 'ABCDEFGHIJ'[S.rutina.length] || String(S.rutina.length + 1); S.rutina.push({ id, nombre: 'Nuevo día', ejercicios: [] }); guardar(); editarDia(S.rutina.length - 1); };
-  $('#correo').onchange = e => { S.correo = e.target.value.trim(); guardar(); toast('Correo guardado'); };
+  cablearIA();
   $('#exp').onclick = exportar; $('#imp').onclick = () => $('#fimp').click(); $('#fimp').onchange = importar;
   $('#reset').onclick = () => { if (confirm('¿Volver a la rutina inicial? Tu historial de pesos se mantiene.')) { S.rutina = clone(RUTINA_INICIAL); S.siguiente = 0; guardar(); vRut(); } };
 }
