@@ -67,6 +67,8 @@ const lunes = f => { const d = fdate(f); d.setDate(d.getDate() - ((d.getDay() + 
 const catalogo = () => CATALOGO.concat(S.propios);
 const ej = id => catalogo().find(e => e.id === id) || { id, nombre: id, grupo: '—', tipo: '', inc: 2.5 };
 const diaRutina = id => S.rutina.find(d => d.id === id);
+// Ejercicios en el orden en que los estás haciendo: lo empezado primero (por orden), lo pendiente después
+const ordenReal = items => items.map((it, i) => [it, i]).sort((x, y) => ((x[0].orden || 1e3 + x[1]) - (y[0].orden || 1e3 + y[1])));
 // Nombre del entreno (nunca la letra interna A/B/C/D)
 const nombreDia = id => (diaRutina(id) || {}).nombre || 'Entreno';
 const cortoDia = id => nombreDia(id).split(/\s+y\s+|\s/)[0];
@@ -252,7 +254,7 @@ function vEntreno() {
   const tot = a.items.reduce((x, it) => x + it.sets.length, 0), hechas = a.items.reduce((x, it) => x + it.sets.filter(s => s.hecho).length, 0);
   let h = `<div class="top"><div class="row"><div class="sp"><div class="eyebrow">En curso · <span class="crono" id="crono"></span></div><div class="titulo" style="font-size:22px;margin-top:2px">${esc(d.nombre)}</div></div><button class="mini" id="cancel">Salir</button></div>
     <div class="prog"><i style="width:${tot ? hechas / tot * 100 : 0}%"></i></div><div class="xs mut" style="margin-top:6px">${hechas} de ${tot} series</div></div>`;
-  a.items.forEach((it, i) => {
+  ordenReal(a.items).forEach(([it, i]) => {
     const e = ej(it.ej), sg = sugerencia(it, a.fecha), ok = it.sets.every(s => s.hecho);
     h += `<div class="ej ${ok ? 'hecho' : ''}"><div class="cab" data-info="${esc(it.ej)}">${foto(it.ej, 'g')}<div class="sp"><div class="t3">${esc(e.nombre)}</div>
         <div class="mut sm" style="margin-top:2px">${it.sets.length} × ${it.r[1]} reps · ${tdesc(it.d)} de descanso</div>${(S.ajustes[it.ej] || e.aj) ? `<div class="xs t-ter row" style="gap:4px;margin-top:4px">${ic('ajustes', 12)}<span class="sp" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(S.ajustes[it.ej] || e.aj)}</span></div>` : ''}</div></div>
@@ -277,6 +279,8 @@ function vEntreno() {
     if (!s.hecho && s.reps === '') s.reps = String(s.ph);
     if (!s.hecho && (s.kg === '' || s.kg == null)) { toast('Pon el peso primero'); $(`input[data-i="${b.dataset.i}"][data-j="${j}"][data-k=kg]`).focus(); return; }
     s.hecho = !s.hecho;
+    if (s.hecho) { s.t = Date.now(); if (it.orden == null) it.orden = 1 + Math.max(0, ...a.items.map(x => x.orden || 0)); }
+    else if (!it.sets.some(x => x.hecho)) it.orden = null; // si desmarcas todo, vuelve a su sitio
     if (s.hecho) it.sets.forEach((x, k) => { if (k > j && !x.hecho) x.kg = s.kg; });
     guardar(); vEntreno();
     if (s.hecho) { if (navigator.vibrate) navigator.vibrate(30); iniciarTimer(it.d); }
@@ -311,6 +315,8 @@ function vEntreno() {
 
 function terminar() {
   const a = S.activa; let series = 0, vol = 0;
+  // orden real 1..n según cuándo empezaste cada ejercicio
+  const hechosOrd = a.items.filter(it => it.sets.some(s => s.hecho)).sort((x, y) => (x.orden || 99) - (y.orden || 99));
   a.items.forEach(it => {
     const sets = it.sets.filter(s => s.hecho && s.kg !== '').map(s => ({ kg: +s.kg, reps: +s.reps || 0 }));
     if (!sets.length) return;
@@ -318,8 +324,9 @@ function terminar() {
     if (S.proxPeso) delete S.proxPeso[it.ej]; // la propuesta de la IA ya se ha usado
     const l = S.logs[it.ej] = S.logs[it.ej] || [];
     const p = l.findIndex(x => x.fecha === a.fecha);
+    const orden = hechosOrd.indexOf(it) + 1, t0 = Math.min(...it.sets.filter(s => s.hecho && s.t).map(s => s.t)), hora = isFinite(t0) ? new Date(t0).toTimeString().slice(0, 5) : undefined;
     if (p >= 0) { l[p].sets = l[p].sets.concat(sets); if (it.nota) l[p].nota = [l[p].nota, it.nota].filter(Boolean).join(' · '); }
-    else l.push(it.nota ? { fecha: a.fecha, sets, nota: it.nota } : { fecha: a.fecha, sets });
+    else l.push(Object.assign({ fecha: a.fecha, sets, orden }, it.nota ? { nota: it.nota } : {}, hora ? { hora } : {}));
     l.sort((x, y) => x.fecha < y.fecha ? -1 : 1);
   });
   if (series) {

@@ -8,6 +8,10 @@ function contextoIA() {
   const o = objetivos(), p = perfil();
   const rutina = S.rutina.map(d => `Día ${d.id} "${d.nombre}": ` + d.ejercicios.map(x => `${x.ej} (${ej(x.ej).nombre}) ${x.s}x${x.r[0]}-${x.r[1]}, descanso ${x.d}s`).join('; ')).join('\n');
   const hist = Object.entries(S.logs).map(([id, l]) => `${id} (${ej(id).nombre}): ` + l.slice(-4).map(x => `${x.fecha}: ${x.sets.map(s => `${s.kg}x${s.reps}`).join(',')}${x.nota ? ` [comentario: ${x.nota}]` : ''}`).join(' | ')).join('\n') || 'sin entrenos aún';
+  // Orden real en que hizo los ejercicios cada día (importa: llega cansado a lo que hace después)
+  const fechas = [...new Set(Object.values(S.logs).flatMap(l => l.map(x => x.fecha)))].sort().slice(-6);
+  const ordenDias = fechas.map(f => { const xs = Object.entries(S.logs).map(([id, l]) => ({ id, x: l.find(z => z.fecha === f) })).filter(o => o.x).sort((a, b) => (a.x.orden || 99) - (b.x.orden || 99));
+    return `${f}: ` + xs.map(o => `${ej(o.id).nombre}${o.x.hora ? ` (${o.x.hora})` : ''}`).join(' → '); }).join(String.fromCharCode(10)) || 'sin datos';
   const cuerpo = (S.cuerpo || []).map(x => `${x.fecha}: ` + CAMPOS.filter(([k]) => x[k] != null).map(([k, n, u]) => `${n} ${x[k]} ${u}`).join(', ')).join('\n') || 'sin pruebas';
   const dias = Object.keys(S.comidas || {}).sort().slice(-7).map(f => { const s = sumar(S.comidas[f]); return `${f}: ${s.kcal} kcal, ${s.p} g proteína`; }).join('\n') || 'sin registros';
   const cat = catalogo().map(e => `${e.id}=${e.nombre} [${e.grupo}, ${e.tipo}]`).join('; ');
@@ -18,6 +22,8 @@ RUTINA (rota A, B, C, D; próximo: día ${proximo().id}):
 ${rutina}
 ÚLTIMAS SESIONES POR EJERCICIO:
 ${hist}
+ORDEN REAL EN QUE HIZO LOS EJERCICIOS CADA DÍA (lo de después se hace con más fatiga; tenlo en cuenta al valorar pesos y reps):
+${ordenDias}
 DÍAS ENTRENADOS RECIENTES: ${asist}
 COMPOSICIÓN CORPORAL:
 ${cuerpo}

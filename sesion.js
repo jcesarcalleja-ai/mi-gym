@@ -7,7 +7,7 @@ let vista = null;
 function itemsDeFecha(f) {
   const d = S.dias[f] || {}, orden = ((diaRutina(d.rutina) || {}).ejercicios || []).map(x => x.ej);
   return Object.entries(S.logs).map(([id, l]) => ({ ej: id, log: l.find(x => x.fecha === f) })).filter(x => x.log)
-    .sort((a, b) => (orden.indexOf(a.ej) + 1 || 99) - (orden.indexOf(b.ej) + 1 || 99))
+    .sort((a, b) => (a.log.orden || 50 + (orden.indexOf(a.ej) + 1 || 49)) - (b.log.orden || 50 + (orden.indexOf(b.ej) + 1 || 49)))
     .map(x => ({ ej: x.ej, nota: x.log.nota || '', sets: x.log.sets.map(s => ({ kg: s.kg, reps: s.reps })) }));
 }
 function abrirSesion(f, volver) {
