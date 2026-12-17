@@ -1,0 +1,184 @@
+'use strict';
+// ================= Chat con el entrenador =================
+// Conversación de verdad: mensajes con roles, respuesta en directo (streaming) y MEMORIA PERMANENTE.
+// - S.memoria: hechos que el entrenador decide recordar (no se borran al borrar el chat).
+// - S.cambiosHechos: historial de cambios aceptados (tampoco se borra).
+// - S.chat: la conversación actual (se puede empezar una nueva).
+
+const MAX_MEMORIA = 80;
+const fechaCorta = () => hoy();
+
+function promptSistema() {
+  const mem = (S.memoria || []).map(m => `- (${m.f}) ${m.t}`).join('\n') || '- (vacía)';
+  const hechos = (S.cambiosHechos || []).slice(-40).map(c => `- (${c.f}) ${c.t}`).join('\n') || '- ninguno';
+  return `Eres el entrenador personal de fuerza y nutrición del usuario, dentro de su app de gimnasio. Hablas como en un chat: español de España, cercano, directo y natural, sin rodeos ni relleno. Respuestas cortas (se leen en el móvil, a veces entre series); usa **negrita** y listas con "- " solo cuando ayuden.
+Nombra los entrenos por su nombre (p. ej. «Pecho y tríceps»), nunca «día A».
+Basa todo en sus datos reales (abajo). Sé concreto: kg, reps, segundos, gramos.
+
+TU MEMORIA PERMANENTE sobre él (lo que te ha contado en otras conversaciones; tenlo siempre en cuenta):
+${mem}
+
+CAMBIOS QUE YA LE PROPUSISTE Y ACEPTÓ (no los repitas):
+${hechos}
+
+DATOS ACTUALES:
+${contextoIA()}
+
+FORMATO DE RESPUESTA
+Escribe tu respuesta normal. Después, SOLO si hace falta, añade al final estos bloques (él no los ve tal cual):
+<cambios>[ ... ]</cambios>  → cambios aplicables en la app, como mucho 3 y solo si sus datos lo justifican claramente. Nunca repitas uno ya aceptado o que la rutina ya tenga. Tipos:
+  {"tipo":"peso","ej":"id","kg":n,"motivo":"..."}  (peso para su próxima sesión; en discos/multipower solo discos, sin barra)
+  {"tipo":"series","dia":"A","ej":"id","s":n,"r0":n,"r1":n,"motivo":"..."}
+  {"tipo":"descanso","dia":"A","ej":"id","d":segundos,"motivo":"..."}
+  {"tipo":"cambiar","dia":"A","ej":"id_actual","por":"id_nuevo","motivo":"..."}
+  {"tipo":"anadir","dia":"A","ej":"id","s":n,"r0":n,"r1":n,"d":segundos,"pos":indice,"motivo":"..."}
+  {"tipo":"quitar","dia":"A","ej":"id","motivo":"..."}
+  ("dia" es el id interno del entreno; usa solo ids del catálogo; nada de peso libre ni pierna.)
+<recordar>["...", "..."]</recordar>  → hechos NUEVOS y duraderos que debas recordar para siempre: molestias o lesiones, preferencias, objetivos, decisiones, horarios, gustos de comida, cosas que no tiene su gimnasio… Frases cortas en tercera persona. No guardes lo que ya está en tu memoria ni cosas pasajeras.`;
+}
+
+// Historial de la conversación en formato de mensajes (las propuestas viajan como texto para que las recuerde)
+function mensajesAPI() {
+  return (S.chat || []).slice(-24).map(m => ({
+    role: m.rol === 'yo' ? 'user' : 'assistant',
+    content: m.rol === 'yo' ? m.txt : m.txt + ((m.cambios || []).length ? `\n\n[Propuse: ${m.cambios.map((c, i) => textoCambio(c).replace(/<[^>]+>/g, '') + ((m.aplicados || []).includes(i) ? ' (aceptado)' : ' (sin aceptar)')).join('; ')}]` : ''),
+  })).filter((m, i, a) => !(i === 0 && m.role === 'assistant'));
+}
+
+// Quita los bloques técnicos del texto visible (también a medias, mientras se escribe)
+const textoVisible = t => String(t).replace(/<(cambios|recordar)>[\s\S]*?(<\/\1>|$)/g, '').replace(/<(c|ca|cam|camb|cambi|cambio|r|re|rec|reco|recor|record|recorda|recordar)?$/, '').trim();
+function bloques(t) {
+  const sacar = n => { const m = String(t).match(new RegExp(`<${n}>([\\s\\S]*?)</${n}>`)); if (!m) return []; try { const v = JSON.parse(m[1]); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  return { cambios: sacar('cambios'), recordar: sacar('recordar') };
+}
+
+// Llamada en directo: Claude con streaming; Gemini sin streaming como reserva
+async function chatIA(alTrozo) {
+  const k = claveIA(); if (!k) throw new Error('SIN_CLAVE');
+  const sistema = promptSistema(), msgs = mensajesAPI();
+  if (k.startsWith('sk-ant-')) {
+    const r = await conTiempo('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 2000, stream: true, system: sistema, messages: msgs }) }, 120000);
+    if (!r.ok) { let m = 'Error ' + r.status; try { const j = await r.json(); m = (j.error && j.error.message) || m; } catch (e) {} throw new Error(m); }
+    const lector = r.body.getReader(), dec = new TextDecoder(); let buf = '', total = '';
+    for (;;) {
+      const { value, done } = await lector.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lineas = buf.split('\n'); buf = lineas.pop();
+      for (const l of lineas) {
+        if (!l.startsWith('data:')) continue;
+        try { const ev = JSON.parse(l.slice(5)); if (ev.type === 'content_block_delta' && ev.delta && ev.delta.text) { total += ev.delta.text; alTrozo(total); } if (ev.type === 'error') throw new Error(ev.error && ev.error.message || 'Error'); } catch (e) { if (e.message && !/JSON/.test(e.message)) throw e; }
+      }
+    }
+    return total;
+  }
+  const contents = msgs.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.content }] }));
+  let err = 'La IA no responde';
+  for (const m of GEMINI) {
+    try {
+      const r = await conTiempo(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': k }, body: JSON.stringify({ systemInstruction: { parts: [{ text: sistema }] }, contents, generationConfig: { temperature: 0.4 } }) });
+      const j = await r.json(); if (!r.ok) { err = (j.error && j.error.message) || err; continue; }
+      const t = j.candidates[0].content.parts.map(x => x.text || '').join(''); alTrozo(t); return t;
+    } catch (e) { err = e.message; }
+  }
+  throw new Error(err);
+}
+
+// Texto con formato ligero: **negrita**, listas y párrafos
+function md(t) {
+  const e = esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  return e.split(/\n{2,}/).map(p => {
+    const ls = p.split('\n');
+    if (ls.every(l => /^\s*([-•]|\d+\.)\s+/.test(l))) return `<ul>${ls.map(l => `<li>${l.replace(/^\s*([-•]|\d+\.)\s+/, '')}</li>`).join('')}</ul>`;
+    return `<p>${ls.join('<br>')}</p>`;
+  }).join('');
+}
+
+function recordar(lista) {
+  S.memoria = S.memoria || [];
+  const ya = new Set(S.memoria.map(m => m.t.toLowerCase()));
+  lista.filter(x => typeof x === 'string' && x.trim() && !ya.has(x.trim().toLowerCase())).forEach(x => S.memoria.push({ t: x.trim(), f: fechaCorta() }));
+  S.memoria = S.memoria.slice(-MAX_MEMORIA);
+}
+
+// ---------- Pantalla de chat (completa) ----------
+let enviando = false;
+function abrirEntrenador(preguntaInicial) {
+  if (!claveIA()) { hoja(`<div class="t2">Entrenador</div><p class="mut" style="margin:8px 0 14px">Primero pega tu clave de la API de Claude en <b>Ajustes → Inteligencia artificial</b>.</p><button class="btn pri" id="irk">Ir a Ajustes</button>`, null, sh => { $('#irk', sh).onclick = () => { cerrarHoja(); tab = 'ajustes'; render(); }; }); return; }
+  S.chat = S.chat || [];
+  let p = $('#chatp');
+  if (!p) {
+    p = document.createElement('div'); p.id = 'chatp';
+    p.innerHTML = `<div class="ch-top"><button class="icono" id="chCerrar" aria-label="Cerrar">${ic('izq', 18)}</button><div class="sp"><div class="t3 row" style="gap:6px"><span class="lima">${ic('ia', 18)}</span>Entrenador</div><div class="xs mut" id="chSub"></div></div><button class="mini" id="chNuevo">Nuevo chat</button></div>
+      <div class="ch-msgs" id="chMsgs"></div>
+      <div class="ch-pie"><textarea id="chQ" rows="1" placeholder="Escribe un mensaje…"></textarea><button id="chEnviar" aria-label="Enviar">${ic('enviar', 20)}</button></div>`;
+    document.body.appendChild(p);
+    $('#chCerrar').onclick = () => { p.remove(); render(); };
+    $('#chNuevo').onclick = () => { if (!S.chat.length || confirm('¿Empezar un chat nuevo? Lo que el entrenador recuerda de ti se mantiene.')) { S.chat = []; guardar(); pintarChat(); } };
+    const q = $('#chQ');
+    q.oninput = () => { q.style.height = 'auto'; q.style.height = Math.min(120, q.scrollHeight) + 'px'; };
+    q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarChat(q.value); } };
+    $('#chEnviar').onclick = () => enviarChat(q.value);
+  }
+  pintarChat();
+  if (preguntaInicial) enviarChat(preguntaInicial);
+}
+
+function pintarChat(enCurso) {
+  const box = $('#chMsgs'); if (!box) return;
+  $('#chSub').textContent = `Recuerda ${(S.memoria || []).length} cosas de ti`;
+  const vacio = !S.chat.length && enCurso == null;
+  box.innerHTML = vacio ? `<div class="ch-vacio"><div class="lima" style="margin-bottom:10px">${ic('ia', 34)}</div><div class="t3">¿En qué te ayudo?</div><div class="mut sm" style="margin:6px 0 18px">Conozco tu plan, tus series, tu cuerpo y lo que comes. Y me acuerdo de lo que me cuentas.</div>
+      <div class="ch-sug">${['Revisa mi último entreno', '¿Qué cambiarías de mi plan?', '¿Cómo voy de comida hoy?', 'Hoy voy justo de tiempo', 'Me molesta el hombro'].map(s => `<button data-sug="${s}">${s}</button>`).join('')}</div></div>`
+    : S.chat.map((m, mi) => m.rol === 'yo' ? `<div class="msg-yo">${esc(m.txt)}</div>` : `<div class="msg-ia">${md(m.txt)}${tarjetasCambios(m, mi)}</div>`).join('')
+      + (enCurso != null ? `<div class="msg-ia">${enCurso ? md(enCurso) : '<span class="escribiendo"><i></i><i></i><i></i></span>'}</div>` : '');
+  $$('[data-sug]', box).forEach(b => b.onclick = () => enviarChat(b.dataset.sug));
+  $$('[data-ap]', box).forEach(b => b.onclick = () => { const [mi, ci] = b.dataset.ap.split(':').map(Number); aplicarDeChat(mi, ci); guardar(); toast('Cambio aplicado'); pintarChat(); });
+  $$('[data-todos]', box).forEach(b => b.onclick = () => { const mi = +b.dataset.todos; S.chat[mi].cambios.forEach((c, ci) => { if (!(S.chat[mi].aplicados || []).includes(ci)) aplicarDeChat(mi, ci); }); guardar(); toast('Cambios aplicados'); pintarChat(); });
+  box.scrollTop = box.scrollHeight;
+}
+function tarjetasCambios(m, mi) {
+  const cs = m.cambios || []; if (!cs.length) return '';
+  const ap = m.aplicados || [];
+  return `<div class="ch-cambios">${cs.map((c, ci) => `<div class="cambio"><div class="sp sm">${textoCambio(c)}${c.motivo ? `<div class="mut xs" style="margin-top:2px">${esc(c.motivo)}</div>` : ''}</div>${ap.includes(ci) ? `<span class="lima xs row" style="gap:4px;font-weight:600">${ic('check', 14)}Hecho</span>` : `<button class="mini l" data-ap="${mi}:${ci}">Aplicar</button>`}</div>`).join('')}
+    ${cs.length > 1 && ap.length < cs.length ? `<button class="mini l" data-todos="${mi}" style="align-self:flex-start">Aplicar todos</button>` : ''}</div>`;
+}
+function aplicarDeChat(mi, ci) {
+  const m = S.chat[mi], c = m.cambios[ci];
+  if (!validoCambio(c)) { toast('Ese cambio ya no encaja con tu plan'); return; }
+  aplicarCambio(c); (m.aplicados = m.aplicados || []).push(ci);
+  (S.cambiosHechos = S.cambiosHechos || []).push({ f: fechaCorta(), t: textoCambio(c).replace(/<[^>]+>/g, '') });
+}
+
+async function enviarChat(texto) {
+  const q = (texto || '').trim(); if (!q || enviando) return;
+  enviando = true; S.chat.push({ rol: 'yo', txt: q }); guardar();
+  const inp = $('#chQ'); if (inp) { inp.value = ''; inp.style.height = 'auto'; }
+  pintarChat('');
+  try {
+    const total = await chatIA(t => pintarChat(textoVisible(t)));
+    const b = bloques(total);
+    recordar(b.recordar);
+    S.chat.push({ rol: 'ia', txt: textoVisible(total) || 'Hecho.', cambios: b.cambios.filter(validoCambio).filter(c => !yaAplicado(c)).slice(0, 3), aplicados: [] });
+    if (b.recordar.length) toast(b.recordar.length === 1 ? 'Lo apunto en mi memoria' : `Apunto ${b.recordar.length} cosas en mi memoria`);
+  } catch (e) {
+    S.chat.push({ rol: 'ia', txt: 'No he podido responder: ' + (e.message === 'SIN_CLAVE' ? 'falta la clave.' : e.message) });
+  }
+  S.chat = S.chat.slice(-60); enviando = false; guardar(); pintarChat();
+}
+
+// ---------- Memoria en Ajustes ----------
+function seccionMemoria() {
+  const n = (S.memoria || []).length;
+  return `<div class="sec"><span class="t2">Memoria del entrenador</span></div><button class="card row" id="verMem" style="width:100%"><span class="icono" style="color:var(--acc)">${ic('ia', 18)}</span><div class="sp"><div class="t3">${n ? `Recuerda ${n} ${n === 1 ? 'cosa' : 'cosas'} de ti` : 'Aún no recuerda nada'}</div><div class="mut xs">Se guarda aunque borres el chat</div></div>${ic('der', 18)}</button>`;
+}
+function verMemoria() {
+  const pintar = () => hoja(`<div class="t2" style="margin-bottom:4px">Lo que recuerda de ti</div><p class="mut sm" style="margin-bottom:12px">Lo usa en todas las conversaciones. Borra lo que ya no sea verdad.</p>
+    ${(S.memoria || []).length ? `<div class="card lista" style="padding:2px 14px">${S.memoria.map((m, i) => `<div class="it"><div class="sp sm">${esc(m.t)}<div class="xs t-ter">${fcorta(m.f)}</div></div><button class="icono" data-bm="${i}" aria-label="Olvidar" style="width:32px;height:32px">${ic('x', 14)}</button></div>`).join('')}</div>
+      <button class="btn sec2" id="bmTodo" style="margin-top:12px">Borrar toda la memoria</button>` : '<div class="mut">Todavía nada. Cuéntale cosas en el chat y las irá apuntando.</div>'}
+    ${(S.cambiosHechos || []).length ? `<div class="sec"><span class="t2" style="font-size:17px">Cambios aceptados</span></div><div class="card lista" style="padding:2px 14px">${S.cambiosHechos.slice().reverse().slice(0, 30).map(c => `<div class="it sm"><span class="sp">${esc(c.t)}</span><span class="xs t-ter">${fcorta(c.f)}</span></div>`).join('')}</div>` : ''}`, () => render(), sh => {
+    $$('[data-bm]', sh).forEach(b => b.onclick = () => { S.memoria.splice(+b.dataset.bm, 1); guardar(); pintar(); });
+    const t = $('#bmTodo', sh); if (t) t.onclick = () => { if (confirm('¿Que olvide todo lo que sabe de ti?')) { S.memoria = []; guardar(); pintar(); } };
+  });
+  pintar();
+}

@@ -34,6 +34,8 @@ function migrar(s) {
       s.activa.items = nuevos;
     }
   }
+  // v10: memoria permanente del entrenador; los cambios ya aceptados en el chat pasan al historial
+  if ((s.version || 0) < 10) { s.memoria = s.memoria || []; s.cambiosHechos = s.cambiosHechos || []; (s.chat || []).forEach(m => (m.cambios || []).forEach((c, i) => { if ((m.aplicados || []).includes(i)) s.cambiosHechos.push({ f: '2026-12-17', t: c.tipo === 'peso' ? `${c.ej}: próxima vez ${c.kg} kg` : `${c.tipo} ${c.ej} (${c.dia || ''})` }); })); }
   // v9: su primera prueba de composición corporal (vídeo de la app del gym, 17-12-2026).
   if ((s.version || 0) < 9 && !(s.cuerpo || []).length) s.cuerpo = [{ fecha: '2026-12-17', peso: 82, grasa: 21.5, musculo: 36.3, tmb: 1928, visceral: 4, edadMet: 29, agua: 55.4 }];
   // v6: día A alternando pecho y tríceps.
@@ -455,11 +457,13 @@ function cablearPlan() {
 function vAjustes() {
   let h = `<div class="head" style="align-items:center"><button class="icono" id="ajVolver" aria-label="Volver">${ic('izq', 18)}</button><div class="sp titulo" style="font-size:26px">Ajustes</div></div>`;
   h += seccionIA().replace('<div class="sec"><span class="t2">Inteligencia artificial</span></div>', '<div class="sec" style="margin-top:0"><span class="t2">Inteligencia artificial</span></div>');
+  h += seccionMemoria();
   h += `<div class="sec"><span class="t2">Copia de seguridad</span></div><div class="card"><p class="mut sm" style="margin-bottom:12px">Tus datos viven en este móvil. Exporta una copia de vez en cuando por si cambias de teléfono.</p>
     <div class="row"><button class="btn sp" id="exp">Exportar</button><button class="btn sp" id="imp" style="margin:0">Importar</button></div><input type="file" id="fimp" accept="application/json,.json" hidden></div>
     <div class="sec"><span class="t2">Plan de entreno</span></div><button class="btn sec2" id="reset">Restaurar el plan inicial</button>`;
   $('#app').innerHTML = h;
   $('#ajVolver').onclick = () => { tab = 'inicio'; render(); };
+  $('#verMem').onclick = verMemoria;
   cablearIA();
   $('#exp').onclick = exportar; $('#imp').onclick = () => $('#fimp').click(); $('#fimp').onchange = importar;
   $('#reset').onclick = () => { if (confirm('¿Volver al plan inicial? Tu historial de pesos se mantiene.')) { S.rutina = clone(RUTINA_INICIAL); S.siguiente = 0; guardar(); toast('Plan restaurado'); } };

@@ -1,7 +1,7 @@
 // Catálogo sacado del vídeo de la app del gimnasio: solo máquinas, poleas y multipower de torso.
 // Generado desde catalogo.tsv. inc = incremento de peso (kg). ori = peso orientativo para 8 reps (discos y multipower: total de discos SIN la barra), ajustado a 1,88 m y 83 kg. aj = ajuste sugerido de la máquina.
 // video = YouTube corto de técnica en español; vv = vertical (Short).
-const VERSION_RUTINA = 9;
+const VERSION_RUTINA = 10;
 const CATALOGO = [
 {
 "id": "pecho_egym",
