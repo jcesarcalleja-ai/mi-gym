@@ -434,3 +434,16 @@ nav button svg{width:22px;height:22px}
 .fp-hueco.lleno svg{display:none}
 .fp-comp{display:grid;gap:8px}
 .fp-comp img,.fp-comp span{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:var(--r-m);background:var(--s2);display:block}
+
+/* Tarjeta Nutrición (lima): kcal grandes y macros en recuadros oscuros con color vivo */
+.lima-card .anillo circle:first-child{stroke:rgba(11,11,12,.14)}
+.kc-n{font-size:30px;font-weight:700;line-height:1;color:#0b0b0c;font-family:var(--num)}
+.kc-n small{font-size:15px;font-weight:500;color:rgba(11,11,12,.55)}
+.kc-t{font-size:12px;color:rgba(11,11,12,.6);margin-top:4px}
+.macros-osc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.mo{background:#0f0f11;border-radius:16px;padding:10px 12px 12px}
+.mo-n{font-size:11px;font-weight:600;letter-spacing:.02em}
+.mo-v{font-size:18px;font-weight:700;color:#f4f4f5;margin-top:2px;font-family:var(--num)}
+.mo-v small{font-size:11px;font-weight:500;color:#8a8a93;margin-left:1px}
+.mo-b{height:5px;border-radius:99px;background:#2a2a2e;margin-top:8px;overflow:hidden}
+.mo-b i{display:block;height:100%;border-radius:99px}

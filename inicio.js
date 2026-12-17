@@ -9,7 +9,10 @@ function vInicio() {
 
   // Nutrición
   h += `<div class="card lima-card"><div class="row" style="margin-bottom:16px"><div class="sp"><div class="t3">Nutrición</div><div class="mut xs">${esc(o.plan.nombre)} · ${o.kcal} kcal</div></div><button class="enlace" data-ir="comida">Ver ${ic('der', 16)}</button></div>
-    ${resumenMacros(s, o, 116)}
+    <div class="row" style="gap:18px;align-items:center">${anillo(s.kcal, o.kcal, 112, 11, '#0b0b0c', `<b>${Math.max(0, o.kcal - s.kcal)}</b><span>kcal quedan</span>`)}
+      <div class="sp"><div class="kc-n">${s.kcal}<small> / ${o.kcal}</small></div><div class="kc-t">kcal comidas hoy</div></div></div>
+    <div class="macros-osc">${[['Proteína', s.p, o.prot, '#5ac8fa'], ['Carbos', s.c, o.carb, '#ffb340'], ['Grasa', s.g, o.grasa, '#ff6fa8']].map(([n, v, m, col]) =>
+      `<div class="mo"><div class="mo-n" style="color:${col}">${n}</div><div class="mo-v">${Math.round(v)}<small>/${m} g</small></div><div class="mo-b"><i style="width:${Math.min(100, m ? v / m * 100 : 0)}%;background:${col}"></i></div></div>`).join('')}</div>
     <div class="row" style="gap:6px;margin-top:16px">${MOMENTOS.map(([k, n, icono]) => { const hay = l.some(c => momentoDe(c) === k);
       return `<button class="sp" data-mom="${k}" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;border-radius:var(--r-m);background:${hay ? 'var(--acc-tint)' : 'var(--s2)'};color:${hay ? 'var(--acc)' : 'var(--sec)'}">${ic(hay ? 'check' : icono, 18)}<span class="xs" style="font-weight:600">${n}</span></button>`; }).join('')}</div></div>`;
 
