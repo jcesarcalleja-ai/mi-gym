@@ -87,7 +87,7 @@ function foto(id, cls = '') {
 }
 function ajusteHTML(id) {
   const t = S.ajustes[id], sug = ej(id).aj;
-  return `<button class="ajuste ${t || sug ? 'on' : ''}" data-ajuste="${esc(id)}">⚙️ ${t ? esc(t) : sug ? esc(sug) : 'Apuntar asiento / ajustes'}</button>`;
+  return `<button class="ajuste ${t || sug ? 'on' : ''}" data-ajuste="${esc(id)}">${ic('ajustes', 14)}${t ? esc(t) : sug ? esc(sug) : 'Ajustes de la máquina'}</button>`;
 }
 function editarAjuste(id, luego) {
   hoja(`<div class="eyebrow">${esc(ej(id).nombre)}</div><div class="t2" style="margin:6px 0 12px">Ajustes de la máquina</div>
@@ -99,7 +99,7 @@ function editarAjuste(id, luego) {
     $('#ajok', sh).onclick = () => { const v = i.value.trim(); if (v) S.ajustes[id] = v; else delete S.ajustes[id]; guardar(); cerrarHoja(); luego && luego(); };
   });
 }
-function videoBtn(id) { return ej(id).video ? `<button class="vbtn" data-video="${esc(id)}">▶ Cómo se hace</button>` : ''; }
+function videoBtn(id) { return ej(id).video ? `<button class="vbtn" data-video="${esc(id)}">${ic('play', 12)}Cómo se hace</button>` : ''; }
 function verVideo(id) {
   const e = ej(id), v = e.video;
   hoja(`<div class="eyebrow">${esc(e.grupo)}</div><div class="t2" style="margin:6px 0 12px">${esc(e.nombre)}</div>
@@ -120,7 +120,7 @@ const MOLESTIA = /dolor|duele|molest|pincha|tir[oó]n|lesi/i;
 function sugerencia(item, fecha) {
   const e = ej(item.ej), logs = (S.logs[item.ej] || []).filter(x => !fecha || x.fecha < fecha), u = logs[logs.length - 1];
   const ia = (S.proxPeso || {})[item.ej];
-  if (ia != null) return { kg: ia, txt: `🤖 Tu entrenador IA propone <b>${kg(ia)} kg</b>${porLado(e, ia)}${u ? ` (la última vez: ${u.sets.map(s => s.reps).join(', ')} reps con ${kg(Math.max(...u.sets.map(s => s.kg)))} kg)` : ''}.` };
+  if (ia != null) return { kg: ia, txt: `Tu entrenador IA propone <b>${kg(ia)} kg</b>${porLado(e, ia)}${u ? ` (la última vez: ${u.sets.map(s => s.reps).join(', ')} reps con ${kg(Math.max(...u.sets.map(s => s.kg)))} kg)` : ''}.` };
   if (!u || !u.sets.length) return e.ori
     ? { kg: e.ori, txt: `Peso orientativo: <b>${kg(e.ori)} kg</b>${porLado(e, e.ori)}. Si sacas más de ${item.r[1]} fácil, sube; si no llegas a ${item.r[0]}, baja.` }
     : { kg: null, txt: `Primera vez: busca un peso con el que llegues <b>justo a ${item.r[1]} reps</b>.` };
@@ -159,7 +159,8 @@ const grupos = d => [...new Set(d.ejercicios.map(x => ej(x.ej).grupo))];
 const TABS = [['inicio', 'Inicio'], ['hoy', 'Entreno'], ['comida', 'Comida'], ['pesos', 'Progreso'], ['rut', 'Rutina']];
 const PROGRESO = [['pesos', 'Fuerza'], ['cuerpo', 'Cuerpo'], ['cal', 'Calendario']];
 let tab = 'inicio';
-function nav() { const t = PROGRESO.some(([k]) => k === tab) ? 'pesos' : tab; $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${k === t ? 'on' : ''}" data-tab="${k}">${SVG[k]}${n}</button>`).join(''); }
+const ICONO_TAB = { inicio: 'casa', hoy: 'pesa', comida: 'comida', pesos: 'grafica', rut: 'lista' };
+function nav() { const t = PROGRESO.some(([k]) => k === tab) ? 'pesos' : tab; $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${k === t ? 'on' : ''}" data-tab="${k}">${ic(ICONO_TAB[k], 24)}${n}</button>`).join(''); fab(); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; render(); scrollTo(0, 0); } });
 function render() {
   nav(); ({ inicio: vInicio, hoy: vHoy, comida: vComida, cal: vCal, pesos: vPesos, cuerpo: vCuerpo, rut: vRut })[tab]();
@@ -186,7 +187,7 @@ function tiraSemana() {
     return `<div class="d ${x ? x.estado : ''} ${f === f0 ? 'hoy' : ''}"><span>${'LMXJVSD'[i]}</span><b>${d.getDate()}</b></div>`;
   }).join('') + '</div>';
 }
-function cabecera(sub, tit) { return `<div class="head"><div><div class="eyebrow">${sub}</div><div class="titulo" style="margin-top:6px">${tit}</div></div><div class="racha">🔥 <b>${racha()}</b> sem.</div></div>`; }
+function cabecera(sub, tit) { return `<div class="head"><div><div class="eyebrow">${sub}</div><div class="titulo" style="margin-top:6px">${tit}</div></div></div>`; }
 
 function vHoy() {
   if (S.activa) return vEntreno();
@@ -198,20 +199,20 @@ function vHoy() {
 
   if (dia && dia.estado === 'fui') {
     const r = diaRutina(dia.rutina);
-    h += `<div class="hecho-hero"><div class="eyebrow" style="color:#3d4d12">Entreno completado</div><div class="titulo" style="font-size:38px;margin:6px 0 10px">${esc(r ? r.nombre : 'Entreno')}</div>
+    h += `<div class="hecho-hero"><div class="eyebrow" style="color:#3d4d12">Entreno completado</div><div class="t2" style="font-size:24px;margin:4px 0 8px">${esc(r ? r.nombre : 'Entreno')}</div>
       <div class="meta"><div><b>${dia.series || 0}</b><span class="mut">series</span></div><div><b>${kg(dia.volumen || 0)}</b><span class="mut">kg movidos</span></div>${dia.min ? `<div><b>${dia.min}</b><span class="mut">min</span></div>` : ''}</div></div>
       <div class="sec"><span class="t2">Próximo día</span></div>
       <div class="ejr"><div class="foto">${ej(sig.ejercicios[0]?.ej).img ? `<img src="fotos/${ej(sig.ejercicios[0].ej).img}">` : ''}</div><div class="sp"><div class="t3">Día ${esc(sig.id)} · ${esc(sig.nombre)}</div><div class="mut sm">${sig.ejercicios.length} ejercicios · ~${minutos(sig)} min</div></div></div>
       <button class="btn sec2" style="margin-top:12px" id="otro-mas">Hacer otro entreno hoy</button>`;
   } else {
     h += `<div class="hero"><div class="fotos">${fotos}</div><span class="tag">${dia && dia.estado === 'no' ? 'Marcado: no vas' : 'Hoy toca'}</span>
-      <div class="info"><div class="eyebrow">Día ${esc(sig.id)}</div><div class="titulo" style="font-size:40px;margin-top:4px">${esc(sig.nombre)}</div>
+      <div class="info"><div class="eyebrow">Día ${esc(sig.id)}</div><div class="t2" style="font-size:24px;margin-top:2px">${esc(sig.nombre)}</div>
       <div class="chips">${grupos(sig).map(g => `<span class="chip l">${esc(g)}</span>`).join('')}</div>
       <div class="meta"><div><b>${sig.ejercicios.length}</b><span>ejercicios</span></div><div><b>${sig.ejercicios.reduce((a, x) => a + x.s, 0)}</b><span>series</span></div><div><b>~${minutos(sig)}</b><span>minutos</span></div></div></div></div>
-      <div style="margin-top:14px"><button class="btn pri" id="empezar">${SVG.rayo.replace('<svg', '<svg width="18" height="18"')} Empezar entreno</button>
+      <div style="margin-top:14px"><button class="btn pri" id="empezar">${ic('play', 18)}Empezar entreno</button>
       ${dia && dia.estado === 'no' ? '' : '<button class="btn sec2" id="nofui">Hoy no voy al gym</button>'}</div>
       <div class="sec"><span class="t2">Ejercicios</span><button class="mini" id="cambiar">Cambiar día</button></div>
-      <div class="ejs">${sig.ejercicios.map((x, i) => `<div class="ejr" data-info="${esc(x.ej)}"><span class="num">${i + 1}</span>${foto(x.ej)}<div class="sp"><div class="t3">${esc(ej(x.ej).nombre)}</div><div class="mut sm">${x.s} series × ${x.r[1]} reps${S.ajustes[x.ej] ? ` · ⚙️ ${esc(S.ajustes[x.ej])}` : ''}${ultimo(x.ej) ? ` · <span class="lima">${kg(Math.max(...ultimo(x.ej).sets.map(s => s.kg)))} kg</span>` : ej(x.ej).ori ? ` · ~${kg(ej(x.ej).ori)} kg` : ''}</div></div></div>`).join('')}</div>`;
+      <div class="ejs card">${sig.ejercicios.map((x, i) => `<div class="ejr" data-info="${esc(x.ej)}"><span class="num">${i + 1}</span>${foto(x.ej)}<div class="sp"><div class="t3">${esc(ej(x.ej).nombre)}</div><div class="mut sm">${x.s} series × ${x.r[1]} reps${S.ajustes[x.ej] ? ` · ${esc(S.ajustes[x.ej])}` : ''}${ultimo(x.ej) ? ` · <span class="lima">${kg(Math.max(...ultimo(x.ej).sets.map(s => s.kg)))} kg</span>` : ej(x.ej).ori ? ` · ~${kg(ej(x.ej).ori)} kg` : ''}</div></div></div>`).join('')}</div>`;
   }
   $('#app').innerHTML = h;
   const on = (id, fn) => { const b = $('#' + id); if (b) b.onclick = fn; };
@@ -238,14 +239,15 @@ let crono = null;
 function vEntreno() {
   const a = S.activa, d = diaRutina(a.rutina) || { nombre: '' };
   const tot = a.items.reduce((x, it) => x + it.sets.length, 0), hechas = a.items.reduce((x, it) => x + it.sets.filter(s => s.hecho).length, 0);
-  let h = `<div class="top"><div class="row"><div class="sp"><div class="eyebrow">Día ${esc(a.rutina)} · <span class="crono" id="crono"></span></div><div class="titulo" style="font-size:32px;margin-top:4px">${esc(d.nombre)}</div></div><button class="mini" id="iaEnt" style="margin-right:6px">🤖</button><button class="mini" id="cancel">Salir</button></div>
+  let h = `<div class="top"><div class="row"><div class="sp"><div class="eyebrow">Día ${esc(a.rutina)} · <span class="crono" id="crono"></span></div><div class="titulo" style="font-size:22px;margin-top:2px">${esc(d.nombre)}</div></div><button class="mini" id="cancel">Salir</button></div>
     <div class="prog"><i style="width:${tot ? hechas / tot * 100 : 0}%"></i></div><div class="xs mut" style="margin-top:6px">${hechas} de ${tot} series</div></div>`;
   a.items.forEach((it, i) => {
     const e = ej(it.ej), sg = sugerencia(it, a.fecha), ok = it.sets.every(s => s.hecho);
     h += `<div class="ej ${ok ? 'hecho' : ''}"><div class="cab" data-info="${esc(it.ej)}">${foto(it.ej, 'g')}<div class="sp"><div class="t3">${esc(e.nombre)}</div>
-        <div class="objetivo"><span class="chip">${it.sets.length} series × ${it.r[1]} reps</span><span class="chip">${tdesc(it.d)} entre series</span></div></div></div>
-      <div class="row" style="gap:8px;flex-wrap:wrap">${videoBtn(it.ej)}${ajusteHTML(it.ej)}<button class="ajuste ${it.nota ? 'on' : ''}" data-nota="${i}">💬 ${it.nota ? esc(it.nota) : 'Comentario'}</button></div>
-      <div class="consejo">${sg.sube ? SVG.flecha : SVG.rayo}<span>${sg.txt}</span></div>
+        <div class="mut sm" style="margin-top:2px">${it.sets.length} × ${it.r[1]} reps · ${tdesc(it.d)} de descanso</div>${(S.ajustes[it.ej] || e.aj) ? `<div class="xs t-ter row" style="gap:4px;margin-top:4px">${ic('ajustes', 12)}<span class="sp" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(S.ajustes[it.ej] || e.aj)}</span></div>` : ''}</div></div>
+      <div class="barra-acc">${e.video ? `<button data-video="${esc(it.ej)}">${ic('play', 16)}Vídeo</button>` : ''}<button data-ajuste="${esc(it.ej)}">${ic('ajustes', 16)}Ajustes</button><button data-nota="${i}" class="${it.nota ? 'on' : ''}">${ic('nota', 16)}Nota</button></div>
+      ${it.nota ? `<div class="xs mut" style="margin-top:8px">«${esc(it.nota)}»</div>` : ''}
+      <div class="consejo">${ic(sg.sube ? 'sube' : sg.baja ? 'baja' : 'rayo', 16)}<span>${sg.txt}</span></div>
       <div class="tabla"><div class="h">Serie</div><div class="h">Anterior</div><div class="h">Kg</div><div class="h">Reps</div><div></div>
       ${it.sets.map((s, j) => `<div class="n">${j + 1}</div><div class="ant">${s.ant || '—'}</div>
         <div class="${s.hecho ? 'ok' : ''}"><input type="number" inputmode="decimal" step="0.25" value="${s.kg}" placeholder="0" data-i="${i}" data-j="${j}" data-k="kg"></div>
@@ -294,7 +296,6 @@ function vEntreno() {
     $('#sd', sh).onclick = () => { S.activa = null; guardar(); pararTimer(); cerrarHoja(); render(); };
   });
   $('#fin').onclick = () => terminar();
-  $('#iaEnt').onclick = () => abrirEntrenador();
 }
 
 function terminar() {
@@ -326,11 +327,11 @@ function revision(fecha, rutinaId, items) {
     const e = ej(it.ej), l = (S.logs[it.ej] || []).find(x => x.fecha === fecha), sg = sugerencia(it, null);
     return { e, it, l, sg };
   });
-  hoja(`<div class="eyebrow">Revisión del entrenador</div><div class="titulo" style="font-size:32px;margin:4px 0 14px">Para la próxima</div>
+  hoja(`<div class="eyebrow">Revisión del entrenador</div><div class="t2" style="font-size:24px;margin:2px 0 14px">Para la próxima</div>
     <div class="lista">${filas.map(({ e, it, l, sg }) => `<div class="it" style="align-items:flex-start">${foto(it.ej)}<div class="sp"><div class="t3" style="font-size:14px">${esc(e.nombre)}</div>
-      <div class="mut xs">${l ? l.sets.map(s => `${kg(s.kg)}×${s.reps}`).join(' · ') : ''}${l && l.nota ? ` · 💬 ${esc(l.nota)}` : ''}</div>
-      <div class="sm" style="margin-top:6px">${sg.sube ? '⬆️ ' : sg.baja ? '⬇️ ' : '➡️ '}${sg.txt}</div></div></div>`).join('')}</div>
-    <button class="btn pri" id="arevia" style="margin-top:16px">🤖 Revisar con el entrenador IA</button>
+      <div class="mut xs">${l ? l.sets.map(s => `${kg(s.kg)}×${s.reps}`).join(' · ') : ''}${l && l.nota ? ` · «${esc(l.nota)}»` : ''}</div>
+      <div class="sm" style="margin-top:6px"><span style="color:${sg.sube ? 'var(--ok)' : sg.baja ? 'var(--mal)' : 'var(--sec)'}">${ic(sg.sube ? 'sube' : sg.baja ? 'baja' : 'igual', 14)}</span> ${sg.txt}</div></div></div>`).join('')}</div>
+    <button class="btn pri" id="arevia" style="margin-top:16px">${ic('ia', 18)}Revisar con el entrenador IA</button>
 `, null, sh => {
     $('#arevia', sh).onclick = () => abrirEntrenador(`Revisa el entreno que acabo de terminar (${fecha}) ejercicio por ejercicio y dime qué cambiarías para la próxima.`);
   });
@@ -377,7 +378,7 @@ function vCal() {
 function detalleDia(f) {
   if (f > hoy()) return;
   const x = S.dias[f], hechos = Object.entries(S.logs).filter(([, l]) => l.some(e => e.fecha === f));
-  hoja(`<div class="eyebrow">${x && x.estado === 'fui' ? 'Entrenaste' : x && x.estado === 'no' ? 'No fuiste' : 'Sin marcar'}</div><div class="titulo" style="font-size:34px;margin:4px 0 14px">${fbonita(f)}</div>
+  hoja(`<div class="eyebrow">${x && x.estado === 'fui' ? 'Entrenaste' : x && x.estado === 'no' ? 'No fuiste' : 'Sin marcar'}</div><div class="t2" style="font-size:24px;margin:2px 0 14px;text-transform:capitalize">${fbonita(f)}</div>
     ${x && x.estado === 'fui' && x.series ? `<div class="meta" style="margin:0 0 14px"><div><b>${x.series}</b><span>series</span></div><div><b>${kg(x.volumen || 0)}</b><span>kg</span></div>${x.min ? `<div><b>${x.min}</b><span>min</span></div>` : ''}</div>` : ''}
     ${hechos.length ? `<div class="lista">${hechos.map(([id, l]) => `<div class="it">${foto(id)}<div class="sp"><div class="t3" style="font-size:14px">${esc(ej(id).nombre)}</div><div class="mut sm">${l.find(e => e.fecha === f).sets.map(s => `${kg(s.kg)}×${s.reps}`).join(' · ')}</div></div></div>`).join('')}</div>` : ''}
     <div class="row" style="margin-top:16px"><button class="btn pri sp" id="mf">Fui</button><button class="btn sp" id="mn" style="margin:0">No fui</button></div>
@@ -423,9 +424,9 @@ function ficha(id) {
   }
   const best = l.flatMap(x => x.sets).reduce((a, s) => Math.max(a, e1rm(s)), 0);
   hoja(`<div class="fotogrande">${e.img ? `<img src="fotos/${e.img}" alt="">` : ''}</div>
-    <div class="eyebrow">${esc(e.grupo)} · ${esc(e.tipo)}</div><div class="titulo" style="font-size:32px;margin:4px 0 12px">${esc(e.nombre)}</div><div class="row" style="margin:-4px 0 14px;gap:8px;flex-wrap:wrap">${videoBtn(id)}${ajusteHTML(id)}</div>
+    <div class="eyebrow">${esc(e.grupo)} · ${esc(e.tipo)}</div><div class="t2" style="font-size:24px;margin:2px 0 12px">${esc(e.nombre)}</div><div class="row" style="margin:-4px 0 14px;gap:8px;flex-wrap:wrap">${videoBtn(id)}${ajusteHTML(id)}</div>
     ${l.length ? `<div class="meta" style="margin:0 0 6px"><div><b>${kg(Math.max(...pts))}</b><span>máx kg</span></div><div><b>${kg(Math.round(best * 2) / 2)}</b><span>1RM estimado</span></div><div><b>${l.length}</b><span>sesiones</span></div></div>${svg}
-      <div class="lista">${l.slice().reverse().map(x => `<div class="it"><span class="mut sm" style="width:52px">${fcorta(x.fecha)}</span><span class="sp sm">${x.sets.map(s => `<b>${kg(s.kg)}</b>×${s.reps}`).join(' · ')}${x.nota ? `<br><span class="mut">💬 ${esc(x.nota)}</span>` : ''}</span></div>`).join('')}</div>`
+      <div class="lista">${l.slice().reverse().map(x => `<div class="it"><span class="mut sm" style="width:52px">${fcorta(x.fecha)}</span><span class="sp sm">${x.sets.map(s => `<b>${kg(s.kg)}</b>×${s.reps}`).join(' · ')}${x.nota ? `<br><span class="mut">«${esc(x.nota)}»</span>` : ''}</span></div>`).join('')}</div>`
       : `<p class="mut">Todavía no lo has hecho.${e.ori ? ` Peso orientativo para empezar: <b class="lima">${kg(e.ori)} kg</b>${porLado(e, e.ori)}.` : ''}</p>`}`);
   $$('.sheet [data-ajuste]').forEach(b => b.onclick = () => editarAjuste(id, () => ficha(id)));
 }
@@ -435,7 +436,7 @@ function vRut() {
   let h = cabecera('Torso · máquinas y poleas', 'Rutina') + `<p class="mut sm" style="margin:-6px 0 16px">Los días van rotando: al terminar uno pasa el siguiente. Toca un día para editarlo.</p>`;
   S.rutina.forEach((d, i) => {
     const prox = i === S.siguiente % S.rutina.length, n = d.ejercicios.length;
-    h += `<div class="dia ${prox ? 'prox' : ''}" data-edit="${i}"><div class="row"><div class="sp"><div class="eyebrow ${prox ? 'lima' : ''}">${prox ? 'Próximo · ' : ''}Día ${esc(d.id)}</div><div class="t2" style="font-size:27px;margin-top:4px">${esc(d.nombre)}</div></div><div class="mut sm">~${minutos(d)} min</div></div>
+    h += `<div class="dia ${prox ? 'prox' : ''}" data-edit="${i}"><div class="row"><div class="sp"><div class="eyebrow ${prox ? 'lima' : ''}">${prox ? 'Próximo · ' : ''}Día ${esc(d.id)}</div><div class="t2" style="margin-top:2px">${esc(d.nombre)}</div></div><div class="mut sm">~${minutos(d)} min</div></div>
       <div class="chips">${grupos(d).map(g => `<span class="chip">${esc(g)}</span>`).join('')}</div>
       <div class="pila">${d.ejercicios.slice(0, 5).map(x => foto(x.ej)).join('')}${n > 5 ? `<div class="mas">+${n - 5}</div>` : ''}</div></div>`;
   });
@@ -457,7 +458,7 @@ function editarDia(i) {
   const d = S.rutina[i];
   const pintar = () => hoja(`<div class="eyebrow">Editar día ${esc(d.id)}</div><input class="campo" id="dn" value="${esc(d.nombre)}" style="margin:8px 0 14px;font-weight:700;font-size:17px">
     <div class="ejs">${d.ejercicios.map((x, k) => `<div class="ejr" style="flex-wrap:wrap;padding:10px">${foto(x.ej)}<div class="sp"><div class="t3" style="font-size:14px">${esc(ej(x.ej).nombre)}</div></div>
-      <button class="icono" data-up="${k}" style="transform:rotate(90deg)">${SVG.izq}</button><button class="icono" data-rm="${k}" style="color:var(--rojo)">✕</button>
+      <button class="icono" data-up="${k}" style="transform:rotate(90deg)">${SVG.izq}</button><button class="icono" data-rm="${k}" style="color:var(--mal)">${ic('x', 16)}</button>
       <div class="row xs mut" style="width:100%;gap:6px;margin-top:8px">Series<input type="number" class="num" data-s="${k}" value="${x.s}"> Reps<input type="number" class="num" data-r0="${k}" value="${x.r[0]}">–<input type="number" class="num" data-r1="${k}" value="${x.r[1]}"> Desc.<input type="number" class="num" data-d="${k}" value="${x.d}" style="width:64px">s</div></div>`).join('')}</div>
     <button class="btn pri" id="addej" style="margin-top:12px">Añadir ejercicio</button>
     <div class="row" style="margin-top:10px"><button class="btn sp" id="sig">Que sea el próximo</button><button class="btn sp" id="deldia" style="margin:0;color:var(--rojo)">Borrar día</button></div>`, () => vRut(), sh => {

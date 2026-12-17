@@ -82,28 +82,28 @@ function abrirEntrenador(preguntaInicial) {
   S.chat = S.chat || [];
   let pensando = false;
   const pintar = () => {
-    hoja(`<div class="row"><div class="sp"><div class="eyebrow">Ve tus series, comentarios, cuerpo y comida</div><div class="t2" style="margin-top:4px">🤖 Entrenador IA</div></div>${S.chat.length ? '<button class="mini" id="chborra">Borrar</button>' : ''}</div>
-      <div id="chat" style="display:flex;flex-direction:column;gap:10px;margin:14px 0">${S.chat.slice(-20).map((m, mi) => {
+    hoja(`<div class="row"><div class="sp"><div class="eyebrow">Ve tus series, comentarios, cuerpo y comida</div><div class="t2 row" style="margin-top:4px;gap:8px"><span class="lima">${ic('ia', 22)}</span>Entrenador IA</div></div>${S.chat.length ? '<button class="mini" id="chborra">Borrar</button>' : ''}</div>
+      <div id="chat" class="chat">${S.chat.slice(-20).map((m, mi) => {
         const idx = S.chat.length - Math.min(20, S.chat.length) + mi;
-        return m.rol === 'yo' ? `<div style="align-self:flex-end;max-width:85%;background:var(--lima);color:#0b0b0b;padding:10px 14px;border-radius:16px 16px 4px 16px;font-weight:600;font-size:14px">${esc(m.txt)}</div>`
-          : `<div style="max-width:92%;background:var(--s2);padding:12px 14px;border-radius:16px 16px 16px 4px;font-size:14px;white-space:pre-wrap">${esc(m.txt)}${(m.cambios || []).length ? `<div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">${m.cambios.map((c, ci) => `<div class="row" style="background:var(--s1);border-radius:12px;padding:8px 10px;gap:8px;white-space:normal"><div class="sp sm">${textoCambio(c)}${c.motivo ? `<div class="mut xs">${esc(c.motivo)}</div>` : ''}</div>${(m.aplicados || []).includes(ci) ? '<span class="lima xs" style="font-weight:700">✓ Hecho</span>' : `<button class="mini l" data-ap="${idx}:${ci}">Aplicar</button>`}</div>`).join('')}${m.cambios.length > 1 && (m.aplicados || []).length < m.cambios.length ? `<button class="mini" data-todos="${idx}" style="align-self:flex-start">Aplicar todos</button>` : ''}</div>` : ''}</div>`;
-      }).join('')}${pensando ? '<div class="mut sm">Pensando…</div>' : ''}${!S.chat.length && !pensando ? '<div class="mut sm">Pregúntale lo que quieras. Puede cambiarte pesos, series, descansos o máquinas con un toque.</div>' : ''}</div>
+        return m.rol === 'yo' ? `<div class="msg-yo">${esc(m.txt)}</div>`
+          : `<div class="msg-ia">${esc(m.txt)}${(m.cambios || []).length ? `<div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">${m.cambios.map((c, ci) => `<div class="cambio"><div class="sp sm">${textoCambio(c)}${c.motivo ? `<div class="mut xs">${esc(c.motivo)}</div>` : ''}</div>${(m.aplicados || []).includes(ci) ? `<span class="lima xs row" style="gap:4px;font-weight:600">${ic('check', 14)}Hecho</span>` : `<button class="mini l" data-ap="${idx}:${ci}">Aplicar</button>`}</div>`).join('')}${m.cambios.length > 1 && (m.aplicados || []).length < m.cambios.length ? `<button class="mini l" data-todos="${idx}" style="align-self:flex-start;margin-top:2px">Aplicar todos</button>` : ''}</div>` : ''}</div>`;
+      }).join('')}${pensando ? '<div class="msg-ia mut">Pensando…</div>' : ''}${!S.chat.length && !pensando ? '<div class="mut sm">Pregúntale lo que quieras. Puede cambiarte pesos, series, descansos o máquinas con un toque.</div>' : ''}</div>
       <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">${['Revisa mi último entreno', '¿Qué cambiarías de la rutina?', '¿Cómo voy de comida?', 'Hoy voy cansado', 'Me molesta el hombro'].map(q => `<button class="chip" data-q="${q}">${q}</button>`).join('')}</div>
-      <div class="row"><input class="campo sp" id="chq" placeholder="Escribe aquí…" ${pensando ? 'disabled' : ''}><button class="mini l" id="chok" style="height:50px" ${pensando ? 'disabled' : ''}>Enviar</button></div>`, null, sh => {
+      <div class="row"><input class="campo sp" id="chq" placeholder="Escribe aquí…" ${pensando ? 'disabled' : ''}><button class="icono" id="chok" style="width:48px;height:48px;background:var(--acc);color:var(--on-acc)" aria-label="Enviar" ${pensando ? 'disabled' : ''}>${ic('enviar')}</button></div>`, null, sh => {
       const ch = $('#chat', sh); ch.lastElementChild && ch.lastElementChild.scrollIntoView({ block: 'end' });
       const enviar = async q => {
         if (!q || pensando) return;
         S.chat.push({ rol: 'yo', txt: q }); pensando = true; guardar(); pintar();
         try { const r = await preguntarEntrenador(q); S.chat.push({ rol: 'ia', txt: r.txt, cambios: r.cambios, aplicados: [] }); }
-        catch (e) { S.chat.push({ rol: 'ia', txt: '⚠️ No he podido responder: ' + (e.message === 'SIN_CLAVE' ? 'falta la clave.' : e.message) }); }
+        catch (e) { S.chat.push({ rol: 'ia', txt: 'No he podido responder: ' + (e.message === 'SIN_CLAVE' ? 'falta la clave.' : e.message) }); }
         pensando = false; S.chat = S.chat.slice(-40); guardar(); if ($('.sheet #chat')) pintar();
       };
       $('#chok', sh).onclick = () => enviar($('#chq', sh).value.trim());
       $('#chq', sh).onkeydown = e => { if (e.key === 'Enter') enviar(e.target.value.trim()); };
       $$('[data-q]', sh).forEach(b => b.onclick = () => enviar(b.dataset.q));
       const aplicar = (mi, ci) => { const m = S.chat[mi], c = m.cambios[ci]; if (!validoCambio(c)) { toast('Ese cambio ya no encaja con tu rutina'); return; } aplicarCambio(c); (m.aplicados = m.aplicados || []).push(ci); };
-      $$('[data-ap]', sh).forEach(b => b.onclick = () => { const [mi, ci] = b.dataset.ap.split(':').map(Number); aplicar(mi, ci); guardar(); toast('Cambio aplicado ✓'); pintar(); });
-      $$('[data-todos]', sh).forEach(b => b.onclick = () => { const mi = +b.dataset.todos; S.chat[mi].cambios.forEach((c, ci) => { if (!(S.chat[mi].aplicados || []).includes(ci)) aplicar(mi, ci); }); guardar(); toast('Cambios aplicados ✓'); pintar(); });
+      $$('[data-ap]', sh).forEach(b => b.onclick = () => { const [mi, ci] = b.dataset.ap.split(':').map(Number); aplicar(mi, ci); guardar(); toast('Cambio aplicado'); pintar(); });
+      $$('[data-todos]', sh).forEach(b => b.onclick = () => { const mi = +b.dataset.todos; S.chat[mi].cambios.forEach((c, ci) => { if (!(S.chat[mi].aplicados || []).includes(ci)) aplicar(mi, ci); }); guardar(); toast('Cambios aplicados'); pintar(); });
       const bo = $('#chborra', sh); if (bo) bo.onclick = () => { if (confirm('¿Borrar la conversación?')) { S.chat = []; guardar(); pintar(); } };
       if (preguntaInicial) { const q = preguntaInicial; preguntaInicial = null; enviar(q); }
     });
@@ -115,7 +115,7 @@ function abrirEntrenador(preguntaInicial) {
 function seccionIA() {
   const k = claveIA(), tipo = k ? (k.startsWith('sk-ant-') ? 'Claude' : 'Gemini') : '';
   return `<div class="sec"><span class="t2">Inteligencia artificial</span></div>
-    <div class="card"><div class="t3">${k ? `✅ Activada con ${tipo}` : 'Sin activar'}</div>
+    <div class="card"><div class="t3 row" style="gap:8px">${k ? `<span style="color:var(--ok)">${ic('checkC', 18)}</span>Activada con ${tipo}` : 'Sin activar'}</div>
     <p class="mut sm" style="margin:6px 0 10px">La usan el <b>entrenador IA</b> y las <b>fotos de comida</b>. Pega tu clave de la API de Claude (empieza por sk-ant-). Se guarda solo en este móvil.</p>
     <div class="row"><input class="campo sp" id="iaClave" type="password" autocomplete="off" placeholder="${k ? '•••••• (pega otra para cambiarla)' : 'sk-ant-...'}"><button class="mini l" id="iaOk" style="height:50px">Guardar</button></div>
     ${k ? '<div class="row" style="margin-top:8px"><button class="mini" id="iaTest">Probar</button><button class="mini" id="iaBorra" style="color:var(--rojo)">Quitar clave</button></div>' : ''}</div>`;
@@ -124,5 +124,5 @@ function cablearIA() {
   const ok = $('#iaOk'); if (!ok) return;
   ok.onclick = () => { const v = $('#iaClave').value.trim(); if (!v) return; try { localStorage.setItem('migym.ia', v); } catch (e) {} toast('Clave guardada'); render(); };
   const bo = $('#iaBorra'); if (bo) bo.onclick = () => { if (confirm('¿Quitar la clave de este móvil?')) { try { localStorage.removeItem('migym.ia'); } catch (e) {} render(); } };
-  const te = $('#iaTest'); if (te) te.onclick = async () => { te.textContent = 'Probando…'; try { await preguntarIA('Responde solo con JSON: {"ok":true}', null, 50); toast('✅ Funciona'); } catch (e) { toast('❌ ' + e.message.slice(0, 60)); } te.textContent = 'Probar'; };
+  const te = $('#iaTest'); if (te) te.onclick = async () => { te.textContent = 'Probando…'; try { await preguntarIA('Responde solo con JSON: {"ok":true}', null, 50); toast('Funciona correctamente'); } catch (e) { toast('Error: ' + e.message.slice(0, 60)); } te.textContent = 'Probar'; };
 }
