@@ -156,3 +156,46 @@ function verFotos(fechas) {
     const b = $('#fpBorra', sh); if (b) b.onclick = async () => { if (!confirm('¿Borrar estas fotos?')) return; for (const x of (S.fotosProgreso || []).filter(y => y.f === fechas[0])) await idb.del(x.id).catch(() => {}); S.fotosProgreso = S.fotosProgreso.filter(y => y.f !== fechas[0]); guardar(); cerrarHoja(); };
   });
 }
+
+// ---------- Copia de seguridad única en Google Drive ----------
+// Un script de Apps Script en la cuenta del usuario guarda SIEMPRE el mismo archivo. La URL y la clave
+// solo viven en este móvil (llegan una vez con el enlace #copia=...), nunca en el código público.
+function activarCopiaDesdeEnlace() {
+  const m = location.hash.match(/[#&]copia=([^&]+)/);
+  if (m) { try { localStorage.setItem('migym.copia', decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) {} history.replaceState(null, '', location.pathname + location.search); setTimeout(() => { toast('Copia en Drive activada'); hacerCopia(true); if (tab === 'ajustes') render(); }, 800); }
+}
+activarCopiaDesdeEnlace(); window.addEventListener('hashchange', activarCopiaDesdeEnlace);
+const confCopia = () => { try { return JSON.parse(localStorage.getItem('migym.copia') || 'null'); } catch (e) { return null; } };
+const ultimaCopia = () => { try { return +localStorage.getItem('migym.copia.ultima') || 0; } catch (e) { return 0; } };
+async function hacerCopia(avisar) {
+  const c = confCopia(); if (!c) return false;
+  try {
+    await fetch(c.u, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ clave: c.k, datos: JSON.stringify(S) }) });
+    localStorage.setItem('migym.copia.ultima', String(Date.now()));
+    if (avisar) toast('Copia guardada en tu Drive');
+    return true;
+  } catch (e) { if (avisar) toast('Sin conexión: la copia se hará luego'); return false; }
+}
+// Una vez al día como mínimo, al abrir la app
+setTimeout(() => { if (confCopia() && Date.now() - ultimaCopia() > 20 * 3600e3) hacerCopia(false); }, 4000);
+async function restaurarCopia() {
+  const c = confCopia(); if (!c) return;
+  try {
+    const r = await fetch(`${c.u}?clave=${encodeURIComponent(c.k)}`); const d = await r.json();
+    if (!d || !d.rutina) { toast('No hay copia en Drive todavía'); return; }
+    if (!confirm('Esto sustituye los datos de este móvil por la copia de tu Drive. ¿Seguir?')) return;
+    S = migrar(d); guardar(); render(); toast('Copia restaurada');
+  } catch (e) { toast('No se pudo leer la copia: ' + e.message); }
+}
+function seccionCopia() {
+  const c = confCopia(), u = ultimaCopia();
+  const cuando = !u ? 'Aún ninguna' : (() => { const d = new Date(u), h = d.toTimeString().slice(0, 5); return fstr(d) === hoy() ? `Hoy a las ${h}` : `${fcorta(fstr(d))} a las ${h}`; })();
+  return `<div class="sec"><span class="t2">Copia en Google Drive</span></div><div class="card">${c
+    ? `<div class="row"><span style="color:var(--ok)">${ic('checkC', 20)}</span><div class="sp"><div class="t3">Activada</div><div class="mut xs">Última copia: ${cuando}. Se guarda sola al terminar cada entreno, siempre en el mismo archivo.</div></div></div>
+      <div class="row" style="margin-top:12px;gap:8px"><button class="btn sp" id="cpAhora">Hacer copia ahora</button><button class="btn sp" id="cpRest" style="margin:0">Restaurar</button></div>`
+    : '<div class="mut sm">Sin activar. Ábrela con el enlace de activación.</div>'}</div>`;
+}
+function cablearCopia() {
+  const a = $('#cpAhora'); if (a) a.onclick = async () => { await hacerCopia(true); render(); };
+  const r = $('#cpRest'); if (r) r.onclick = restaurarCopia;
+}

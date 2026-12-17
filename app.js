@@ -351,6 +351,7 @@ function terminar() {
   const hechos = a.items.filter(it => it.sets.some(s => s.hecho));
   S.activa = null; guardar(); pararTimer(); clearInterval(crono); render(); scrollTo(0, 0);
   if (!series) { toast('Entreno vacío, no se guardó nada'); return; }
+  hacerCopia(false); // copia automática en Drive
   revision(a.fecha, a.rutina, hechos);
 }
 
@@ -503,13 +504,15 @@ function vAjustes() {
   let h = cabecera('Tu app', 'Ajustes');
   h += seccionMemoria().replace('<div class="sec">', '<div class="sec" style="margin-top:0">');
   h += seccionIA();
-  h += `<div class="sec"><span class="t2">Copia de seguridad</span></div><div class="card"><p class="mut sm" style="margin-bottom:12px">Tus datos viven en este móvil. Exporta una copia de vez en cuando por si cambias de teléfono.</p>
+  h += seccionCopia();
+  h += `<div class="sec"><span class="t2">Archivo de copia</span></div><div class="card"><p class="mut sm" style="margin-bottom:12px">Además de Drive, puedes guardar o cargar una copia como archivo.</p>
     <div class="row"><button class="btn sp" id="exp">Exportar</button><button class="btn sp" id="imp" style="margin:0">Importar</button></div><input type="file" id="fimp" accept="application/json,.json" hidden></div>
     <div class="sec"><span class="t2">Plan de entreno</span></div>
     <div class="card row"><div class="sp"><div class="t3">Objetivo semanal</div><div class="mut xs">Entrenos por semana para mantener la racha</div></div><button class="icono" id="objMenos">${ic('baja', 16)}</button><b class="peso" style="width:28px;text-align:center">${objetivoSemana()}</b><button class="icono" id="objMas">${ic('sube', 16)}</button></div>
     <button class="btn sec2" id="reset" style="margin-top:12px">Restaurar el plan inicial</button>`;
   $('#app').innerHTML = h;
   $('#verMem').onclick = verMemoria;
+  cablearCopia();
   const objCambio = d => { S.perfil = Object.assign(S.perfil || {}, { objetivoSemanal: Math.min(7, Math.max(1, objetivoSemana() + d)) }); guardar(); vAjustes(); };
   $('#objMenos').onclick = () => objCambio(-1); $('#objMas').onclick = () => objCambio(1);
   cablearIA();
