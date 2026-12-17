@@ -72,7 +72,8 @@ function sugerencia(item, fecha) {
   }
   return { kg: base, txt: `Repite <b>${kg(base)} kg</b> y saca alguna rep más (objetivo ${item.r[1]}).` };
 }
-const minutos = d => Math.round(d.ejercicios.reduce((a, x) => a + x.s * (x.d + 45), 0) / 60 / 5) * 5;
+// Duración real: 45 s por serie + descansos entre series + 2 min por cambio de máquina + 10 min de calentamiento.
+const minutos = d => Math.round((d.ejercicios.reduce((a, x) => a + x.s * 45 + (x.s - 1) * x.d, 0) / 60 + d.ejercicios.length * 2 + 10) / 5) * 5;
 const grupos = d => [...new Set(d.ejercicios.map(x => ej(x.ej).grupo))];
 
 // ================= Navegación =================
