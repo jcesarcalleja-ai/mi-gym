@@ -113,7 +113,24 @@ function abrirEntrenador(preguntaInicial) {
       <div class="ch-msgs" id="chMsgs"></div>
       <div class="ch-pie"><textarea id="chQ" rows="1" placeholder="Escribe un mensaje…"></textarea><button id="chEnviar" aria-label="Enviar">${ic('enviar', 20)}</button></div>`;
     document.body.appendChild(p);
-    $('#chCerrar').onclick = () => { p.remove(); render(); };
+    // Teclado del iPhone: el chat ocupa solo el espacio visible, así el teclado tapa por abajo y la cabecera no se va
+    const vv = window.visualViewport;
+    const ajustar = () => {
+      if (!vv) return;
+      p.style.height = vv.height + 'px'; p.style.transform = `translateY(${vv.offsetTop}px)`;
+      p.classList.toggle('teclado', vv.height < window.innerHeight - 120);
+      const b = $('#chMsgs'); if (b) b.scrollTop = b.scrollHeight;
+    };
+    const fijarScroll = () => { if (window.scrollY) window.scrollTo(0, 0); };
+    if (vv) { vv.addEventListener('resize', ajustar); vv.addEventListener('scroll', ajustar); }
+    window.addEventListener('scroll', fijarScroll);
+    document.documentElement.classList.add('chat-abierto');
+    ajustar();
+    $('#chCerrar').onclick = () => {
+      if (vv) { vv.removeEventListener('resize', ajustar); vv.removeEventListener('scroll', ajustar); }
+      window.removeEventListener('scroll', fijarScroll); document.documentElement.classList.remove('chat-abierto');
+      p.remove(); render();
+    };
     $('#chNuevo').onclick = () => { if (!S.chat.length || confirm('¿Empezar un chat nuevo? Lo que el entrenador recuerda de ti se mantiene.')) { S.chat = []; guardar(); pintarChat(); } };
     const q = $('#chQ');
     q.oninput = () => { q.style.height = 'auto'; q.style.height = Math.min(120, q.scrollHeight) + 'px'; };
