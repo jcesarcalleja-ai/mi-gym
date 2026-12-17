@@ -34,6 +34,8 @@ function migrar(s) {
       s.activa.items = nuevos;
     }
   }
+  // v9: su primera prueba de composición corporal (vídeo de la app del gym, 17-12-2026).
+  if ((s.version || 0) < 9 && !(s.cuerpo || []).length) s.cuerpo = [{ fecha: '2026-12-17', peso: 82, grasa: 21.5, musculo: 36.3, tmb: 1928, visceral: 4, edadMet: 29, agua: 55.4 }];
   // v6: día A alternando pecho y tríceps.
   if ((s.version || 0) < 6) { const A = rutina.find(d => d.id === 'A'), nA = RUTINA_INICIAL.find(d => d.id === 'A'); if (A && nA) A.ejercicios = clone(nA.ejercicios); }
   return Object.assign(s, { version: VERSION_RUTINA, propios: s.propios || [], rutina, siguiente: ok ? s.siguiente : 0, activa: ok ? s.activa : null });
@@ -67,6 +69,7 @@ const SVG = {
   hoy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>',
   cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   pesos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16M6 15l4-5 3 3 6-7"/></svg>',
+  cuerpo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2"/><path d="M5 9l7 1.5L19 9M12 10.5V15M9 21l3-6 3 6"/></svg>',
   rut: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   flecha: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
@@ -149,11 +152,11 @@ const minutos = d => Math.round((d.ejercicios.reduce((a, x) => a + x.s * 45 + (x
 const grupos = d => [...new Set(d.ejercicios.map(x => ej(x.ej).grupo))];
 
 // ================= Navegación =================
-const TABS = [['hoy', 'Hoy'], ['cal', 'Calendario'], ['pesos', 'Progreso'], ['rut', 'Rutina']];
+const TABS = [['hoy', 'Hoy'], ['cal', 'Calendario'], ['pesos', 'Progreso'], ['cuerpo', 'Cuerpo'], ['rut', 'Rutina']];
 let tab = 'hoy';
 function nav() { $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" data-tab="${k}">${SVG[k]}${n}</button>`).join(''); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; render(); scrollTo(0, 0); } });
-function render() { nav(); ({ hoy: vHoy, cal: vCal, pesos: vPesos, rut: vRut })[tab](); }
+function render() { nav(); ({ hoy: vHoy, cal: vCal, pesos: vPesos, cuerpo: vCuerpo, rut: vRut })[tab](); }
 
 // ================= HOY =================
 function racha() {
@@ -197,6 +200,7 @@ function vHoy() {
       <div class="sec"><span class="t2">Ejercicios</span><button class="mini" id="cambiar">Cambiar día</button></div>
       <div class="ejs">${sig.ejercicios.map((x, i) => `<div class="ejr" data-info="${esc(x.ej)}"><span class="num">${i + 1}</span>${foto(x.ej)}<div class="sp"><div class="t3">${esc(ej(x.ej).nombre)}</div><div class="mut sm">${x.s} series × ${x.r[1]} reps${S.ajustes[x.ej] ? ` · ⚙️ ${esc(S.ajustes[x.ej])}` : ''}${ultimo(x.ej) ? ` · <span class="lima">${kg(Math.max(...ultimo(x.ej).sets.map(s => s.kg)))} kg</span>` : ej(x.ej).ori ? ` · ~${kg(ej(x.ej).ori)} kg` : ''}</div></div></div>`).join('')}</div>`;
   }
+  h += tarjetaComidaHoy();
   h += `<div class="sec"><span class="t2">Tus números</span></div><div class="stats"><div class="stat"><b>${semana}</b><span>esta semana</span></div><div class="stat"><b class="lima">${racha()}</b><span>semanas seguidas</span></div><div class="stat"><b>${total}</b><span>entrenos</span></div></div>`;
   $('#app').innerHTML = h;
   const on = (id, fn) => { const b = $('#' + id); if (b) b.onclick = fn; };
@@ -204,6 +208,7 @@ function vHoy() {
   on('otro-mas', () => empezar(S.siguiente % S.rutina.length));
   on('nofui', () => { S.dias[f] = { estado: 'no' }; guardar(); vHoy(); toast('Vale, día de descanso'); });
   on('cambiar', () => hoja(`<div class="t2" style="margin-bottom:12px">¿Qué día quieres hacer?</div>` + S.rutina.map((d, i) => `<button class="ejr" style="width:100%;margin-bottom:8px;text-align:left" data-pick="${i}">${foto(d.ejercicios[0]?.ej)}<div class="sp"><div class="t3">Día ${esc(d.id)} · ${esc(d.nombre)}</div><div class="mut sm">${grupos(d).join(' · ')}</div></div></button>`).join(''), null, sh => $$('[data-pick]', sh).forEach(b => b.onclick = () => { S.siguiente = +b.dataset.pick; guardar(); cerrarHoja(); vHoy(); })));
+  cablearComidaHoy();
   $$('[data-info]').forEach(b => b.onclick = () => ficha(b.dataset.info));
 }
 
