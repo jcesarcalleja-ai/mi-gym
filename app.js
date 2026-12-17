@@ -78,6 +78,7 @@ function sugerencia(item, fecha) {
   return { kg: base, txt: `Repite <b>${kg(base)} kg</b> y saca alguna rep más (objetivo ${item.r[1]}).` };
 }
 // Duración real: 45 s por serie + descansos entre series + 2 min por cambio de máquina + 10 min de calentamiento.
+const tdesc = s => s % 60 ? `${Math.floor(s / 60)}:${pad(s % 60)} min` : `${s / 60} min`;
 const minutos = d => Math.round((d.ejercicios.reduce((a, x) => a + x.s * 45 + (x.s - 1) * x.d, 0) / 60 + d.ejercicios.length * 2 + 10) / 5) * 5;
 const grupos = d => [...new Set(d.ejercicios.map(x => ej(x.ej).grupo))];
 
@@ -128,7 +129,7 @@ function vHoy() {
       <div style="margin-top:14px"><button class="btn pri" id="empezar">${SVG.rayo.replace('<svg', '<svg width="18" height="18"')} Empezar entreno</button>
       ${dia && dia.estado === 'no' ? '' : '<button class="btn sec2" id="nofui">Hoy no voy al gym</button>'}</div>
       <div class="sec"><span class="t2">Ejercicios</span><button class="mini" id="cambiar">Cambiar día</button></div>
-      <div class="ejs">${sig.ejercicios.map((x, i) => `<div class="ejr" data-info="${esc(x.ej)}"><span class="num">${i + 1}</span>${foto(x.ej)}<div class="sp"><div class="t3">${esc(ej(x.ej).nombre)}</div><div class="mut sm">${x.s} series · ${x.r[0]}–${x.r[1]} reps${ultimo(x.ej) ? ` · <span class="lima">${kg(Math.max(...ultimo(x.ej).sets.map(s => s.kg)))} kg</span>` : ej(x.ej).ori ? ` · ~${kg(ej(x.ej).ori)} kg` : ''}</div></div></div>`).join('')}</div>`;
+      <div class="ejs">${sig.ejercicios.map((x, i) => `<div class="ejr" data-info="${esc(x.ej)}"><span class="num">${i + 1}</span>${foto(x.ej)}<div class="sp"><div class="t3">${esc(ej(x.ej).nombre)}</div><div class="mut sm">${x.s} series × ${x.r[1]} reps${ultimo(x.ej) ? ` · <span class="lima">${kg(Math.max(...ultimo(x.ej).sets.map(s => s.kg)))} kg</span>` : ej(x.ej).ori ? ` · ~${kg(ej(x.ej).ori)} kg` : ''}</div></div></div>`).join('')}</div>`;
   }
   h += `<div class="sec"><span class="t2">Tus números</span></div><div class="stats"><div class="stat"><b>${semana}</b><span>esta semana</span></div><div class="stat"><b class="lima">${racha()}</b><span>semanas seguidas</span></div><div class="stat"><b>${total}</b><span>entrenos</span></div></div>`;
   $('#app').innerHTML = h;
@@ -161,7 +162,7 @@ function vEntreno() {
   a.items.forEach((it, i) => {
     const e = ej(it.ej), sg = sugerencia(it, a.fecha), ok = it.sets.every(s => s.hecho);
     h += `<div class="ej ${ok ? 'hecho' : ''}"><div class="cab" data-info="${esc(it.ej)}">${foto(it.ej, 'g')}<div class="sp"><div class="t3">${esc(e.nombre)}</div>
-        <div class="objetivo"><span class="chip">${it.r[0]}–${it.r[1]} reps</span><span class="chip">${Math.round(it.d / 6) / 10} min desc.</span></div></div></div>
+        <div class="objetivo"><span class="chip">${it.sets.length} series × ${it.r[1]} reps</span><span class="chip">${tdesc(it.d)} entre series</span></div></div></div>
       <div class="consejo">${sg.sube ? SVG.flecha : SVG.rayo}<span>${sg.txt}</span></div>
       <div class="tabla"><div class="h">Serie</div><div class="h">Anterior</div><div class="h">Kg</div><div class="h">Reps</div><div></div>
       ${it.sets.map((s, j) => `<div class="n">${j + 1}</div><div class="ant">${s.ant || '—'}</div>
@@ -225,7 +226,7 @@ let tEnd = 0, tInt = null;
 function iniciarTimer(seg) {
   tEnd = Date.now() + seg * 1000; if (tInt) clearInterval(tInt);
   let el = $('.timer'); if (!el) { el = document.createElement('div'); el.className = 'timer'; document.body.appendChild(el); }
-  el.innerHTML = `<div class="sp"><div class="xs" id="tl">Descanso</div><div class="t"></div></div><button id="t30">+30 s</button><button id="tx">Saltar</button>`;
+  el.innerHTML = `<div class="sp"><div class="xs" id="tl">Descanso hasta la serie siguiente</div><div class="t"></div></div><button id="t30">+30 s</button><button id="tx">Saltar</button>`;
   $('#t30').onclick = () => { tEnd += 30000; tick(); }; $('#tx').onclick = pararTimer;
   tick(); tInt = setInterval(tick, 250);
 }
