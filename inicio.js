@@ -41,7 +41,6 @@ function vInicio() {
   h += `<div class="row" style="margin-top:${u ? 16 : 0}px;padding-top:${u ? 14 : 0}px;border-top:${u ? '1px solid var(--sep)' : '0'}"><span class="sp xs ${tocaPrueba() ? '' : 'mut'}" style="${tocaPrueba() ? 'color:var(--acc);font-weight:600' : ''}">${tocaPrueba() ? (u ? `Toca repetir la prueba (hace ${diasDesdePrueba()} días)` : 'Hazte la prueba de composición en el gym') : `Próxima prueba en ${perfil().cadaSemanas * 7 - diasDesdePrueba()} días`}</span>${tocaPrueba() ? `<button class="mini l" id="iniPrueba">${ic('mas', 16)}Apuntar</button>` : ''}</div></div>`;
 
   $('#app').innerHTML = h;
-  { const hd = $('#app .head'); const g = document.createElement('button'); g.className = 'icono'; g.setAttribute('aria-label', 'Ajustes'); g.innerHTML = ic('ajustes', 18); g.onclick = () => { tab = 'ajustes'; render(); scrollTo(0, 0); }; hd.appendChild(g); }
   $$('[data-ir]').forEach(b => b.onclick = () => { tab = b.dataset.ir; render(); scrollTo(0, 0); });
   $$('[data-mom]').forEach(b => b.onclick = () => anadirComida(vInicio, b.dataset.mom));
   const e = $('#iniEmp'); if (e) e.onclick = () => { tab = 'hoy'; empezar(S.siguiente % S.rutina.length); };

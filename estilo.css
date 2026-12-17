@@ -291,3 +291,5 @@ body:has(#chatp) .toast{top:calc(74px + env(safe-area-inset-top))}
 #chatp .ch-top,#chatp .ch-pie{flex:none}
 #chatp .ch-msgs{min-height:0;overscroll-behavior:contain}
 html.chat-abierto,html.chat-abierto body{overflow:hidden;height:100%}
+nav button{min-width:0;font-size:9.5px;letter-spacing:-.01em}
+nav button svg{width:23px;height:23px}

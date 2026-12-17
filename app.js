@@ -163,11 +163,11 @@ const minutos = d => Math.round((d.ejercicios.reduce((a, x) => a + x.s * 45 + (x
 const grupos = d => [...new Set(d.ejercicios.map(x => ej(x.ej).grupo))];
 
 // ================= Navegación =================
-const TABS = [['inicio', 'Inicio'], ['hoy', 'Entreno'], ['comida', 'Comida'], ['cal', 'Calendario'], ['pesos', 'Progreso']];
+const TABS = [['inicio', 'Inicio'], ['hoy', 'Entreno'], ['comida', 'Comida'], ['cal', 'Calendario'], ['pesos', 'Progreso'], ['ajustes', 'Ajustes']];
 const PROGRESO = [['pesos', 'Fuerza'], ['cuerpo', 'Cuerpo']];
 let tab = 'inicio';
-const ICONO_TAB = { inicio: 'casa', hoy: 'pesa', comida: 'comida', cal: 'calendario', pesos: 'grafica' };
-function nav() { const t0 = tab === 'sesion' && vista ? vista.volver : tab === 'ajustes' ? 'inicio' : tab, t = PROGRESO.some(([k]) => k === t0) ? 'pesos' : t0; $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${k === t ? 'on' : ''}" data-tab="${k}">${ic(ICONO_TAB[k], 24)}${n}</button>`).join(''); fab(); }
+const ICONO_TAB = { inicio: 'casa', hoy: 'pesa', comida: 'comida', cal: 'calendario', pesos: 'grafica', ajustes: 'ajustes' };
+function nav() { const t0 = tab === 'sesion' && vista ? vista.volver : tab, t = PROGRESO.some(([k]) => k === t0) ? 'pesos' : t0; $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${k === t ? 'on' : ''}" data-tab="${k}">${ic(ICONO_TAB[k], 24)}${n}</button>`).join(''); fab(); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; render(); scrollTo(0, 0); } });
 function render() {
   nav(); ({ inicio: vInicio, hoy: vHoy, comida: vComida, cal: vCal, pesos: vPesos, cuerpo: vCuerpo, ajustes: vAjustes, sesion: vSesion })[tab]();
@@ -457,14 +457,13 @@ function cablearPlan() {
 }
 // Ajustes (rueda arriba en Inicio): IA, copia de seguridad y restaurar plan.
 function vAjustes() {
-  let h = `<div class="head" style="align-items:center"><button class="icono" id="ajVolver" aria-label="Volver">${ic('izq', 18)}</button><div class="sp titulo" style="font-size:26px">Ajustes</div></div>`;
-  h += seccionIA().replace('<div class="sec"><span class="t2">Inteligencia artificial</span></div>', '<div class="sec" style="margin-top:0"><span class="t2">Inteligencia artificial</span></div>');
-  h += seccionMemoria();
+  let h = cabecera('Tu app', 'Ajustes');
+  h += seccionMemoria().replace('<div class="sec">', '<div class="sec" style="margin-top:0">');
+  h += seccionIA();
   h += `<div class="sec"><span class="t2">Copia de seguridad</span></div><div class="card"><p class="mut sm" style="margin-bottom:12px">Tus datos viven en este móvil. Exporta una copia de vez en cuando por si cambias de teléfono.</p>
     <div class="row"><button class="btn sp" id="exp">Exportar</button><button class="btn sp" id="imp" style="margin:0">Importar</button></div><input type="file" id="fimp" accept="application/json,.json" hidden></div>
     <div class="sec"><span class="t2">Plan de entreno</span></div><button class="btn sec2" id="reset">Restaurar el plan inicial</button>`;
   $('#app').innerHTML = h;
-  $('#ajVolver').onclick = () => { tab = 'inicio'; render(); };
   $('#verMem').onclick = verMemoria;
   cablearIA();
   $('#exp').onclick = exportar; $('#imp').onclick = () => $('#fimp').click(); $('#fimp').onchange = importar;
