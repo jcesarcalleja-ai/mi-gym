@@ -39,7 +39,7 @@ async function analizarComida(res, file, texto, despues, momento) {
     };
     res.querySelector('[data-r="no"]').onclick = () => { res.innerHTML = ''; };
   } catch (e) {
-    res.innerHTML = `<div class="card" style="margin-top:16px"><div class="t3" style="color:var(--mal)">No se pudo analizar</div><div class="mut sm" style="margin-top:4px">${esc(e.message === 'SIN_CLAVE' ? 'Falta la clave de la IA: ponla en Rutina → Inteligencia artificial.' : e.message)}</div></div>`;
+    res.innerHTML = `<div class="card" style="margin-top:16px"><div class="t3" style="color:var(--mal)">No se pudo analizar</div><div class="mut sm" style="margin-top:4px">${esc(e.message === 'SIN_CLAVE' ? 'Falta la clave de la IA: ponla en Ajustes → Inteligencia artificial.' : e.message)}</div></div>`;
   }
 }
 
@@ -47,7 +47,7 @@ async function analizarComida(res, file, texto, despues, momento) {
 function anadirComida(luego, momento) {
   let t = momento || momentoPorHora();
   const pintar = () => {
-    if (!claveIA()) { hoja(`<div class="t2">Añadir comida</div><p class="mut" style="margin:8px 0 16px">Para analizar fotos hace falta tu clave de la API de Claude.</p><button class="btn pri" id="irk">Ponerla en Ajustes</button>`, luego, sh => { $('#irk', sh).onclick = () => { cerrarHoja(); tab = 'rut'; render(); }; }); return; }
+    if (!claveIA()) { hoja(`<div class="t2">Añadir comida</div><p class="mut" style="margin:8px 0 16px">Para analizar fotos hace falta tu clave de la API de Claude.</p><button class="btn pri" id="irk">Ponerla en Ajustes</button>`, luego, sh => { $('#irk', sh).onclick = () => { cerrarHoja(); tab = 'ajustes'; render(); }; }); return; }
     hoja(`<div class="t2" style="margin-bottom:14px">Añadir comida</div>
       <div class="tabs">${MOMENTOS.map(([k, n]) => `<button class="${k === t ? 'on' : ''}" data-m="${k}">${n}</button>`).join('')}</div>
       <div class="row" style="gap:8px"><label class="btn pri sp" style="cursor:pointer">${ic('camara')}Hacer foto<input type="file" accept="image/*" capture="environment" id="cf" hidden></label>

@@ -95,7 +95,7 @@ input,select,textarea{font:inherit;color:var(--txt)}
 .ejs{display:flex;flex-direction:column}
 .ejs>*+*{border-top:1px solid var(--sep)}
 .ejr{display:flex;align-items:center;gap:12px;padding:10px 0;width:100%;background:none;border-radius:0}
-.ejr .num{font-family:var(--num);font-weight:600;font-size:13px;color:var(--ter);width:16px;text-align:center;flex:none}
+.ejr .orden{font-family:var(--num);font-weight:600;font-size:13px;color:var(--ter);width:16px;text-align:center;flex:none}
 .ejs.card{padding:4px 16px}
 
 /* Héroe de entreno */
@@ -244,7 +244,16 @@ svg.chart{width:100%;height:140px;display:block;margin:6px 0 10px}
 .barra-acc button[data-video]{color:var(--acc)}
 .barra-acc button.on{color:var(--txt)}
 /* El número de orden en las listas no es un campo */
-.ejr .num{width:16px;height:auto;background:none;border-radius:0}
 /* Espacio para que el botón flotante no tape lo último */
 main::after{content:"";display:block;height:72px}
 .head+.semana{margin-bottom:20px}
+
+/* Franja de entreno en curso (encima de la barra de pestañas, en todas las pantallas) */
+#encurso{position:fixed;left:12px;right:12px;bottom:calc(var(--tab) + 8px);max-width:536px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 14px 12px 10px;background:var(--s2);border:1px solid var(--sep);border-radius:var(--r-l);z-index:6;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.6);text-align:left;color:var(--txt)}
+body:has(#encurso) .timer{display:none}
+body:has(#encurso) #fab{bottom:calc(var(--tab) + 84px)}
+body:has(#encurso) main::after{height:140px}
+.tabla input[readonly]{pointer-events:none}
+.sheet .num{background:var(--bg);color:var(--txt);font-size:16px;width:52px;height:38px}
+.sheet .num{width:46px}
+.sheet .num[data-d]{width:54px!important}

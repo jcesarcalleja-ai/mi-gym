@@ -27,7 +27,7 @@ AJUSTES DE MÁQUINAS: ${JSON.stringify(S.ajustes || {})}
 CATÁLOGO DE MÁQUINAS DE SU GIMNASIO (usa SOLO estos ids): ${cat}`;
 }
 
-const INSTRUCCIONES_IA = `Eres su entrenador personal de fuerza y nutrición. Hablas en español de España, cercano y directo, frases cortas (es para leer en el móvil entre series).
+const INSTRUCCIONES_IA = `Eres su entrenador personal de fuerza y nutrición. Hablas en español de España, cercano y directo. Nombra los entrenos por su nombre (p. ej. «Pecho y tríceps»), nunca como «día A»; frases cortas (es para leer en el móvil entre series).
 Basa tus consejos en sus datos reales: series y reps de cada sesión, tendencia, comentarios, composición y comida. Sé concreto (kg, reps, segundos).
 Si propones cambios aplicables en la app, añádelos en "cambios". Tipos permitidos:
 - {"tipo":"peso","ej":"id","kg":n}  (peso para su próxima sesión de ese ejercicio; kg de discos sin barra en discos/multipower)
@@ -60,11 +60,11 @@ function textoCambio(c) {
   const n = id => esc(ej(id).nombre);
   return ({
     peso: () => `${n(c.ej)}: próxima vez <b>${kg(+c.kg)} kg</b>`,
-    series: () => `Día ${c.dia} · ${n(c.ej)}: <b>${c.s} × ${c.r0}-${c.r1}</b>`,
-    descanso: () => `Día ${c.dia} · ${n(c.ej)}: descanso <b>${tdesc(+c.d)}</b>`,
-    cambiar: () => `Día ${c.dia}: ${n(c.ej)} → <b>${n(c.por)}</b>`,
-    anadir: () => `Día ${c.dia}: añadir <b>${n(c.ej)}</b> ${c.s || 3} × ${c.r0 || 6}-${c.r1 || 8}`,
-    quitar: () => `Día ${c.dia}: quitar <b>${n(c.ej)}</b>`,
+    series: () => `${esc(nombreDia(c.dia))} · ${n(c.ej)}: <b>${c.s} × ${c.r0}-${c.r1}</b>`,
+    descanso: () => `${esc(nombreDia(c.dia))} · ${n(c.ej)}: descanso <b>${tdesc(+c.d)}</b>`,
+    cambiar: () => `${esc(nombreDia(c.dia))}: ${n(c.ej)} → <b>${n(c.por)}</b>`,
+    anadir: () => `${esc(nombreDia(c.dia))}: añadir <b>${n(c.ej)}</b> ${c.s || 3} × ${c.r0 || 6}-${c.r1 || 8}`,
+    quitar: () => `${esc(nombreDia(c.dia))}: quitar <b>${n(c.ej)}</b>`,
   })[c.tipo]();
 }
 function aplicarCambio(c) {
@@ -78,7 +78,7 @@ function aplicarCambio(c) {
 }
 
 function abrirEntrenador(preguntaInicial) {
-  if (!claveIA()) { hoja(`<div class="t2">Entrenador IA</div><p class="mut" style="margin:8px 0 14px">Primero pega tu clave de la API de Claude en <b>Rutina → Inteligencia artificial</b>.</p><button class="btn pri" id="irk">Ir a ponerla</button>`, null, sh => { $('#irk', sh).onclick = () => { cerrarHoja(); tab = 'rut'; render(); setTimeout(() => { const k = $('#iaClave'); if (k) { k.scrollIntoView({ behavior: 'smooth', block: 'center' }); k.focus(); } }, 200); }; }); return; }
+  if (!claveIA()) { hoja(`<div class="t2">Entrenador IA</div><p class="mut" style="margin:8px 0 14px">Primero pega tu clave de la API de Claude en <b>Ajustes → Inteligencia artificial</b>.</p><button class="btn pri" id="irk">Ir a ponerla</button>`, null, sh => { $('#irk', sh).onclick = () => { cerrarHoja(); tab = 'ajustes'; render(); setTimeout(() => { const k = $('#iaClave'); if (k) { k.scrollIntoView({ behavior: 'smooth', block: 'center' }); k.focus(); } }, 200); }; }); return; }
   S.chat = S.chat || [];
   let pensando = false;
   const pintar = () => {
