@@ -1,5 +1,5 @@
 // Catálogo sacado del vídeo de la app del gimnasio: solo máquinas, poleas y multipower de torso.
-// Generado desde catalogo.tsv. inc = incremento de peso (kg). ori = peso orientativo para 8 reps (discos: total cargado).
+// Generado desde catalogo.tsv. inc = incremento de peso (kg). ori = peso orientativo para 8 reps (discos: total cargado), ajustado a 1,88 m y 83 kg.
 const VERSION_RUTINA = 3;
 const CATALOGO = [
 {
@@ -9,7 +9,7 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "pecho_egym.jpg",
-"ori": 40
+"ori": 45.0
 },
 {
 "id": "pecho_maq",
@@ -18,7 +18,7 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "pecho_maq.jpg",
-"ori": 45
+"ori": 50.0
 },
 {
 "id": "pecho_inc_maq",
@@ -27,7 +27,7 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "pecho_inc_maq.jpg",
-"ori": 35
+"ori": 37.5
 },
 {
 "id": "pecho_martillo",
@@ -36,7 +36,7 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "pecho_martillo.jpg",
-"ori": 45
+"ori": 50.0
 },
 {
 "id": "pecho_plate",
@@ -45,7 +45,7 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "pecho_plate.jpg",
-"ori": 40
+"ori": 45.0
 },
 {
 "id": "pecho_cerrado",
@@ -54,7 +54,7 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "pecho_cerrado.jpg",
-"ori": 30
+"ori": 32.5
 },
 {
 "id": "pecho_alt",
@@ -63,7 +63,7 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "pecho_alt.jpg",
-"ori": 40
+"ori": 45.0
 },
 {
 "id": "banca_mp",
@@ -72,7 +72,7 @@ const CATALOGO = [
 "tipo": "Multipower",
 "inc": 2.5,
 "img": "banca_mp.jpg",
-"ori": 50
+"ori": 55.0
 },
 {
 "id": "inclinado_mp",
@@ -81,7 +81,7 @@ const CATALOGO = [
 "tipo": "Multipower",
 "inc": 2.5,
 "img": "inclinado_mp.jpg",
-"ori": 40
+"ori": 45.0
 },
 {
 "id": "declinado_mp",
@@ -90,7 +90,7 @@ const CATALOGO = [
 "tipo": "Multipower",
 "inc": 2.5,
 "img": "declinado_mp.jpg",
-"ori": 50
+"ori": 55.0
 },
 {
 "id": "mariposa",
@@ -99,7 +99,7 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "mariposa.jpg",
-"ori": 35
+"ori": 37.5
 },
 {
 "id": "mariposa_egym",
@@ -108,7 +108,7 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "mariposa_egym.jpg",
-"ori": 35
+"ori": 37.5
 },
 {
 "id": "cruce_alta",
@@ -126,7 +126,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "cruce_baja.jpg",
-"ori": 10
+"ori": 10.0
 },
 {
 "id": "press_polea",
@@ -135,7 +135,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "press_polea.jpg",
-"ori": 15
+"ori": 17.5
 },
 {
 "id": "cruce_plate",
@@ -144,7 +144,7 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "cruce_plate.jpg",
-"ori": 30
+"ori": 32.5
 },
 {
 "id": "jalon",
@@ -153,7 +153,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 5.0,
 "img": "jalon.jpg",
-"ori": 50
+"ori": 55.0
 },
 {
 "id": "jalon_supino",
@@ -162,7 +162,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 5.0,
 "img": "jalon_supino.jpg",
-"ori": 50
+"ori": 55.0
 },
 {
 "id": "jalon_maq",
@@ -171,7 +171,7 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "jalon_maq.jpg",
-"ori": 50
+"ori": 55.0
 },
 {
 "id": "jalon_egym",
@@ -180,7 +180,7 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "jalon_egym.jpg",
-"ori": 45
+"ori": 50.0
 },
 {
 "id": "jalon_uni",
@@ -189,7 +189,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "jalon_uni.jpg",
-"ori": 22.5
+"ori": 25.0
 },
 {
 "id": "jalon_uni_maq",
@@ -198,7 +198,7 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "jalon_uni_maq.jpg",
-"ori": 25
+"ori": 27.5
 },
 {
 "id": "dominadas_asist",
@@ -208,7 +208,7 @@ const CATALOGO = [
 "inc": 5.0,
 "img": "dominadas_asist.jpg",
 "asistida": true,
-"ori": 30
+"ori": 32.5
 },
 {
 "id": "remo_polea",
@@ -217,7 +217,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 5.0,
 "img": "remo_polea.jpg",
-"ori": 50
+"ori": 55.0
 },
 {
 "id": "remo_maq",
@@ -226,7 +226,7 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "remo_maq.jpg",
-"ori": 45
+"ori": 50.0
 },
 {
 "id": "remo_freemo",
@@ -235,7 +235,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "remo_freemo.jpg",
-"ori": 40
+"ori": 45.0
 },
 {
 "id": "remo_uni_maq",
@@ -244,7 +244,7 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "remo_uni_maq.jpg",
-"ori": 25
+"ori": 27.5
 },
 {
 "id": "remo_martillo",
@@ -253,7 +253,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 5.0,
 "img": "remo_martillo.jpg",
-"ori": 45
+"ori": 50.0
 },
 {
 "id": "remo_uni_polea",
@@ -262,7 +262,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "remo_uni_polea.jpg",
-"ori": 22.5
+"ori": 25.0
 },
 {
 "id": "remo_alto_plate",
@@ -271,7 +271,7 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "remo_alto_plate.jpg",
-"ori": 40
+"ori": 45.0
 },
 {
 "id": "remo_plate",
@@ -280,7 +280,7 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "remo_plate.jpg",
-"ori": 40
+"ori": 45.0
 },
 {
 "id": "remo_egym",
@@ -289,7 +289,7 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "remo_egym.jpg",
-"ori": 45
+"ori": 50.0
 },
 {
 "id": "pullover_maq",
@@ -298,7 +298,7 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "pullover_maq.jpg",
-"ori": 35
+"ori": 37.5
 },
 {
 "id": "pullover_polea",
@@ -307,7 +307,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "pullover_polea.jpg",
-"ori": 20
+"ori": 22.5
 },
 {
 "id": "pullover_plate",
@@ -316,7 +316,7 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "pullover_plate.jpg",
-"ori": 30
+"ori": 32.5
 },
 {
 "id": "hombro_egym",
@@ -325,7 +325,7 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "hombro_egym.jpg",
-"ori": 30
+"ori": 32.5
 },
 {
 "id": "hombro_plate",
@@ -334,7 +334,7 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "hombro_plate.jpg",
-"ori": 30
+"ori": 32.5
 },
 {
 "id": "hombro_mp",
@@ -343,7 +343,7 @@ const CATALOGO = [
 "tipo": "Multipower",
 "inc": 2.5,
 "img": "hombro_mp.jpg",
-"ori": 30
+"ori": 32.5
 },
 {
 "id": "lateral_maq",
@@ -352,7 +352,7 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "lateral_maq.jpg",
-"ori": 20
+"ori": 22.5
 },
 {
 "id": "lateral_polea",
@@ -361,7 +361,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 1.25,
 "img": "lateral_polea.jpg",
-"ori": 5
+"ori": 5.0
 },
 {
 "id": "pajaro_maq",
@@ -370,7 +370,7 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "pajaro_maq.jpg",
-"ori": 25
+"ori": 27.5
 },
 {
 "id": "pajaro_egym",
@@ -379,7 +379,7 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "pajaro_egym.jpg",
-"ori": 25
+"ori": 27.5
 },
 {
 "id": "facepull",
@@ -388,7 +388,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "facepull.jpg",
-"ori": 20
+"ori": 22.5
 },
 {
 "id": "pajaro_polea",
@@ -397,7 +397,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 1.25,
 "img": "pajaro_polea.jpg",
-"ori": 5
+"ori": 5.0
 },
 {
 "id": "encogim_mp",
@@ -406,7 +406,7 @@ const CATALOGO = [
 "tipo": "Multipower",
 "inc": 5.0,
 "img": "encogim_mp.jpg",
-"ori": 60
+"ori": 65.0
 },
 {
 "id": "menton_mp",
@@ -415,7 +415,7 @@ const CATALOGO = [
 "tipo": "Multipower",
 "inc": 2.5,
 "img": "menton_mp.jpg",
-"ori": 30
+"ori": 32.5
 },
 {
 "id": "frontal_polea",
@@ -424,7 +424,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "frontal_polea.jpg",
-"ori": 10
+"ori": 10.0
 },
 {
 "id": "curl_egym",
@@ -433,7 +433,7 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "curl_egym.jpg",
-"ori": 20
+"ori": 22.5
 },
 {
 "id": "curl_maq",
@@ -442,7 +442,7 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "curl_maq.jpg",
-"ori": 25
+"ori": 27.5
 },
 {
 "id": "curl_pred_maq",
@@ -451,7 +451,7 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "curl_pred_maq.jpg",
-"ori": 25
+"ori": 27.5
 },
 {
 "id": "curl_plate",
@@ -460,7 +460,7 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "curl_plate.jpg",
-"ori": 20
+"ori": 22.5
 },
 {
 "id": "curl_polea",
@@ -469,7 +469,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "curl_polea.jpg",
-"ori": 20
+"ori": 22.5
 },
 {
 "id": "curl_martillo",
@@ -478,7 +478,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "curl_martillo.jpg",
-"ori": 20
+"ori": 22.5
 },
 {
 "id": "curl_bayesian",
@@ -496,7 +496,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 1.25,
 "img": "curl_cristo.jpg",
-"ori": 5
+"ori": 5.0
 },
 {
 "id": "curl_freemo",
@@ -505,7 +505,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "curl_freemo.jpg",
-"ori": 15
+"ori": 17.5
 },
 {
 "id": "triceps_egym",
@@ -514,7 +514,7 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "triceps_egym.jpg",
-"ori": 30
+"ori": 32.5
 },
 {
 "id": "triceps_maq",
@@ -523,7 +523,7 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "triceps_maq.jpg",
-"ori": 30
+"ori": 32.5
 },
 {
 "id": "fondos_maq",
@@ -532,7 +532,7 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 5.0,
 "img": "fondos_maq.jpg",
-"ori": 40
+"ori": 45.0
 },
 {
 "id": "triceps_plate",
@@ -541,7 +541,7 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "triceps_plate.jpg",
-"ori": 30
+"ori": 32.5
 },
 {
 "id": "triceps_cuerda",
@@ -550,7 +550,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "triceps_cuerda.jpg",
-"ori": 22.5
+"ori": 25.0
 },
 {
 "id": "frances_polea",
@@ -559,7 +559,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "frances_polea.jpg",
-"ori": 17.5
+"ori": 20.0
 },
 {
 "id": "triceps_uni",
@@ -577,7 +577,7 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "frances_maq.jpg",
-"ori": 25
+"ori": 27.5
 },
 {
 "id": "triceps_sentado",
@@ -586,7 +586,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "triceps_sentado.jpg",
-"ori": 20
+"ori": 22.5
 },
 {
 "id": "abs_egym",
@@ -595,7 +595,7 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "abs_egym.jpg",
-"ori": 30
+"ori": 32.5
 },
 {
 "id": "abs_maq",
@@ -604,7 +604,7 @@ const CATALOGO = [
 "tipo": "Máquina",
 "inc": 2.5,
 "img": "abs_maq.jpg",
-"ori": 30
+"ori": 32.5
 },
 {
 "id": "abs_plate",
@@ -613,7 +613,7 @@ const CATALOGO = [
 "tipo": "Discos",
 "inc": 2.5,
 "img": "abs_plate.jpg",
-"ori": 20
+"ori": 22.5
 },
 {
 "id": "abs_polea",
@@ -622,7 +622,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "abs_polea.jpg",
-"ori": 30
+"ori": 32.5
 },
 {
 "id": "oblicuos_polea",
@@ -631,7 +631,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "oblicuos_polea.jpg",
-"ori": 15
+"ori": 17.5
 },
 {
 "id": "rotador_egym",
@@ -640,7 +640,7 @@ const CATALOGO = [
 "tipo": "EGYM",
 "inc": 1.0,
 "img": "rotador_egym.jpg",
-"ori": 25
+"ori": 27.5
 },
 {
 "id": "rotacion_polea",
@@ -649,7 +649,7 @@ const CATALOGO = [
 "tipo": "Polea",
 "inc": 2.5,
 "img": "rotacion_polea.jpg",
-"ori": 15
+"ori": 17.5
 }
 ];
 // s = series, r = [mín, máx] reps, d = descanso (s). Todo a 6-8 reps (objetivo 8), petición del usuario.
