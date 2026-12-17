@@ -119,7 +119,8 @@ function abrirEntrenador(preguntaInicial) {
     const ajustar = () => {
       if (!vv) return;
       p.style.height = vv.height + 'px'; p.style.transform = `translateY(${vv.offsetTop}px)`;
-      p.classList.toggle('teclado', vv.height < window.innerHeight - 120);
+      // en el iPhone innerHeight puede encogerse con el teclado; el alto de la pantalla no
+      p.classList.toggle('teclado', vv.height < Math.max(window.innerHeight, screen.height) * 0.75);
       const b = $('#chMsgs'); if (b) b.scrollTop = b.scrollHeight;
     };
     const fijarScroll = () => { if (window.scrollY) window.scrollTo(0, 0); };
