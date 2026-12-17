@@ -10,7 +10,10 @@ function cargar() {
 function migrar(s) {
   const ids = new Set(CATALOGO.map(e => e.id).concat((s.propios || []).map(e => e.id)));
   const ok = s.rutina.every(d => d.ejercicios.every(x => ids.has(x.ej)));
-  return Object.assign(s, { version: VERSION_RUTINA, propios: s.propios || [], rutina: ok ? s.rutina : clone(RUTINA_INICIAL), siguiente: ok ? s.siguiente : 0, activa: ok ? s.activa : null });
+  const rutina = ok ? s.rutina : clone(RUTINA_INICIAL);
+  // v3: todo a 6-8 reps (objetivo 8) y accesorios con 90 s de descanso mínimo.
+  if ((s.version || 0) < 3) rutina.forEach(d => d.ejercicios.forEach(x => { x.r = [6, 8]; x.d = Math.max(x.d, 90); }));
+  return Object.assign(s, { version: VERSION_RUTINA, propios: s.propios || [], rutina, siguiente: ok ? s.siguiente : 0, activa: ok ? s.activa : null });
 }
 let S = cargar();
 function guardar() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('No se pudo guardar'); } }
@@ -340,7 +343,7 @@ function editarDia(i) {
     num('[data-s]', (x, v) => x.s = Math.max(1, v || 1)); num('[data-r0]', (x, v) => x.r[0] = v || 1); num('[data-r1]', (x, v) => x.r[1] = v || 1); num('[data-d]', (x, v) => x.d = v || 60);
     $$('[data-rm]', sh).forEach(b => b.onclick = () => { d.ejercicios.splice(+b.dataset.rm, 1); guardar(); pintar(); });
     $$('[data-up]', sh).forEach(b => b.onclick = () => { const k = +b.dataset.up; if (k > 0) { [d.ejercicios[k - 1], d.ejercicios[k]] = [d.ejercicios[k], d.ejercicios[k - 1]]; guardar(); pintar(); } });
-    $('#addej', sh).onclick = () => elegirEjercicio(id => { d.ejercicios.push({ ej: id, s: 3, r: [8, 12], d: 90 }); guardar(); pintar(); });
+    $('#addej', sh).onclick = () => elegirEjercicio(id => { d.ejercicios.push({ ej: id, s: 3, r: [6, 8], d: 90 }); guardar(); pintar(); });
     $('#sig', sh).onclick = () => { S.siguiente = i; guardar(); cerrarHoja(); toast('Será el próximo entreno'); };
     $('#deldia', sh).onclick = () => { if (S.rutina.length > 1 && confirm('¿Borrar este día?')) { S.rutina.splice(i, 1); S.siguiente = 0; guardar(); cerrarHoja(); } };
   });
