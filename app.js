@@ -66,7 +66,9 @@ function ultimo(id, antesDe) {
 // Doble progresión: si todas las series llegan al tope de reps, sube peso; si no, mismo peso y más reps.
 function sugerencia(item, fecha) {
   const e = ej(item.ej), u = ultimo(item.ej, fecha);
-  if (!u || !u.sets.length) return { kg: null, txt: `Primera vez: busca un peso con el que llegues <b>justo a ${item.r[1]} reps</b> en la primera serie.` };
+  if (!u || !u.sets.length) return e.ori
+    ? { kg: e.ori, txt: `Peso orientativo: <b>${kg(e.ori)} kg</b>${e.tipo === 'Discos' ? ' (total de discos)' : ''}. Si sacas más de ${item.r[1]} fácil, sube; si no llegas a ${item.r[0]}, baja.` }
+    : { kg: null, txt: `Primera vez: busca un peso con el que llegues <b>justo a ${item.r[1]} reps</b>.` };
   const base = Math.max(...u.sets.map(s => +s.kg || 0));
   const top = u.sets.filter(s => (+s.kg || 0) === base);
   if (top.length >= item.s && top.every(s => (+s.reps || 0) >= item.r[1])) {
@@ -126,7 +128,7 @@ function vHoy() {
       <div style="margin-top:14px"><button class="btn pri" id="empezar">${SVG.rayo.replace('<svg', '<svg width="18" height="18"')} Empezar entreno</button>
       ${dia && dia.estado === 'no' ? '' : '<button class="btn sec2" id="nofui">Hoy no voy al gym</button>'}</div>
       <div class="sec"><span class="t2">Ejercicios</span><button class="mini" id="cambiar">Cambiar día</button></div>
-      <div class="ejs">${sig.ejercicios.map((x, i) => `<div class="ejr" data-info="${esc(x.ej)}"><span class="num">${i + 1}</span>${foto(x.ej)}<div class="sp"><div class="t3">${esc(ej(x.ej).nombre)}</div><div class="mut sm">${x.s} series · ${x.r[0]}–${x.r[1]} reps${ultimo(x.ej) ? ` · últ. ${kg(Math.max(...ultimo(x.ej).sets.map(s => s.kg)))} kg` : ''}</div></div></div>`).join('')}</div>`;
+      <div class="ejs">${sig.ejercicios.map((x, i) => `<div class="ejr" data-info="${esc(x.ej)}"><span class="num">${i + 1}</span>${foto(x.ej)}<div class="sp"><div class="t3">${esc(ej(x.ej).nombre)}</div><div class="mut sm">${x.s} series · ${x.r[0]}–${x.r[1]} reps${ultimo(x.ej) ? ` · <span class="lima">${kg(Math.max(...ultimo(x.ej).sets.map(s => s.kg)))} kg</span>` : ej(x.ej).ori ? ` · ~${kg(ej(x.ej).ori)} kg` : ''}</div></div></div>`).join('')}</div>`;
   }
   h += `<div class="sec"><span class="t2">Tus números</span></div><div class="stats"><div class="stat"><b>${semana}</b><span>esta semana</span></div><div class="stat"><b class="lima">${racha()}</b><span>semanas seguidas</span></div><div class="stat"><b>${total}</b><span>entrenos</span></div></div>`;
   $('#app').innerHTML = h;
@@ -306,7 +308,7 @@ function ficha(id) {
     <div class="eyebrow">${esc(e.grupo)} · ${esc(e.tipo)}</div><div class="titulo" style="font-size:32px;margin:4px 0 12px">${esc(e.nombre)}</div>
     ${l.length ? `<div class="meta" style="margin:0 0 6px"><div><b>${kg(Math.max(...pts))}</b><span>máx kg</span></div><div><b>${kg(Math.round(best * 2) / 2)}</b><span>1RM estimado</span></div><div><b>${l.length}</b><span>sesiones</span></div></div>${svg}
       <div class="lista">${l.slice().reverse().map(x => `<div class="it"><span class="mut sm" style="width:52px">${fcorta(x.fecha)}</span><span class="sp sm">${x.sets.map(s => `<b>${kg(s.kg)}</b>×${s.reps}`).join(' · ')}</span></div>`).join('')}</div>`
-      : '<p class="mut">Todavía no has registrado este ejercicio.</p>'}`);
+      : `<p class="mut">Todavía no lo has hecho.${e.ori ? ` Peso orientativo para empezar: <b class="lima">${kg(e.ori)} kg</b>${e.tipo === 'Discos' ? ' (total de discos)' : ''}.` : ''}</p>`}`);
 }
 
 // ================= Rutina =================
@@ -392,5 +394,26 @@ function importar(e) {
     .catch(() => toast('Ese archivo no es una copia válida'));
 }
 
+// ================= Actualización automática =================
+// En el móvil la app se reanuda sin recargar: al abrirla o volver a ella mira si hay versión nueva y se recarga.
+// Es seguro: todo (incluido el entreno en curso) está guardado en localStorage.
+async function comprobarVersion() {
+  try {
+    const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const v = (await r.text()).trim();
+    if (!v || v === BUILD) return;
+    const k = 'migym.recarga.' + v, n = +(sessionStorage.getItem(k) || 0);
+    if (n >= 2) return; // evita bucles si GitHub aún sirve la versión vieja
+    sessionStorage.setItem(k, n + 1);
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if (reg) await reg.update().catch(() => {});
+    location.reload();
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') comprobarVersion(); });
+setInterval(comprobarVersion, 5 * 60 * 1000);
+
 render();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+comprobarVersion();

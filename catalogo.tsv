@@ -1,72 +1,72 @@
-pecho_egym	EGYM Prensa de pecho	Pecho	EGYM	1	0252
-pecho_maq	Press de pecho en máquina	Pecho	Máquina	2.5	0646
-pecho_inc_maq	Press de pecho inclinado en máquina	Pecho	Máquina	2.5	0647
-pecho_martillo	Press de pecho agarre martillo	Pecho	Máquina	2.5	0639
-pecho_plate	Press de pecho de pie (discos)	Pecho	Discos	2.5	0965
-pecho_cerrado	Press de pecho cerrado (discos)	Pecho	Discos	2.5	1108
-pecho_alt	Press de banca alterno (discos)	Pecho	Discos	2.5	1194
-banca_mp	Press de banca en multipower	Pecho	Multipower	2.5	0608
-inclinado_mp	Press inclinado en multipower	Pecho	Multipower	2.5	0612
-declinado_mp	Press declinado en multipower	Pecho	Multipower	2.5	0604
-mariposa	Aperturas en máquina de mariposa	Pecho	Máquina	2.5	0086
-mariposa_egym	EGYM Mariposa	Pecho	EGYM	1	0247
-cruce_alta	Aperturas de arriba a abajo en polea alta	Pecho	Polea	2.5	0080
-cruce_baja	Aperturas en polea baja	Pecho	Polea	2.5	0088
-press_polea	Press de pecho de pie en polea	Pecho	Polea	2.5	0640
-cruce_plate	Cruce de pecho (discos)	Pecho	Discos	2.5	1106
-jalon	Jalón al pecho en polea	Espalda	Polea	5	0444
-jalon_supino	Jalón al pecho agarre supino	Espalda	Polea	5	0445
-jalon_maq	Jalón al pecho en máquina	Espalda	Máquina	2.5	0442
-jalon_egym	EGYM Máquina de jalones	Espalda	EGYM	1	0249
-jalon_uni	Jalón unilateral en polea	Espalda	Polea	2.5	0450
-jalon_uni_maq	Jalón unilateral en máquina	Espalda	Máquina	2.5	1200
-dominadas_asist	Dominadas asistidas en máquina	Espalda	Máquina	5	0222
-remo_polea	Remo agarre estrecho en polea	Espalda	Polea	5	0694
-remo_maq	Remo sentado en máquina	Espalda	Máquina	2.5	0736
-remo_freemo	Remo sentado Freemotion	Espalda	Polea	2.5	0737
-remo_uni_maq	Remo unilateral sentado en máquina	Espalda	Máquina	2.5	0750
-remo_martillo	Remo sentado en polea agarre martillo	Espalda	Polea	5	0738
-remo_uni_polea	Remo unilateral sentado en polea	Espalda	Polea	2.5	0751
-remo_alto_plate	Remo alto (discos)	Espalda	Discos	2.5	0967
-remo_plate	Remo con apoyo de pecho (discos)	Espalda	Discos	2.5	0794
-remo_egym	EGYM Remo	Espalda	EGYM	1	0255
-pullover_maq	Pullover en máquina	Espalda	Máquina	2.5	0686
-pullover_polea	Pullover en polea	Espalda	Polea	2.5	0687
-pullover_plate	Pullover (discos)	Espalda	Discos	2.5	1078
-hombro_egym	EGYM Prensa de hombros	Hombro	EGYM	1	0251
-hombro_plate	Press de hombro (discos)	Hombro	Discos	2.5	0970
-hombro_mp	Press de hombros en multipower	Hombro	Multipower	2.5	0634
-lateral_maq	Elevaciones laterales en máquina	Hombro	Máquina	2.5	0286
-lateral_polea	Elevaciones laterales en polea	Hombro	Polea	1.25	0287
-pajaro_maq	Aperturas inversas en máquina	Hombro	Máquina	2.5	0100
-pajaro_egym	EGYM Mariposa inversa	Hombro	EGYM	1	0248
-facepull	Face pull en polea	Hombro	Polea	2.5	0140
-pajaro_polea	Aperturas inversas en polea	Hombro	Polea	1.25	0103
-encogim_mp	Encogimientos en multipower	Hombro	Multipower	5	0296
-menton_mp	Remo al mentón en multipower	Hombro	Multipower	2.5	0698
-frontal_polea	Elevaciones frontales en polea	Hombro	Polea	2.5	0275
-curl_egym	EGYM Bíceps	Bíceps	EGYM	1	0241
-curl_maq	Curl de bíceps en máquina	Bíceps	Máquina	2.5	0182
-curl_pred_maq	Curl predicador en máquina	Bíceps	Máquina	2.5	0188
-curl_plate	Curl predicador (discos)	Bíceps	Discos	2.5	0971
-curl_polea	Curl de bíceps de pie en polea	Bíceps	Polea	2.5	0177
-curl_martillo	Curl martillo con polea	Bíceps	Polea	2.5	0206
-curl_bayesian	Curl bayesian en polea	Bíceps	Polea	1.25	0164
-curl_cristo	Curl cristo en polea	Bíceps	Polea	1.25	0175
-curl_freemo	Bíceps Freemotion	Bíceps	Polea	2.5	0139
-triceps_egym	EGYM Prensa de tríceps	Tríceps	EGYM	1	0254
-triceps_maq	Extensión de tríceps en máquina	Tríceps	Máquina	2.5	0347
-fondos_maq	Fondos de tríceps en máquina	Tríceps	Máquina	5	0410
-triceps_plate	Press de tríceps (discos)	Tríceps	Discos	2.5	0972
-triceps_cuerda	Extensión de tríceps en polea con cuerda	Tríceps	Polea	2.5	0350
-frances_polea	Press francés en polea con cuerda	Tríceps	Polea	2.5	0663
-triceps_uni	Extensión de tríceps unilateral en polea	Tríceps	Polea	1.25	0356
-frances_maq	Press francés en máquina	Tríceps	Máquina	2.5	1116
-triceps_sentado	Extensión de tríceps sentado en polea	Tríceps	Polea	2.5	0351
-abs_egym	EGYM Abdomen	Abdomen	EGYM	1	0238
-abs_maq	Abdominales en máquina	Abdomen	Máquina	2.5	0030
-abs_plate	Crunch en máquina de discos	Abdomen	Discos	2.5	0021
-abs_polea	Crunch de rodillas en polea	Abdomen	Polea	2.5	0018
-oblicuos_polea	Oblicuos en polea	Abdomen	Polea	2.5	0047
-rotador_egym	EGYM Rotador	Abdomen	EGYM	1	0256
-rotacion_polea	Rotación de tronco con polea	Abdomen	Polea	2.5	0768
+pecho_egym	EGYM Prensa de pecho	Pecho	EGYM	1	0252	40
+pecho_maq	Press de pecho en máquina	Pecho	Máquina	2.5	0646	45
+pecho_inc_maq	Press de pecho inclinado en máquina	Pecho	Máquina	2.5	0647	35
+pecho_martillo	Press de pecho agarre martillo	Pecho	Máquina	2.5	0639	45
+pecho_plate	Press de pecho de pie (discos)	Pecho	Discos	2.5	0965	40
+pecho_cerrado	Press de pecho cerrado (discos)	Pecho	Discos	2.5	1108	30
+pecho_alt	Press de banca alterno (discos)	Pecho	Discos	2.5	1194	40
+banca_mp	Press de banca en multipower	Pecho	Multipower	2.5	0608	50
+inclinado_mp	Press inclinado en multipower	Pecho	Multipower	2.5	0612	40
+declinado_mp	Press declinado en multipower	Pecho	Multipower	2.5	0604	50
+mariposa	Aperturas en máquina de mariposa	Pecho	Máquina	2.5	0086	35
+mariposa_egym	EGYM Mariposa	Pecho	EGYM	1	0247	35
+cruce_alta	Aperturas de arriba a abajo en polea alta	Pecho	Polea	2.5	0080	12.5
+cruce_baja	Aperturas en polea baja	Pecho	Polea	2.5	0088	10
+press_polea	Press de pecho de pie en polea	Pecho	Polea	2.5	0640	15
+cruce_plate	Cruce de pecho (discos)	Pecho	Discos	2.5	1106	30
+jalon	Jalón al pecho en polea	Espalda	Polea	5	0444	50
+jalon_supino	Jalón al pecho agarre supino	Espalda	Polea	5	0445	50
+jalon_maq	Jalón al pecho en máquina	Espalda	Máquina	2.5	0442	50
+jalon_egym	EGYM Máquina de jalones	Espalda	EGYM	1	0249	45
+jalon_uni	Jalón unilateral en polea	Espalda	Polea	2.5	0450	22.5
+jalon_uni_maq	Jalón unilateral en máquina	Espalda	Máquina	2.5	1200	25
+dominadas_asist	Dominadas asistidas en máquina	Espalda	Máquina	5	0222	30
+remo_polea	Remo agarre estrecho en polea	Espalda	Polea	5	0694	50
+remo_maq	Remo sentado en máquina	Espalda	Máquina	2.5	0736	45
+remo_freemo	Remo sentado Freemotion	Espalda	Polea	2.5	0737	40
+remo_uni_maq	Remo unilateral sentado en máquina	Espalda	Máquina	2.5	0750	25
+remo_martillo	Remo sentado en polea agarre martillo	Espalda	Polea	5	0738	45
+remo_uni_polea	Remo unilateral sentado en polea	Espalda	Polea	2.5	0751	22.5
+remo_alto_plate	Remo alto (discos)	Espalda	Discos	2.5	0967	40
+remo_plate	Remo con apoyo de pecho (discos)	Espalda	Discos	2.5	0794	40
+remo_egym	EGYM Remo	Espalda	EGYM	1	0255	45
+pullover_maq	Pullover en máquina	Espalda	Máquina	2.5	0686	35
+pullover_polea	Pullover en polea	Espalda	Polea	2.5	0687	20
+pullover_plate	Pullover (discos)	Espalda	Discos	2.5	1078	30
+hombro_egym	EGYM Prensa de hombros	Hombro	EGYM	1	0251	30
+hombro_plate	Press de hombro (discos)	Hombro	Discos	2.5	0970	30
+hombro_mp	Press de hombros en multipower	Hombro	Multipower	2.5	0634	30
+lateral_maq	Elevaciones laterales en máquina	Hombro	Máquina	2.5	0286	20
+lateral_polea	Elevaciones laterales en polea	Hombro	Polea	1.25	0287	5
+pajaro_maq	Aperturas inversas en máquina	Hombro	Máquina	2.5	0100	25
+pajaro_egym	EGYM Mariposa inversa	Hombro	EGYM	1	0248	25
+facepull	Face pull en polea	Hombro	Polea	2.5	0140	20
+pajaro_polea	Aperturas inversas en polea	Hombro	Polea	1.25	0103	5
+encogim_mp	Encogimientos en multipower	Hombro	Multipower	5	0296	60
+menton_mp	Remo al mentón en multipower	Hombro	Multipower	2.5	0698	30
+frontal_polea	Elevaciones frontales en polea	Hombro	Polea	2.5	0275	10
+curl_egym	EGYM Bíceps	Bíceps	EGYM	1	0241	20
+curl_maq	Curl de bíceps en máquina	Bíceps	Máquina	2.5	0182	25
+curl_pred_maq	Curl predicador en máquina	Bíceps	Máquina	2.5	0188	25
+curl_plate	Curl predicador (discos)	Bíceps	Discos	2.5	0971	20
+curl_polea	Curl de bíceps de pie en polea	Bíceps	Polea	2.5	0177	20
+curl_martillo	Curl martillo con polea	Bíceps	Polea	2.5	0206	20
+curl_bayesian	Curl bayesian en polea	Bíceps	Polea	1.25	0164	7.5
+curl_cristo	Curl cristo en polea	Bíceps	Polea	1.25	0175	5
+curl_freemo	Bíceps Freemotion	Bíceps	Polea	2.5	0139	15
+triceps_egym	EGYM Prensa de tríceps	Tríceps	EGYM	1	0254	30
+triceps_maq	Extensión de tríceps en máquina	Tríceps	Máquina	2.5	0347	30
+fondos_maq	Fondos de tríceps en máquina	Tríceps	Máquina	5	0410	40
+triceps_plate	Press de tríceps (discos)	Tríceps	Discos	2.5	0972	30
+triceps_cuerda	Extensión de tríceps en polea con cuerda	Tríceps	Polea	2.5	0350	22.5
+frances_polea	Press francés en polea con cuerda	Tríceps	Polea	2.5	0663	17.5
+triceps_uni	Extensión de tríceps unilateral en polea	Tríceps	Polea	1.25	0356	7.5
+frances_maq	Press francés en máquina	Tríceps	Máquina	2.5	1116	25
+triceps_sentado	Extensión de tríceps sentado en polea	Tríceps	Polea	2.5	0351	20
+abs_egym	EGYM Abdomen	Abdomen	EGYM	1	0238	30
+abs_maq	Abdominales en máquina	Abdomen	Máquina	2.5	0030	30
+abs_plate	Crunch en máquina de discos	Abdomen	Discos	2.5	0021	20
+abs_polea	Crunch de rodillas en polea	Abdomen	Polea	2.5	0018	30
+oblicuos_polea	Oblicuos en polea	Abdomen	Polea	2.5	0047	15
+rotador_egym	EGYM Rotador	Abdomen	EGYM	1	0256	25
+rotacion_polea	Rotación de tronco con polea	Abdomen	Polea	2.5	0768	15
