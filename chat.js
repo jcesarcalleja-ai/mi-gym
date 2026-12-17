@@ -26,7 +26,7 @@ ${contextoIA()}
 
 FORMATO DE RESPUESTA
 Escribe tu respuesta normal. Después, SOLO si hace falta, añade al final estos bloques (él no los ve tal cual):
-<cambios>[ ... ]</cambios>  → cambios aplicables en la app, como mucho 3 y solo si sus datos lo justifican claramente. Nunca repitas uno ya aceptado o que la rutina ya tenga. Tipos:
+<cambios>[ ... ]</cambios>  → cambios aplicables en la app: todos los que hagan falta (sin límite), pero solo los que sus datos justifiquen. Nunca repitas uno ya aceptado o que la rutina ya tenga. Tipos:
   {"tipo":"peso","ej":"id","kg":n,"motivo":"..."}  (peso para su próxima sesión; en discos/multipower solo discos, sin barra)
   {"tipo":"series","dia":"A","ej":"id","s":n,"r0":n,"r1":n,"motivo":"..."}
   {"tipo":"descanso","dia":"A","ej":"id","d":segundos,"motivo":"..."}
@@ -159,7 +159,7 @@ async function enviarChat(texto) {
     const total = await chatIA(t => pintarChat(textoVisible(t)));
     const b = bloques(total);
     recordar(b.recordar);
-    S.chat.push({ rol: 'ia', txt: textoVisible(total) || 'Hecho.', cambios: b.cambios.filter(validoCambio).filter(c => !yaAplicado(c)).slice(0, 3), aplicados: [] });
+    S.chat.push({ rol: 'ia', txt: textoVisible(total) || 'Hecho.', cambios: b.cambios.filter(validoCambio).filter(c => !yaAplicado(c)), aplicados: [] });
     if (b.recordar.length) toast(b.recordar.length === 1 ? 'Lo apunto en mi memoria' : `Apunto ${b.recordar.length} cosas en mi memoria`);
   } catch (e) {
     S.chat.push({ rol: 'ia', txt: 'No he podido responder: ' + (e.message === 'SIN_CLAVE' ? 'falta la clave.' : e.message) });
