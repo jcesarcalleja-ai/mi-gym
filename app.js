@@ -7,6 +7,16 @@ function cargar() {
   return { version: VERSION_RUTINA, rutina: clone(RUTINA_INICIAL), siguiente: 0, dias: {}, logs: {}, activa: null, propios: [], cuerpo: [{ fecha: '2026-12-17', peso: 82, grasa: 21.5, musculo: 36.3, tmb: 1928, visceral: 4, edadMet: 29, agua: 55.4 }] };
 }
 // Si cambia el catálogo, conserva historial y marcas pero pone la rutina nueva.
+// Ordena un día de dos grupos alternándolos (espalda, bíceps, espalda, bíceps...): el grupo con más ejercicios marca
+// el ritmo y lo que sobra va al final. Días de 3 o más grupos (torso completo) se dejan como están.
+function alternar(lista, propios) {
+  const g = x => ((CATALOGO.concat(propios || [])).find(e => e.id === x.ej) || {}).grupo || '?';
+  const grupos = [...new Set(lista.map(g))]; if (grupos.length !== 2) return lista;
+  const [a, b] = grupos.map(k => lista.filter(x => g(x) === k)).sort((x, y) => y.length - x.length), r = [];
+  for (let i = 0; i < a.length || i < b.length; i++) { if (a[i]) r.push(a[i]); if (b[i]) r.push(b[i]); }
+  return r;
+}
+RUTINA_INICIAL.forEach(d => { d.ejercicios = alternar(d.ejercicios, []); });
 function migrar(s) {
   // Máquinas que no hay en el gimnasio -> su sustituta (también en un entreno a medias si aún no se hizo ninguna serie).
   const QUITADAS = { fondos_maq: 'triceps_maq', triceps_plate: 'triceps_maq' };
@@ -45,6 +55,11 @@ function migrar(s) {
     { const D = rutina.find(d => d.id === 'D'), B = rutina.find(d => d.id === 'B'); // que el remo de máquina no se repita en espalda y torso
       if (D && B && B.ejercicios.some(x => x.ej === 'remo_maq') && !D.ejercicios.some(x => x.ej === 'remo_martillo')) D.ejercicios.forEach(x => { if (x.ej === 'remo_maq') x.ej = 'remo_martillo'; }); }
     if (s.activa) { const usados = s.activa.items.map(it => it.ej); s.activa.items.forEach(it => { if (SIN_DISCOS[it.ej] && !it.sets.some(z => z.hecho)) { it.ej = elegir(it.ej, usados); usados.push(it.ej); const o = (CATALOGO.find(e => e.id === it.ej) || {}).ori; it.sets.forEach(z => { z.kg = o ?? ''; z.ant = '—'; }); } }); }
+  }
+  // v14: todos los días de dos grupos, alternados (también el entreno de hoy si aún no ha hecho ninguna serie)
+  if ((s.version || 0) < 14) {
+    rutina.forEach(d => { d.ejercicios = alternar(d.ejercicios, s.propios); });
+    if (s.activa && !s.activa.items.some(it => it.sets.some(z => z.hecho))) s.activa.items = alternar(s.activa.items, s.propios);
   }
   // v12: quiere quitarse la tripa -> objetivo "Perder grasa" (déficit de 500 kcal)
   if ((s.version || 0) < 12) { s.perfil = s.perfil || {}; if (!s.perfil.modo) s.perfil.modo = 'definicion'; }
