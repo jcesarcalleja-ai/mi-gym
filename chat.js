@@ -35,6 +35,10 @@ Escribe tu respuesta normal. Después, SOLO si hace falta, añade al final estos
   {"tipo":"cambiar","dia":"A","ej":"id_actual","por":"id_nuevo","motivo":"..."}
   {"tipo":"anadir","dia":"A","ej":"id","s":n,"r0":n,"r1":n,"d":segundos,"pos":indice,"motivo":"..."}
   {"tipo":"quitar","dia":"A","ej":"id","motivo":"..."}
+  {"tipo":"dias_gym","dias":[0,1,3,4],"motivo":"..."}  (días FIJOS de gym cada semana; 0=lunes … 6=domingo; p. ej. "los domingos descanso" → quita el 6)
+  {"tipo":"descansar","fecha":"AAAA-MM-DD","motivo":"..."}  (descanso solo ESE día concreto: "este martes no voy", "mañana descanso"; ese entreno pasa a su siguiente día de gym)
+  {"tipo":"entrenar","fecha":"AAAA-MM-DD","motivo":"..."}  (entrenar ese día concreto aunque no sea de sus días fijos)
+  (Si no queda claro si es para siempre o solo esa semana, pregúntaselo antes de proponer. Mira HOY y los próximos días en los DATOS para calcular la fecha.)
   {"tipo":"objetivo","modo":"definicion|recomposicion|volumen","kcal":n_opcional,"motivo":"..."}  (objetivo de comida; kcal solo si quieres fijar una cifra concreta)
   SI ESTÁ ENTRENANDO AHORA (ver ENTRENO EN CURSO) y lo que pide es para la sesión de hoy, usa estos (cambian solo el entreno en curso, no el plan):
   {"tipo":"ahora_peso","ej":"id","kg":n,"motivo":"..."}   (peso para las series que le quedan de ese ejercicio)

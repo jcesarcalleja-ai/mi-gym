@@ -27,6 +27,8 @@ ${ordenDias}
 DÍAS ENTRENADOS RECIENTES: ${asist}
 COMPOSICIÓN CORPORAL:
 ${cuerpo}
+HOY: ${hoy()} (${DIAS[new Date().getDay()]}).
+CAMBIOS SUELTOS DE CALENDARIO: ${Object.entries(S.planDia || {}).filter(([f]) => f >= hoy()).map(([f, v]) => `${f} ${v}`).join('; ') || 'ninguno'}.
 OBJETIVO SEMANAL: ${objetivoSemana()} entrenos; esta semana lleva ${entrenosSemana(lunes(hoy()))}. Días de gym: ${diasGym().map(i => DIAS[(i + 1) % 7]).join(', ')}. Próximos (calendario): ${Object.entries(planFuturo(fstr(new Date(Date.now() + 9 * 864e5)))).sort().slice(0, 6).map(([f, id]) => `${f} ${nombreDia(id)}`).join('; ') || 'ninguno'}.
 PESAJES RECIENTES: ${pesosTodos().slice(-10).map(x => `${x.f} ${x.kg} kg`).join(', ') || 'ninguno'}
 RÉCORDS: ${records().slice(0, 10).map(r => `${ej(r.id).nombre} ${r.s.kg}x${r.s.reps} (${r.fecha})`).join('; ') || 'ninguno'}
@@ -38,12 +40,17 @@ YA APLICADO Y PENDIENTE (no lo vuelvas a proponer): ${pendientesIA()}
 CATÁLOGO DE MÁQUINAS DE SU GIMNASIO (usa SOLO estos ids): ${cat}`;
 }
 
+// Repinta la pantalla de detrás del chat (calendario, inicio…) tras cambiar el plan de días
+const refrescar = () => { if (['cal', 'inicio', 'hoy'].includes(tab)) setTimeout(() => { if (!$('#chatp')) render(); }, 0); };
 const existeEj = id => catalogo().some(e => e.id === id);
 // Item del entreno en curso por id de ejercicio (null si no hay entreno o no está)
 const itemActivo = id => S.activa ? S.activa.items.find(x => x.ej === id) : null;
 const pendientes = it => it.sets.filter(s => !s.hecho);
 function validoCambio(c) {
   if (!c || !c.tipo) return false;
+  const fechaOk = f => /^\d{4}-\d{2}-\d{2}$/.test(f || '') && f >= hoy();
+  if (c.tipo === 'dias_gym') return Array.isArray(c.dias) && c.dias.length > 0 && c.dias.every(d => Number.isInteger(+d) && +d >= 0 && +d <= 6);
+  if (c.tipo === 'descansar' || c.tipo === 'entrenar') return fechaOk(c.fecha) && !(S.dias[c.fecha] && S.dias[c.fecha].estado === 'fui');
   if (c.tipo === 'objetivo') return !!MODOS[c.modo] && (!c.kcal || (+c.kcal > 1200 && +c.kcal < 5000));
   if (c.tipo.startsWith('ahora_')) {
     const it = itemActivo(c.ej); if (!it) return false;
@@ -69,6 +76,9 @@ function textoCambio(c) {
     cambiar: () => `${esc(nombreDia(c.dia))}: ${n(c.ej)} → <b>${n(c.por)}</b>`,
     anadir: () => `${esc(nombreDia(c.dia))}: añadir <b>${n(c.ej)}</b> ${c.s || 3} × ${c.r0 || 6}-${c.r1 || 8}`,
     quitar: () => `${esc(nombreDia(c.dia))}: quitar <b>${n(c.ej)}</b>`,
+    dias_gym: () => `Tus días de gym: <b>${[...new Set(c.dias.map(Number))].sort().map(i => DIAS[(i + 1) % 7]).join(', ')}</b>`,
+    descansar: () => `<b>${esc(fbonita(c.fecha))}</b>: descanso`,
+    entrenar: () => `<b>${esc(fbonita(c.fecha))}</b>: toca entrenar`,
     objetivo: () => `Objetivo de comida: <b>${MODOS[c.modo].nombre}</b>${c.kcal ? ` · ${c.kcal} kcal` : ''}`,
     ahora_peso: () => `Ahora · ${n(c.ej)}: series que quedan a <b>${kg(+c.kg)} kg</b>`,
     ahora_series: () => `Ahora · ${n(c.ej)}: <b>${c.s} series</b> en total`,
@@ -78,6 +88,8 @@ function textoCambio(c) {
 }
 function aplicarCambio(c) {
   if (c.tipo === 'peso') { S.proxPeso = S.proxPeso || {}; S.proxPeso[c.ej] = +c.kg; return; }
+  if (c.tipo === 'dias_gym') { const d = [...new Set(c.dias.map(Number))].sort((a, b) => a - b); S.perfil = Object.assign(S.perfil || {}, { diasGym: d, objetivoSemanal: d.length }); refrescar(); return; }
+  if (c.tipo === 'descansar' || c.tipo === 'entrenar') { S.planDia = S.planDia || {}; S.planDia[c.fecha] = c.tipo === 'descansar' ? 'descanso' : 'entreno'; refrescar(); return; }
   if (c.tipo === 'objetivo') { S.perfil = Object.assign(S.perfil || {}, { modo: c.modo, kcalManual: +c.kcal || 0 }); return; }
   if (c.tipo.startsWith('ahora_')) { // solo el entreno de hoy; el plan no se toca
     const a = S.activa, it = itemActivo(c.ej);
@@ -122,6 +134,9 @@ function pendientesIA() {
 }
 // ¿El cambio ya coincide con lo que tiene? (entonces no se muestra)
 function yaAplicado(c) {
+  if (c.tipo === 'dias_gym') return JSON.stringify([...new Set(c.dias.map(Number))].sort((a, b) => a - b)) === JSON.stringify(diasGym());
+  if (c.tipo === 'descansar') return (S.planDia || {})[c.fecha] === 'descanso';
+  if (c.tipo === 'entrenar') return (S.planDia || {})[c.fecha] === 'entreno';
   if (c.tipo === 'peso') return (S.proxPeso || {})[c.ej] === +c.kg;
   const d = S.rutina.find(x => x.id === c.dia); if (!d) return false;
   const x = d.ejercicios.find(e => e.ej === c.ej);

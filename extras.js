@@ -43,7 +43,7 @@ function diasGym() {
 const objetivoSemana = () => diasGym().length;
 const diaSem = f => (fdate(f).getDay() + 6) % 7;
 // Qué entreno toca cada día desde hoy hasta "hasta": sigue la rotación del plan y reparte los entrenos
-// que faltan de cada semana en tus días de gym (si ya pasó alguno sin ir, lo mete en el siguiente hueco libre).
+// que faltan de cada semana en tus días de gym. Nunca pone entreno en un día que no es de gym salvo que lo pida (S.planDia).
 function planFuturo(hasta) {
   const plan = {}, n = S.rutina.length, f0 = hoy(), dias = diasGym(); if (!n) return plan;
   let idx = S.siguiente % n;
@@ -53,11 +53,10 @@ function planFuturo(hasta) {
     const hechos = entrenosSemana(lun) + (plan[f0] && lunes(f0) === lun && !(S.dias[f0] && S.dias[f0].estado === 'fui') ? 1 : 0);
     let faltan = dias.length - hechos;
     const libres = Array.from({ length: 7 }, (_, i) => { const d = fdate(lun); d.setDate(d.getDate() + i); return fstr(d); })
-      .filter(f => f >= f0 && !S.dias[f] && !plan[f]);
-    const elegidos = libres.filter(f => dias.includes(diaSem(f)));
-    // Si no caben en tus días (p. ej. faltaste el lunes), usa los días libres más tempranos que queden
-    libres.filter(f => !elegidos.includes(f)).forEach(f => { if (elegidos.length < faltan) elegidos.push(f); });
-    elegidos.sort().slice(0, Math.max(0, faltan)).forEach(f => { plan[f] = S.rutina[idx].id; idx = (idx + 1) % n; });
+      .filter(f => f >= f0 && !S.dias[f] && !plan[f] && (S.planDia || {})[f] !== 'descanso');
+    const extra = libres.filter(f => (S.planDia || {})[f] === 'entreno'); // días sueltos que pidió entrenar
+    const elegidos = extra.concat(libres.filter(f => dias.includes(diaSem(f)) && !extra.includes(f)));
+    elegidos.slice(0, Math.max(extra.length, faltan)).sort().forEach(f => { plan[f] = S.rutina[idx].id; idx = (idx + 1) % n; });
     const d = fdate(lun); d.setDate(d.getDate() + 7); lun = fstr(d);
   }
   return plan;
