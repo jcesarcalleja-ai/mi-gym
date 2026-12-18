@@ -54,6 +54,16 @@ Escribe tu respuesta normal. Después, SOLO si hace falta, añade al final estos
 // Historial de la conversación en formato de mensajes (las propuestas viajan como texto para que las recuerde)
 // Fotos del mensaje que se está enviando (a buena resolución; en el historial solo se guardan miniaturas)
 let fotosEnvio = [], adjuntos = [], errorChat = '';
+const esFallo = m => m && m.rol === 'ia' && /^No he podido responder/.test(m.txt || '');
+function limpiarFallidos(l) {
+  const r = [];
+  l.forEach(m => { if (esFallo(m)) { if (r.length && r[r.length - 1].rol === 'yo') r.pop(); } else r.push(m); });
+  return r;
+}
+// Reduce una foto ya preparada (base64) a un lado máximo menor, para un reintento más ligero
+function reducirFoto(b64, max) {
+  return new Promise(ok => { const i = new Image(); i.onload = () => { const e = Math.min(1, max / Math.max(i.width, i.height)), cv = document.createElement('canvas'); cv.width = Math.round(i.width * e); cv.height = Math.round(i.height * e); cv.getContext('2d').drawImage(i, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/jpeg', 0.7).split(',')[1]); }; i.onerror = () => ok(b64); i.src = 'data:image/jpeg;base64,' + b64; });
+}
 function mensajesAPI() {
   const l = (S.chat || []).slice(-24);
   return l.map((m, i) => ({
@@ -80,8 +90,14 @@ async function chatIA(alTrozo) {
       body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 2000, stream, system: sistema, messages: msgs }) }, 150000);
     let r;
     try { r = await pedir(true); }
-    catch (e) { // la red ha cortado (pasa en el móvil con fotos): segundo intento sin streaming
-      r = await pedir(false);
+    catch (e) { // la red ha cortado (pasa en el móvil con fotos): segundo intento sin streaming y, si lleva fotos, más ligeras
+      try { r = await pedir(false); }
+      catch (e2) {
+        if (!fotosEnvio.length) throw e2;
+        fotosEnvio = await Promise.all(fotosEnvio.map(b => reducirFoto(b, 640)));
+        const m2 = mensajesAPI(); msgs.splice(0, msgs.length, ...m2);
+        r = await pedir(false);
+      }
       if (!r.ok) { let m = 'Error ' + r.status; try { const j = await r.json(); m = (j.error && j.error.message) || m; } catch (e2) {} throw new Error(m); }
       const j = await r.json(), t = (j.content || []).map(c => c.text || '').join(''); alTrozo(t); return t;
     }
@@ -131,7 +147,7 @@ function recordar(lista) {
 let enviando = false;
 function abrirEntrenador(preguntaInicial) {
   if (!claveIA()) { hoja(`<div class="t2">Entrenador</div><p class="mut" style="margin:8px 0 14px">Primero pega tu clave de la API de Claude en <b>Ajustes → Inteligencia artificial</b>.</p><button class="btn pri" id="irk">Ir a Ajustes</button>`, null, sh => { $('#irk', sh).onclick = () => { cerrarHoja(); tab = 'ajustes'; render(); }; }); return; }
-  S.chat = S.chat || [];
+  S.chat = limpiarFallidos(S.chat || []);
   let p = $('#chatp');
   if (!p) {
     p = document.createElement('div'); p.id = 'chatp';
@@ -174,7 +190,7 @@ function abrirEntrenador(preguntaInicial) {
     $('#chFoto').onclick = () => $('#chFile').click();
     $('#chFile').onchange = async e => {
       const fs = [...e.target.files].slice(0, 4 - adjuntos.length); e.target.value = '';
-      for (const f of fs) { try { adjuntos.push(await prepararFoto(f)); } catch (er) { toast('No he podido abrir esa foto'); } }
+      for (const f of fs) { try { adjuntos.push(await prepararFoto(f, 900)); } catch (er) { toast('No he podido abrir esa foto'); } }
       pintarAdjuntos();
     };
     adjuntos = []; pintarAdjuntos();
