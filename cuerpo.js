@@ -63,7 +63,7 @@ No le cambies la dieta: en "consejo" dile en UNA frase corta y práctica qué a�
 Responde SOLO con JSON válido, sin texto alrededor: {"nombre":"resumen corto del plato","platos":[{"nombre":"...","cantidad":"150 g","kcal":0,"prot":0,"carb":0,"grasa":0}],"kcal":0,"prot":0,"carb":0,"grasa":0,"consejo":"..."}`;
 }
 function extraerJSON(t) { const m = String(t).match(/\{[\s\S]*\}/); if (!m) throw new Error('La IA no devolvió datos'); return JSON.parse(m[0]); }
-const conTiempo = (url, op, ms = 60000) => { const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms); return fetch(url, { ...op, signal: ac.signal }).catch(e => { throw new Error(e.name === 'AbortError' ? 'La IA ha tardado demasiado; revisa la cobertura' : 'Sin conexión'); }).finally(() => clearTimeout(t)); };
+const conTiempo = (url, op, ms = 60000) => { const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms); return fetch(url, { ...op, signal: ac.signal }).catch(e => { throw new Error(e.name === 'AbortError' ? 'La IA ha tardado demasiado; revisa la cobertura' : 'Sin conexión' + (e && e.message ? ` · ${e.message}` : '')); }).finally(() => clearTimeout(t)); };
 // imagen: una foto en base64 o una lista de fotos. buscar: deja a Claude buscar en internet (marcas de productos).
 async function preguntarIA(prompt, imagen, maxTokens, buscar) {
   const imgs = (Array.isArray(imagen) ? imagen : imagen ? [imagen] : []).filter(Boolean);
@@ -99,7 +99,7 @@ async function preguntarIA(prompt, imagen, maxTokens, buscar) {
 async function prepararFoto(file) {
   const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = URL.createObjectURL(file); });
   const lado = (max, q = 0.8) => { const e = Math.min(1, max / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * e); cv.height = Math.round(img.height * e); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', q); };
-  return { b64: lado(1024).split(',')[1], mini: lado(128, 0.6) };
+  const r = { b64: lado(1024).split(',')[1], mini: lado(128, 0.6) }; URL.revokeObjectURL(img.src); return r;
 }
 
 // ---------- Pestaña Cuerpo ----------

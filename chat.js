@@ -53,14 +53,14 @@ Escribe tu respuesta normal. Después, SOLO si hace falta, añade al final estos
 
 // Historial de la conversación en formato de mensajes (las propuestas viajan como texto para que las recuerde)
 // Fotos del mensaje que se está enviando (a buena resolución; en el historial solo se guardan miniaturas)
-let fotosEnvio = [], adjuntos = [];
+let fotosEnvio = [], adjuntos = [], errorChat = '';
 function mensajesAPI() {
   const l = (S.chat || []).slice(-24);
   return l.map((m, i) => ({
     role: m.rol === 'yo' ? 'user' : 'assistant',
     content: m.rol === 'yo' ? (i === l.length - 1 && fotosEnvio.length
       ? [...fotosEnvio.map(b => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b } })), { type: 'text', text: m.txt }]
-      : m.txt + ((m.fotos || []).length ? `\n[Aquí envió ${m.fotos.length === 1 ? 'una foto' : m.fotos.length + ' fotos'}]` : '')) : m.txt + ((m.cambios || []).length ? `\n\n[Propuse: ${m.cambios.map((c, i) => textoCambio(c).replace(/<[^>]+>/g, '') + ((m.aplicados || []).includes(i) ? ' (aceptado)' : ' (sin aceptar)')).join('; ')}]` : ''),
+      : m.txt + ((m.fotos || []).length ? `\n[Con este mensaje envió ${m.fotos.length === 1 ? 'una foto' : m.fotos.length + ' fotos'}, que ya viste y comentaste]` : '')) : m.txt + ((m.cambios || []).length ? `\n\n[Propuse: ${m.cambios.map((c, i) => textoCambio(c).replace(/<[^>]+>/g, '') + ((m.aplicados || []).includes(i) ? ' (aceptado)' : ' (sin aceptar)')).join('; ')}]` : ''),
   })).filter((m, i, a) => !(i === 0 && m.role === 'assistant'));
 }
 
@@ -76,8 +76,15 @@ async function chatIA(alTrozo) {
   const k = claveIA(); if (!k) throw new Error('SIN_CLAVE');
   const sistema = promptSistema(), msgs = mensajesAPI();
   if (k.startsWith('sk-ant-')) {
-    const r = await conTiempo('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 2000, stream: true, system: sistema, messages: msgs }) }, 120000);
+    const pedir = stream => conTiempo('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 2000, stream, system: sistema, messages: msgs }) }, 150000);
+    let r;
+    try { r = await pedir(true); }
+    catch (e) { // la red ha cortado (pasa en el móvil con fotos): segundo intento sin streaming
+      r = await pedir(false);
+      if (!r.ok) { let m = 'Error ' + r.status; try { const j = await r.json(); m = (j.error && j.error.message) || m; } catch (e2) {} throw new Error(m); }
+      const j = await r.json(), t = (j.content || []).map(c => c.text || '').join(''); alTrozo(t); return t;
+    }
     if (!r.ok) { let m = 'Error ' + r.status; try { const j = await r.json(); m = (j.error && j.error.message) || m; } catch (e) {} throw new Error(m); }
     const lector = r.body.getReader(), dec = new TextDecoder(); let buf = '', total = '';
     for (;;) {
@@ -189,6 +196,7 @@ function pintarChat(enCurso) {
   box.innerHTML = vacio ? `<div class="ch-vacio"><div class="lima" style="margin-bottom:10px">${ic('ia', 34)}</div><div class="t3">¿En qué te ayudo?</div><div class="mut sm" style="margin:6px 0 18px">Conozco tu plan, tus series, tu cuerpo y lo que comes. Y me acuerdo de lo que me cuentas.</div>
       <div class="ch-sug">${(S.activa ? ['Me ha costado esta serie', '¿Subo peso en la siguiente?', 'La máquina está ocupada', 'Me molesta algo', 'Voy justo de tiempo'] : ['Revisa mi último entreno', '¿Qué cambiarías de mi plan?', '¿Cómo voy de comida hoy?', 'Hoy voy justo de tiempo', 'Me molesta el hombro']).map(s => `<button data-sug="${s}">${s}</button>`).join('')}</div></div>`
     : S.chat.map((m, mi) => m.rol === 'yo' ? `${(m.fotos || []).length ? `<div class="msg-fotos">${m.fotos.map(f => `<img src="${f}" alt="">`).join('')}</div>` : ''}${m.txt && !m.soloFoto ? `<div class="msg-yo">${esc(m.txt)}</div>` : ''}` : `<div class="msg-ia">${md(m.txt)}${tarjetasCambios(m, mi)}</div>`).join('')
+      + (errorChat && enCurso == null ? `<div class="msg-err">${esc(errorChat)}</div>` : '')
       + (enCurso != null ? `<div class="msg-ia">${enCurso ? md(enCurso) : '<span class="escribiendo"><i></i><i></i><i></i></span>'}</div>` : '');
   $$('[data-sug]', box).forEach(b => b.onclick = () => enviarChat(b.dataset.sug));
   $$('[data-ap]', box).forEach(b => b.onclick = () => { const [mi, ci] = b.dataset.ap.split(':').map(Number); aplicarDeChat(mi, ci); guardar(); toast('Cambio aplicado'); pintarChat(); });
@@ -210,6 +218,7 @@ function aplicarDeChat(mi, ci) {
 
 async function enviarChat(texto) {
   let q = (texto || '').trim(); if ((!q && !adjuntos.length) || enviando) return;
+  errorChat = '';
   const solo = !q; if (solo) q = adjuntos.length === 1 ? 'Mira esta foto.' : 'Mira estas fotos.';
   fotosEnvio = adjuntos.map(a => a.b64);
   enviando = true; S.chat.push(Object.assign({ rol: 'yo', txt: q }, adjuntos.length ? { fotos: adjuntos.map(a => a.mini) } : {}, solo ? { soloFoto: true } : {}));
@@ -223,7 +232,13 @@ async function enviarChat(texto) {
     S.chat.push({ rol: 'ia', txt: textoVisible(total) || 'Hecho.', cambios: b.cambios.filter(validoCambio).filter(c => !yaAplicado(c)), aplicados: [] });
     if (b.recordar.length) toast(b.recordar.length === 1 ? 'Lo apunto en mi memoria' : `Apunto ${b.recordar.length} cosas en mi memoria`);
   } catch (e) {
-    S.chat.push({ rol: 'ia', txt: 'No he podido responder: ' + (e.message === 'SIN_CLAVE' ? 'falta la clave.' : e.message) });
+    const yo = S.chat.pop(); // el mensaje fallido no se queda en la conversación (si no, la IA cree que las fotos no llegaron)
+    if (yo && yo.rol === 'yo') {
+      adjuntos = fotosEnvio.map((b64, i) => ({ b64, mini: (yo.fotos || [])[i] || 'data:image/jpeg;base64,' + b64 }));
+      const inp2 = $('#chQ'); if (inp2 && !yo.soloFoto) { inp2.value = yo.txt; if (inp2.oninput) inp2.oninput(); }
+      pintarAdjuntos();
+    }
+    errorChat = e.message === 'SIN_CLAVE' ? 'Falta la clave de la IA.' : `No se ha podido enviar (${e.message}). Tu mensaje${adjuntos.length ? ' y las fotos siguen' : ' sigue'} abajo: dale a enviar otra vez.`;
   }
   fotosEnvio = [];
   S.chat = S.chat.slice(-60); enviando = false; guardar(); pintarChat();
