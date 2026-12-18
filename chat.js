@@ -23,6 +23,8 @@ ${mem}
 CAMBIOS QUE YA LE PROPUSISTE Y ACEPTÓ (no los repitas):
 ${hechos}
 
+FOTOS: puede mandarte fotos (una máquina del gimnasio, su ajuste o la pegatina, un plato o etiqueta, su físico, una captura…). Míralas con atención y úsalas: si es una máquina, dile cuál es del catálogo (id) o que no está; si es comida, estima kcal y proteína.
+
 DATOS ACTUALES:
 ${contextoIA()}
 
@@ -50,10 +52,15 @@ Escribe tu respuesta normal. Después, SOLO si hace falta, añade al final estos
 }
 
 // Historial de la conversación en formato de mensajes (las propuestas viajan como texto para que las recuerde)
+// Fotos del mensaje que se está enviando (a buena resolución; en el historial solo se guardan miniaturas)
+let fotosEnvio = [], adjuntos = [];
 function mensajesAPI() {
-  return (S.chat || []).slice(-24).map(m => ({
+  const l = (S.chat || []).slice(-24);
+  return l.map((m, i) => ({
     role: m.rol === 'yo' ? 'user' : 'assistant',
-    content: m.rol === 'yo' ? m.txt : m.txt + ((m.cambios || []).length ? `\n\n[Propuse: ${m.cambios.map((c, i) => textoCambio(c).replace(/<[^>]+>/g, '') + ((m.aplicados || []).includes(i) ? ' (aceptado)' : ' (sin aceptar)')).join('; ')}]` : ''),
+    content: m.rol === 'yo' ? (i === l.length - 1 && fotosEnvio.length
+      ? [...fotosEnvio.map(b => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b } })), { type: 'text', text: m.txt }]
+      : m.txt + ((m.fotos || []).length ? `\n[Aquí envió ${m.fotos.length === 1 ? 'una foto' : m.fotos.length + ' fotos'}]` : '')) : m.txt + ((m.cambios || []).length ? `\n\n[Propuse: ${m.cambios.map((c, i) => textoCambio(c).replace(/<[^>]+>/g, '') + ((m.aplicados || []).includes(i) ? ' (aceptado)' : ' (sin aceptar)')).join('; ')}]` : ''),
   })).filter((m, i, a) => !(i === 0 && m.role === 'assistant'));
 }
 
@@ -84,7 +91,7 @@ async function chatIA(alTrozo) {
     }
     return total;
   }
-  const contents = msgs.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.content }] }));
+  const contents = msgs.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: Array.isArray(m.content) ? m.content.map(c => c.type === 'image' ? { inline_data: { mime_type: 'image/jpeg', data: c.source.data } } : { text: c.text }) : [{ text: m.content }] }));
   let err = 'La IA no responde';
   for (const m of GEMINI) {
     try {
@@ -123,7 +130,8 @@ function abrirEntrenador(preguntaInicial) {
     p = document.createElement('div'); p.id = 'chatp';
     p.innerHTML = `<div class="ch-top"><button class="icono" id="chCerrar" aria-label="Cerrar">${ic('izq', 18)}</button><div class="sp"><div class="t3 row" style="gap:6px"><span class="lima">${ic('ia', 18)}</span>Entrenador</div><div class="xs mut" id="chSub"></div></div><button class="icono" id="chNuevo" aria-label="Nuevo chat" title="Nuevo chat (mantiene la memoria)">${ic('mas', 18)}</button><button class="icono" id="chBorrar" aria-label="Borrar conversación" title="Borrar conversación y lo aprendido en ella">${ic('basura', 18)}</button></div>
       <div class="ch-msgs" id="chMsgs"></div>
-      <div class="ch-pie"><textarea id="chQ" rows="1" placeholder="Escribe un mensaje…"></textarea><button id="chEnviar" aria-label="Enviar">${ic('enviar', 20)}</button></div>`;
+      <div class="ch-adj" id="chAdj"></div>
+      <div class="ch-pie"><button class="ch-foto" id="chFoto" aria-label="Añadir foto">${ic('camara', 20)}</button><input type="file" id="chFile" accept="image/*" multiple hidden><textarea id="chQ" rows="1" placeholder="Escribe un mensaje…"></textarea><button id="chEnviar" aria-label="Enviar">${ic('enviar', 20)}</button></div>`;
     document.body.appendChild(p);
     // Teclado del iPhone: el chat ocupa solo el espacio visible, así el teclado tapa por abajo y la cabecera no se va
     const vv = window.visualViewport;
@@ -156,18 +164,31 @@ function abrirEntrenador(preguntaInicial) {
     q.oninput = () => { q.style.height = 'auto'; q.style.height = Math.min(120, q.scrollHeight) + 'px'; };
     q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarChat(q.value); } };
     $('#chEnviar').onclick = () => enviarChat(q.value);
+    $('#chFoto').onclick = () => $('#chFile').click();
+    $('#chFile').onchange = async e => {
+      const fs = [...e.target.files].slice(0, 4 - adjuntos.length); e.target.value = '';
+      for (const f of fs) { try { adjuntos.push(await prepararFoto(f)); } catch (er) { toast('No he podido abrir esa foto'); } }
+      pintarAdjuntos();
+    };
+    adjuntos = []; pintarAdjuntos();
   }
   pintarChat();
   if (preguntaInicial) enviarChat(preguntaInicial);
 }
 
+function pintarAdjuntos() {
+  const b = $('#chAdj'); if (!b) return;
+  b.innerHTML = adjuntos.map((a, i) => `<div class="adj"><img src="${a.mini}" alt=""><button data-qa="${i}" aria-label="Quitar foto">${ic('x', 12)}</button></div>`).join('');
+  b.style.display = adjuntos.length ? 'flex' : 'none';
+  $$('[data-qa]', b).forEach(x => x.onclick = () => { adjuntos.splice(+x.dataset.qa, 1); pintarAdjuntos(); });
+}
 function pintarChat(enCurso) {
   const box = $('#chMsgs'); if (!box) return;
   $('#chSub').textContent = `Recuerda ${(S.memoria || []).length} cosas de ti`;
   const vacio = !S.chat.length && enCurso == null;
   box.innerHTML = vacio ? `<div class="ch-vacio"><div class="lima" style="margin-bottom:10px">${ic('ia', 34)}</div><div class="t3">¿En qué te ayudo?</div><div class="mut sm" style="margin:6px 0 18px">Conozco tu plan, tus series, tu cuerpo y lo que comes. Y me acuerdo de lo que me cuentas.</div>
       <div class="ch-sug">${(S.activa ? ['Me ha costado esta serie', '¿Subo peso en la siguiente?', 'La máquina está ocupada', 'Me molesta algo', 'Voy justo de tiempo'] : ['Revisa mi último entreno', '¿Qué cambiarías de mi plan?', '¿Cómo voy de comida hoy?', 'Hoy voy justo de tiempo', 'Me molesta el hombro']).map(s => `<button data-sug="${s}">${s}</button>`).join('')}</div></div>`
-    : S.chat.map((m, mi) => m.rol === 'yo' ? `<div class="msg-yo">${esc(m.txt)}</div>` : `<div class="msg-ia">${md(m.txt)}${tarjetasCambios(m, mi)}</div>`).join('')
+    : S.chat.map((m, mi) => m.rol === 'yo' ? `${(m.fotos || []).length ? `<div class="msg-fotos">${m.fotos.map(f => `<img src="${f}" alt="">`).join('')}</div>` : ''}${m.txt && !m.soloFoto ? `<div class="msg-yo">${esc(m.txt)}</div>` : ''}` : `<div class="msg-ia">${md(m.txt)}${tarjetasCambios(m, mi)}</div>`).join('')
       + (enCurso != null ? `<div class="msg-ia">${enCurso ? md(enCurso) : '<span class="escribiendo"><i></i><i></i><i></i></span>'}</div>` : '');
   $$('[data-sug]', box).forEach(b => b.onclick = () => enviarChat(b.dataset.sug));
   $$('[data-ap]', box).forEach(b => b.onclick = () => { const [mi, ci] = b.dataset.ap.split(':').map(Number); aplicarDeChat(mi, ci); guardar(); toast('Cambio aplicado'); pintarChat(); });
@@ -188,8 +209,11 @@ function aplicarDeChat(mi, ci) {
 }
 
 async function enviarChat(texto) {
-  const q = (texto || '').trim(); if (!q || enviando) return;
-  enviando = true; S.chat.push({ rol: 'yo', txt: q }); guardar();
+  let q = (texto || '').trim(); if ((!q && !adjuntos.length) || enviando) return;
+  const solo = !q; if (solo) q = adjuntos.length === 1 ? 'Mira esta foto.' : 'Mira estas fotos.';
+  fotosEnvio = adjuntos.map(a => a.b64);
+  enviando = true; S.chat.push(Object.assign({ rol: 'yo', txt: q }, adjuntos.length ? { fotos: adjuntos.map(a => a.mini) } : {}, solo ? { soloFoto: true } : {}));
+  adjuntos = []; pintarAdjuntos(); guardar();
   const inp = $('#chQ'); if (inp) { inp.value = ''; inp.style.height = 'auto'; }
   pintarChat('');
   try {
@@ -201,6 +225,7 @@ async function enviarChat(texto) {
   } catch (e) {
     S.chat.push({ rol: 'ia', txt: 'No he podido responder: ' + (e.message === 'SIN_CLAVE' ? 'falta la clave.' : e.message) });
   }
+  fotosEnvio = [];
   S.chat = S.chat.slice(-60); enviando = false; guardar(); pintarChat();
 }
 

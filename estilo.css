@@ -471,3 +471,13 @@ nav button svg{width:22px;height:22px}
 .dias-gym{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .dias-gym button{aspect-ratio:1;display:flex;align-items:center;justify-content:center;padding:0;width:100%;border-radius:99px;background:var(--s2);color:var(--sec);font-weight:600;font-size:14px}
 .dias-gym button.on{background:var(--acc);color:var(--on-acc)}
+
+/* Chat: fotos */
+.ch-pie .ch-foto{background:var(--s2);color:var(--sec)}
+.ch-adj{display:none;gap:8px;padding:10px 12px 0;background:var(--s1);border-top:1px solid var(--sep);max-width:640px;width:100%;margin:0 auto;flex:none}
+.ch-adj+.ch-pie{border-top:0}
+.ch-adj .adj{position:relative;width:64px;height:64px;flex:none}
+.ch-adj .adj img{width:100%;height:100%;object-fit:cover;border-radius:12px}
+.ch-adj .adj button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:99px;background:var(--txt);color:var(--bg);display:grid;place-items:center}
+.msg-fotos{align-self:flex-end;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:85%}
+.msg-fotos img{width:120px;height:120px;object-fit:cover;border-radius:16px}
