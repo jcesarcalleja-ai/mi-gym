@@ -33,7 +33,41 @@ function calentamientoHTML(it, i) {
 }
 
 // ---------- Objetivo semanal ----------
-const objetivoSemana = () => (S.perfil && S.perfil.objetivoSemanal) || 4;
+// Días de gym de la semana (0 = lunes ... 6 = domingo). Si no los ha elegido, salen del objetivo semanal.
+const PATRON_DIAS = { 1: [0], 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 3, 4], 6: [0, 1, 2, 3, 4, 5], 7: [0, 1, 2, 3, 4, 5, 6] };
+function diasGym() {
+  const p = S.perfil || {};
+  if (Array.isArray(p.diasGym) && p.diasGym.length) return p.diasGym.slice().sort((a, b) => a - b);
+  return PATRON_DIAS[Math.min(7, Math.max(1, p.objetivoSemanal || 4))];
+}
+const objetivoSemana = () => diasGym().length;
+const diaSem = f => (fdate(f).getDay() + 6) % 7;
+// Qué entreno toca cada día desde hoy hasta "hasta": sigue la rotación del plan y reparte los entrenos
+// que faltan de cada semana en tus días de gym (si ya pasó alguno sin ir, lo mete en el siguiente hueco libre).
+function planFuturo(hasta) {
+  const plan = {}, n = S.rutina.length, f0 = hoy(), dias = diasGym(); if (!n) return plan;
+  let idx = S.siguiente % n;
+  if (S.activa && S.activa.fecha === f0) { plan[f0] = S.activa.rutina; idx = (S.activa.idx + 1) % n; }
+  let lun = lunes(f0), vueltas = 0;
+  while (lun <= hasta && vueltas++ < 60) {
+    const hechos = entrenosSemana(lun) + (plan[f0] && lunes(f0) === lun && !(S.dias[f0] && S.dias[f0].estado === 'fui') ? 1 : 0);
+    let faltan = dias.length - hechos;
+    const libres = Array.from({ length: 7 }, (_, i) => { const d = fdate(lun); d.setDate(d.getDate() + i); return fstr(d); })
+      .filter(f => f >= f0 && !S.dias[f] && !plan[f]);
+    const elegidos = libres.filter(f => dias.includes(diaSem(f)));
+    // Si no caben en tus días (p. ej. faltaste el lunes), usa los días libres más tempranos que queden
+    libres.filter(f => !elegidos.includes(f)).forEach(f => { if (elegidos.length < faltan) elegidos.push(f); });
+    elegidos.sort().slice(0, Math.max(0, faltan)).forEach(f => { plan[f] = S.rutina[idx].id; idx = (idx + 1) % n; });
+    const d = fdate(lun); d.setDate(d.getDate() + 7); lun = fstr(d);
+  }
+  return plan;
+}
+function etiquetaHoy(dia) { // texto de la tarjeta de entreno de Inicio / Entreno
+  if (dia && dia.estado === 'no') return 'Hoy no vas · próximo';
+  const f0 = hoy(); if (planFuturo(f0)[f0]) return 'Hoy toca';
+  const prox = Object.keys(planFuturo(fstr(new Date(Date.now() + 14 * 864e5)))).sort()[0];
+  return prox ? `Hoy descansas · toca el ${DIAS[fdate(prox).getDay()]}` : 'Próximo';
+}
 const entrenosSemana = lun => Object.keys(S.dias).filter(f => S.dias[f].estado === 'fui' && lunes(f) === lun).length;
 // Racha = semanas seguidas cumpliendo el objetivo (la actual cuenta si ya está cumplida)
 function rachaObjetivo() {

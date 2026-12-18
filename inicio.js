@@ -24,7 +24,7 @@ function vInicio() {
     h += `<div class="sec"><span class="t2">Entreno</span></div><button class="card row" id="iniVer" style="width:100%"><span class="icono" style="background:var(--acc-tint);color:var(--acc)">${ic('check', 18)}</span><div class="sp"><div class="t3">Hecho · ${esc(nombreDia(dia.rutina))}</div><div class="mut sm">${dia.series || 0} series${dia.min ? ` · ${dia.min} min` : ''} · Próximo: ${esc(sig.nombre.toLowerCase())}</div></div><span class="enlace">Ver ${ic('der', 16)}</span></button>`;
   } else {
     h += `<div class="sec"><span class="t2">${dia && dia.estado === 'no' ? 'Próximo entreno' : 'Entreno de hoy'}</span></div>
-      ${foco(sig, 'iniEmp', dia && dia.estado === 'no' ? 'Próximo' : 'Hoy toca')}`;
+      ${foco(sig, 'iniEmp', etiquetaHoy(dia))}`;
   }
 
   // Semana

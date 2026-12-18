@@ -462,3 +462,12 @@ nav button svg{width:22px;height:22px}
 .pend{padding:4px 12px}
 .pend-it{display:flex;align-items:center;gap:8px;padding:10px 0}
 .pend-it+.pend-it{border-top:1px solid var(--sep)}
+
+/* Calendario: lo que te toca cada día */
+.cal .d.plan{opacity:1;color:var(--txt);box-shadow:inset 0 0 0 1.5px rgba(212,242,74,.45)}
+.cal .d.plan small{color:var(--acc);opacity:1}
+.cal .d.plan.hoy{box-shadow:inset 0 0 0 2px var(--acc)}
+.leyenda .pl-l{background:transparent!important;box-shadow:inset 0 0 0 1.5px var(--acc)}
+.dias-gym{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.dias-gym button{aspect-ratio:1;display:flex;align-items:center;justify-content:center;padding:0;width:100%;border-radius:99px;background:var(--s2);color:var(--sec);font-weight:600;font-size:14px}
+.dias-gym button.on{background:var(--acc);color:var(--on-acc)}
