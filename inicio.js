@@ -27,6 +27,8 @@ function vInicio() {
       ${foco(sig, 'iniEmp', etiquetaHoy(dia))}`;
   }
 
+  h += tarjetaActividad();
+
   // Semana
   const mes = Object.keys(S.dias).filter(x => S.dias[x].estado === 'fui' && x.slice(0, 7) === f.slice(0, 7)).length, r = racha();
   const hechosSem = entrenosSemana(lunes(f)), objS = objetivoSemana();

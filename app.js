@@ -583,6 +583,7 @@ function vAjustes() {
   let h = cabecera('Tu app', 'Ajustes');
   h += seccionMemoria().replace('<div class="sec">', '<div class="sec" style="margin-top:0">');
   h += seccionIA();
+  h += seccionSalud();
   h += seccionCopia();
   h += `<div class="sec"><span class="t2">Archivo de copia</span></div><div class="card"><p class="mut sm" style="margin-bottom:12px">Además de Drive, puedes guardar o cargar una copia como archivo.</p>
     <div class="row"><button class="btn sp" id="exp">Exportar</button><button class="btn sp" id="imp" style="margin:0">Importar</button></div><input type="file" id="fimp" accept="application/json,.json" hidden></div>
@@ -596,7 +597,7 @@ function vAjustes() {
   $('#app').innerHTML = h;
   $('#verMem').onclick = verMemoria;
   $$('[data-modo]').forEach(b => b.onclick = () => { S.perfil = Object.assign(S.perfil || {}, { modo: b.dataset.modo, kcalManual: 0 }); guardar(); vAjustes(); toast('Objetivo: ' + MODOS[b.dataset.modo].nombre); });
-  cablearCopia();
+  cablearCopia(); cablearSalud();
   $$('[data-dg]').forEach(b => b.onclick = () => {
     const i = +b.dataset.dg, l = diasGym(), nl = l.includes(i) ? l.filter(x => x !== i) : l.concat(i);
     if (!nl.length) { toast('Deja al menos un día'); return; }
