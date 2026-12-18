@@ -486,3 +486,8 @@ nav button svg{width:22px;height:22px}
 button,input,textarea,.chk{touch-action:manipulation}
 .tabla .chk{transition:background-color .15s,color .15s}
 .tabla input{transition:background-color .15s,color .15s}
+
+/* Aviso de peso para la siguiente serie */
+.aviso-serie{display:flex;gap:8px;align-items:center;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--acc-tint);color:var(--txt);font-size:13px;line-height:1.35}
+.aviso-serie svg{color:var(--acc);flex:none}
+.aviso-serie:empty{display:none}

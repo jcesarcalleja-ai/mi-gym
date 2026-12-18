@@ -296,6 +296,18 @@ function empezar(idx) {
 }
 
 let crono = null;
+// Peso para la siguiente serie según las reps que acabas de hacer (objetivo 6-8): al momento, sin preguntar a la IA
+function pesoSiguiente(it, s) {
+  const inc = ej(it.ej).inc || 2.5, kg0 = +s.kg, r = +s.reps, [r0, r1] = it.r;
+  const redondea = v => Math.max(0, Math.round(v / inc) * inc);
+  if (!kg0 || !r) return null;
+  if (r >= r1 + 3) return { kg: redondea(kg0 + 2 * inc), txt: `Has hecho ${r}: sobra peso, <b>sube a ${kg(redondea(kg0 + 2 * inc))} kg</b>` };
+  if (r > r1) return { kg: redondea(kg0 + inc), txt: `Has hecho ${r}: <b>sube a ${kg(redondea(kg0 + inc))} kg</b>` };
+  if (r >= r0) return { kg: kg0, txt: `${r} reps, en el rango: <b>mantén ${kg(kg0)} kg</b>` };
+  const baja = r <= r0 - 3 ? 2 : 1, nk = redondea(Math.max(inc, kg0 - baja * inc));
+  return { kg: nk, txt: `Solo ${r}: <b>baja a ${kg(nk)} kg</b> para llegar a ${r0}-${r1}` };
+}
+
 function vEntreno() {
   const a = S.activa, d = diaRutina(a.rutina) || { nombre: '' };
   const tot = a.items.reduce((x, it) => x + it.sets.length, 0), hechas = a.items.reduce((x, it) => x + it.sets.filter(s => s.hecho).length, 0);
@@ -315,6 +327,7 @@ function vEntreno() {
         <div class="${s.hecho ? 'ok' : ''}" data-c="${i}:${j}"><input type="number" inputmode="decimal" step="0.25" value="${s.kg}" placeholder="0" data-i="${i}" data-j="${j}" data-k="kg"></div>
         <div class="${s.hecho ? 'ok' : ''}" data-c="${i}:${j}"><input type="number" inputmode="numeric" value="${s.reps}" placeholder="${s.ph}" data-i="${i}" data-j="${j}" data-k="reps"></div>
         <button class="chk ${s.hecho ? 'on' : ''}" data-i="${i}" data-j="${j}">${SVG.check}</button>`).join('')}</div>
+      <div class="aviso-serie" data-av="${i}">${it.aviso || ''}</div>
       <div class="acciones"><button class="mini" data-add="${i}">+ Serie</button>${it.sets.length > 1 ? `<button class="mini" data-del="${i}">− Serie</button>` : ''}<span class="sp"></span><button class="mini" data-swap="${i}">Cambiar máquina</button></div></div>`;
   });
   h += `<button class="btn pri" id="fin">Terminar entreno</button><div style="height:100px"></div>`;
@@ -334,6 +347,7 @@ function vEntreno() {
       const n = $(`[data-n="${i}:${j}"]`, card); if (n) n.innerHTML = s.pr ? `<span class="lima" title="Récord">${ic('trofeo', 16)}</span>` : j + 1;
     });
     card.classList.toggle('hecho', it.sets.every(s => s.hecho));
+    { const av = $(`[data-av="${i}"]`, card); if (av) av.innerHTML = it.aviso || ''; }
     const tot = a.items.reduce((x, y) => x + y.sets.length, 0), he = a.items.reduce((x, y) => x + y.sets.filter(s => s.hecho).length, 0);
     $('#eProg i').style.width = `${tot ? he / tot * 100 : 0}%`; $('#eCuenta').textContent = `${he} de ${tot} series`;
   };
@@ -344,7 +358,11 @@ function vEntreno() {
     s.hecho = !s.hecho;
     if (s.hecho) { s.t = Date.now(); if (it.orden == null) it.orden = 1 + Math.max(0, ...a.items.map(x => x.orden || 0)); s.pr = esRecord(it, j, a.fecha); if (s.pr) toast(`¡Nuevo récord! ${ej(it.ej).nombre}: ${kg(+s.kg)} kg × ${s.reps}`); }
     else { s.pr = false; if (!it.sets.some(x => x.hecho)) it.orden = null; } // si desmarcas todo, vuelve a su sitio
-    if (s.hecho) it.sets.forEach((x, k) => { if (k > j && !x.hecho) x.kg = s.kg; });
+    if (s.hecho) {
+      const p = pesoSiguiente(it, s), quedan = it.sets.some((x, k) => k > j && !x.hecho);
+      it.sets.forEach((x, k) => { if (k > j && !x.hecho) x.kg = p ? String(p.kg) : s.kg; });
+      it.aviso = p && quedan ? `${ic('rayo', 14)}<span>Siguiente serie: ${p.txt}</span>` : '';
+    } else it.aviso = '';
     guardar(); repintar(+b.dataset.i);
     if (s.hecho) { if (navigator.vibrate) navigator.vibrate(30); iniciarTimer(it.d); }
   });
