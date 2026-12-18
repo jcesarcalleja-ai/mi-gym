@@ -16,7 +16,7 @@ function contextoIA() {
   const dias = Object.keys(S.comidas || {}).sort().slice(-7).map(f => { const s = sumar(S.comidas[f]); return `${f}: ${s.kcal} kcal, ${s.p} g proteína`; }).join('\n') || 'sin registros';
   const cat = catalogo().map(e => `${e.id}=${e.nombre} [${e.grupo}, ${e.tipo}]`).join('; ');
   const asist = Object.entries(S.dias).filter(([, x]) => x.estado === 'fui').map(([f]) => f).sort().slice(-12).join(', ') || 'ninguno';
-  return `PERFIL: hombre, ${p.edad} años, ${p.altura} cm, ${kg(pesoActual())} kg. Entrena fuerza, objetivo 6-8 reps (top 8), SOLO máquinas, poleas y multipower, NADA de peso libre, NADA de pierna. Sesiones de 1 h - 1 h 15. Le gusta alternar grupos (pecho, tríceps, pecho, tríceps...). En discos y multipower los kg son solo discos, sin la barra.
+  return `PERFIL: hombre, ${p.edad} años, ${p.altura} cm, ${kg(pesoActual())} kg. Entrena fuerza, objetivo 6-8 reps (top 8), SOLO máquinas, poleas y multipower, NADA de peso libre, NADA de pierna. Prefiere máquinas guiadas SIN discos (tipo Máquina/EGYM/Polea/Multipower): no propongas ejercicios de tipo "Discos" salvo que él lo pida. Sesiones de 1 h - 1 h 15. Le gusta alternar grupos (pecho, tríceps, pecho, tríceps...). En discos y multipower los kg son solo discos, sin la barra.
 OBJETIVO NUTRICIÓN: ${o.plan.nombre}, ${o.kcal} kcal y ${o.prot} g proteína al día (gasto estimado ${Math.round(o.tmb.v * 1.55)} kcal; metabolismo basal ${o.tmb.v}).
 RUTINA (rota A, B, C, D; próximo: día ${proximo().id}):
 ${rutina}

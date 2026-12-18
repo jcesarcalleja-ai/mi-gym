@@ -41,7 +41,7 @@ Escribe tu respuesta normal. Después, SOLO si hace falta, añade al final estos
   {"tipo":"ahora_series","ej":"id","s":n,"motivo":"..."}  (total de series de ese ejercicio hoy)
   {"tipo":"ahora_cambiar","ej":"id","por":"id_nuevo","motivo":"..."}  (máquina ocupada, molestia…; solo si aún no empezó ese ejercicio)
   {"tipo":"ahora_quitar","ej":"id","motivo":"..."}
-  ("dia" es el id interno del entreno; usa solo ids del catálogo; nada de peso libre ni pierna.)
+  ("dia" es el id interno del entreno; usa solo ids del catálogo; nada de peso libre ni pierna; evita los de tipo Discos.)
 <recordar>["...", "..."]</recordar>  → hechos NUEVOS y duraderos que debas recordar para siempre: molestias o lesiones, preferencias, objetivos, decisiones, horarios, gustos de comida, cosas que no tiene su gimnasio… Frases cortas en tercera persona. No guardes lo que ya está en tu memoria ni cosas pasajeras.`;
 }
 

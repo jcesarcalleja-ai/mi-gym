@@ -34,6 +34,18 @@ function migrar(s) {
       s.activa.items = nuevos;
     }
   }
+  // v13: no quiere máquinas de discos si hay una guiada sin discos -> se cambian por la equivalente (sin repetir en el mismo día)
+  if ((s.version || 0) < 13) {
+    const SIN_DISCOS = { remo_alto_plate: ['remo_maq', 'remo_uni_maq', 'remo_martillo'], remo_plate: ['remo_maq', 'remo_martillo', 'remo_freemo'], curl_plate: ['curl_pred_maq', 'curl_maq'],
+      hombro_plate: ['hombro_egym', 'hombro_mp'], abs_plate: ['abs_maq', 'abs_egym'], pecho_plate: ['pecho_maq', 'pecho_martillo'], pecho_cerrado: ['pecho_martillo', 'pecho_maq'],
+      pecho_alt: ['pecho_martillo', 'pecho_maq'], cruce_plate: ['mariposa', 'cruce_alta'], pullover_plate: ['pullover_maq', 'pullover_polea'] };
+    const elegir = (id, usados) => (SIN_DISCOS[id] || []).find(x => !usados.includes(x)) || (SIN_DISCOS[id] || [])[0];
+    const cambiar = d => { const usados = d.ejercicios.map(x => x.ej); d.ejercicios.forEach(x => { if (SIN_DISCOS[x.ej]) { x.ej = elegir(x.ej, usados); usados.push(x.ej); } }); };
+    rutina.forEach(cambiar);
+    { const D = rutina.find(d => d.id === 'D'), B = rutina.find(d => d.id === 'B'); // que el remo de máquina no se repita en espalda y torso
+      if (D && B && B.ejercicios.some(x => x.ej === 'remo_maq') && !D.ejercicios.some(x => x.ej === 'remo_martillo')) D.ejercicios.forEach(x => { if (x.ej === 'remo_maq') x.ej = 'remo_martillo'; }); }
+    if (s.activa) { const usados = s.activa.items.map(it => it.ej); s.activa.items.forEach(it => { if (SIN_DISCOS[it.ej] && !it.sets.some(z => z.hecho)) { it.ej = elegir(it.ej, usados); usados.push(it.ej); const o = (CATALOGO.find(e => e.id === it.ej) || {}).ori; it.sets.forEach(z => { z.kg = o ?? ''; z.ant = '—'; }); } }); }
+  }
   // v12: quiere quitarse la tripa -> objetivo "Perder grasa" (déficit de 500 kcal)
   if ((s.version || 0) < 12) { s.perfil = s.perfil || {}; if (!s.perfil.modo) s.perfil.modo = 'definicion'; }
   // v11: la memoria se asocia a la conversación de la que salió (la actual, para lo ya apuntado)
