@@ -93,12 +93,6 @@ function apuntarPeso(luego) {
       S.pesos = (S.pesos || []).filter(x => x.f !== hoy()).concat({ f: hoy(), kg: v }).slice(-400); guardar(); cerrarHoja(); toast(`Peso apuntado: ${kg(v)} kg`); };
   });
 }
-function graficaPeso(alto = 90) {
-  const l = pesosTodos().slice(-30); if (l.length < 2) return '';
-  const v = l.map(x => x.kg), mn = Math.min(...v) - 0.3, mx = Math.max(...v) + 0.3, W = 320, H = alto;
-  const xy = v.map((p, i) => [8 + i * (W - 16) / (v.length - 1), H - 8 - (p - mn) / (mx - mn) * (H - 16)]);
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${alto}px;display:block"><polyline fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${xy.map(p => p.join(',')).join(' ')}"/>${xy.map((p, i) => i === xy.length - 1 ? `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--acc)"/>` : '').join('')}</svg>`;
-}
 
 // ---------- Voy justo de tiempo ----------
 // Recorta un entreno a X minutos: primero quita series a los accesorios, luego quita accesorios del final; lo pesado se queda.
@@ -267,7 +261,7 @@ function pendientesHoy() {
 }
 function tarjetaPendientes() {
   const l = pendientesHoy(); if (!l.length) return '';
-  return `<div class="sec"><span class="t2">Pendiente</span><span class="mut">${l.length}</span></div><div class="card pend">${l.map(p => `<div class="pend-it"><button class="row sp" data-pend="${p.id}" style="text-align:left"><span class="icono" style="background:var(--acc-tint);color:var(--acc)">${ic(p.icono, 17)}</span><div class="sp"><div class="t4">${p.txt}</div><div class="mut xs">${p.sub}</div></div></button><button class="icono" data-pendx="${p.id}" aria-label="Hoy no" title="Ocultar hoy" style="width:30px;height:30px">${ic('x', 14)}</button></div>`).join('')}</div>`;
+  return `<div class="sec"><span class="t2">Pendiente</span><span class="pend-n">${l.length}</span></div><div class="card pend">${l.map(p => `<div class="pend-it"><button class="row sp" data-pend="${p.id}" style="text-align:left"><span class="icono" style="background:var(--acc-tint);color:var(--acc)">${ic(p.icono, 17)}</span><div class="sp"><div class="t4">${p.txt}</div><div class="mut xs">${p.sub}</div></div></button><button class="icono" data-pendx="${p.id}" aria-label="Hoy no" title="Ocultar hoy" style="width:30px;height:30px">${ic('x', 14)}</button></div>`).join('')}</div>`;
 }
 function cablearPendientes() {
   const l = pendientesHoy();

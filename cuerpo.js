@@ -140,7 +140,7 @@ function validarComida(d) {
   if (!r.kcal) throw new Error('La IA no ha sabido calcularlo; añade más detalle');
   return r;
 }
-const conTiempo = (url, op, ms = 60000) => { const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms); return fetch(url, { ...op, signal: ac.signal }).catch(e => { throw new Error(e.name === 'AbortError' ? 'La IA ha tardado demasiado; revisa la cobertura' : 'Sin conexión'); }).finally(() => clearTimeout(t)); };
+const conTiempo = (url, op, ms = 60000) => { const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms); return fetch(url, { ...op, signal: ac.signal }).catch(e => { throw new Error(e.name === 'AbortError' ? 'La IA ha tardado demasiado; revisa la cobertura' : 'Sin conexión. Inténtalo otra vez'); }).finally(() => clearTimeout(t)); };
 // imagen: una foto en base64 o una lista de fotos. buscar: deja a Claude buscar en internet (marcas de productos).
 // op: {esquema (salida JSON garantizada; no se usa con búsqueda), esfuerzo (por defecto bajo), max (max_tokens sin búsqueda)}.
 // El pensamiento cuenta dentro de max_tokens, así que se deja margen.
@@ -191,43 +191,59 @@ async function prepararFoto(file, max = 1568) {
 
 // ---------- Pestaña Cuerpo ----------
 const CAMPOS = [['peso', 'Peso', 'kg'], ['grasa', 'Grasa', '%'], ['musculo', 'Músculo esquelético', 'kg'], ['tmb', 'Metabolismo basal', 'kcal'], ['visceral', 'Grasa visceral', 'nivel'], ['edadMet', 'Edad metabólica', 'años'], ['agua', 'Agua', '%']];
-function miniGrafica(clave) {
-  const pts = (S.cuerpo || []).filter(x => x[clave] != null && x[clave] !== '').map(x => +x[clave]);
-  if (pts.length < 2) return '';
-  const mn = Math.min(...pts), mx = Math.max(...pts), W = 120, H = 36, rg = (mx - mn) || 1;
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:36px;display:block;margin-top:6px"><polyline fill="none" style="stroke:var(--acc)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${pts.map((p, i) => `${4 + i * (W - 8) / (pts.length - 1)},${H - 4 - (p - mn) / rg * (H - 8)}`).join(' ')}"/></svg>`;
+const CORTO = { peso: 'Peso', grasa: 'Grasa corporal', musculo: 'Músculo', tmb: 'Metabolismo basal', visceral: 'Grasa visceral', edadMet: 'Edad metabólica', agua: 'Agua' };
+const PRINCIPALES = ['peso', 'grasa', 'musculo', 'tmb'], SECUNDARIOS = ['visceral', 'edadMet', 'agua'];
+const BAJAR_ES_BUENO = ['grasa', 'visceral', 'edadMet'];
+// Serie de una medida a lo largo de las pruebas: [{f, v}]
+const serieCuerpo = k => (S.cuerpo || []).filter(x => x[k] != null && x[k] !== '').map(x => ({ f: x.fecha, v: +x[k] }));
+// Cambio frente a la prueba anterior, con la fecha: "↓ 0,7 % desde el 9 nov" (verde si va hacia donde quieres)
+function cambioPrueba(k, ud) {
+  const s = serieCuerpo(k); if (s.length < 2) return '';
+  const u = s[s.length - 1], p = s[s.length - 2], d = Math.round((u.v - p.v) * 10) / 10;
+  if (!d) return `<div class="tile-d">= Igual que el ${fcorta(p.f)}</div>`;
+  const bueno = BAJAR_ES_BUENO.includes(k) ? d < 0 : d > 0;
+  return `<div class="tile-d ${bueno ? 'ok' : 'mal'}">${ic(d > 0 ? 'sube' : 'baja', 11)}${kg(Math.abs(d))} ${ud === 'nivel' ? 'nivel' : ud} desde el ${fcorta(p.f)}</div>`;
+}
+function tileCuerpo(k, grande) {
+  const campo = CAMPOS.find(c => c[0] === k), ud = campo[2], u = ultimaPrueba();
+  const val = k === 'peso' ? pesoActual() : u[k], s = k === 'peso' ? tendenciaPeso().filter(x => x.f > fMenos(hoy(), 56)).map(x => ({ f: x.f, v: x.t })) : serieCuerpo(k);
+  const camb = k === 'peso' ? (cambioPeso() ? `<div class="tile-d ${{ ok: 'ok', mal: 'mal', neu: '' }[claseCambioPeso(cambioPeso().kg)]}">${cambioPeso().texto}</div>` : '') : cambioPrueba(k, ud);
+  const mini = grande && s.length >= 3 ? gf({ pts: s, alto: 38, mini: true, titulo: CORTO[k] }) : '';
+  return `<div class="stat tile ${grande ? '' : 'peq'}"><span>${CORTO[k]}</span><b class="${grande ? 'n-xl' : 'tile-v'}">${kg(val)}<small class="mut xs"> ${ud === 'nivel' ? '' : ud}</small></b>${camb}${mini}</div>`;
 }
 function vCuerpo() {
-  const o = objetivos(), l = S.cuerpo || [], u = l[l.length - 1], prev = l[l.length - 2], p = perfil();
+  const o = objetivos(), l = S.cuerpo || [], u = l[l.length - 1], p = perfil();
   let h = cabecera('Composición corporal', 'Cuerpo');
   h += `<div class="card" style="box-shadow:inset 0 0 0 1.5px ${tocaPrueba() ? 'var(--acc)' : 'transparent'}"><div class="row"><div class="sp"><div class="t3">${u ? `Última prueba: ${fcorta(u.fecha)}` : 'Aún no tienes ninguna prueba'}</div>
     <div class="mut sm">${u ? (tocaPrueba() ? `Hace ${diasDesdePrueba()} días: <b class="lima">toca repetirla</b>` : `La próxima toca en ${p.cadaSemanas * 7 - diasDesdePrueba()} días`) : 'Pídela en el gym: báscula de bioimpedancia (InBody, Tanita…)'}</div></div>
     <button class="mini l" id="nuevaPrueba">+ Prueba</button></div></div>`;
   if (u) {
-    h += `<div class="grid-ej" style="margin-top:10px">${CAMPOS.filter(([k]) => u[k] != null && u[k] !== '').map(([k, n, ud]) => {
-      const d = prev && prev[k] != null && prev[k] !== '' ? Math.round((u[k] - prev[k]) * 10) / 10 : null;
-      const bueno = d === null || d === 0 || k === 'peso' ? 'mut' : (k === 'grasa' || k === 'visceral' || k === 'edadMet') ? (d < 0 ? 'sube' : 'baja') : (d > 0 ? 'sube' : 'baja');
-      return `<div class="stat"><span>${n}</span><b class="n-xl" style="margin-top:4px">${kg(u[k])}<small class="mut xs"> ${ud}</small></b>${d ? `<div class="${bueno}">${d > 0 ? '+' : ''}${kg(d)} ${ud}</div>` : ''}${miniGrafica(k)}</div>`;
-    }).join('')}</div>`;
+    const hay = k => k === 'peso' ? (u.peso != null || pesosTodos().length) : u[k] != null && u[k] !== '', sec = SECUNDARIOS.filter(hay);
+    h += `<div class="grid-ej tiles" style="margin-top:10px">${PRINCIPALES.filter(hay).map(k => tileCuerpo(k, true)).join('')}</div>`;
+    if (sec.length) h += `<div class="tiles3" style="grid-template-columns:repeat(${sec.length},1fr)">${sec.map(k => tileCuerpo(k, false)).join('')}</div>`;
   }
-  const ps = pesosTodos(), sem = ps.filter(x => x.f >= fstr(new Date(Date.now() - 7 * 864e5))), sem0 = ps.filter(x => x.f < fstr(new Date(Date.now() - 7 * 864e5)) && x.f >= fstr(new Date(Date.now() - 14 * 864e5)));
-  const media = l => l.length ? l.reduce((a, x) => a + x.kg, 0) / l.length : null, m1 = media(sem), m0 = media(sem0);
-  h += `<div class="sec"><span class="t2">Peso</span><button class="mini l" id="cuPeso">${ic('mas', 14)}Apuntar</button></div><div class="card">${ps.length ? `<div class="row"><div class="sp"><div class="peso n-xl" style="text-align:left">${kg(ps[ps.length - 1].kg)}<small>kg</small></div><div class="mut xs">${m1 && m0 ? `Media semanal ${kg(Math.round(m1 * 10) / 10)} kg (${m1 - m0 >= 0 ? '+' : ''}${kg(Math.round((m1 - m0) * 10) / 10)} vs semana anterior)` : 'Apúntalo 2-3 veces por semana para ver la tendencia'}</div></div></div>${graficaTendencia()}${filaRitmo('margin-top:12px')}` : '<div class="mut sm">Apunta tu peso 2-3 veces por semana. La prueba completa sigue siendo cada 4 semanas.</div>'}</div>`;
+  const ps = pesosTodos(), c = cambioPeso(), media7 = (() => { const v = ps.filter(x => x.f > fMenos(hoy(), 7)).map(x => x.kg); return v.length ? v.reduce((a, x) => a + x, 0) / v.length : null; })();
+  h += `<div class="sec"><span class="t2">Peso</span><button class="mini l" id="cuPeso">${ic('mas', 14)}Apuntar</button></div><div class="card">${ps.length ? `<div class="row"><div class="sp"><div class="peso n-xl" style="text-align:left">${kg(ps[ps.length - 1].kg)}<small>kg</small></div><div class="mut xs">${c ? `${chipCambioPeso()} <span style="margin-left:4px">${c.corto}</span>` : 'Apúntalo 2-3 veces por semana para ver la tendencia'}${media7 != null && c ? ` · media ${kg(Math.round(media7 * 10) / 10)} kg` : ''}</div></div></div>${graficaTendencia()}${filaRitmo('margin-top:14px')}` : '<div class="mut sm">Apunta tu peso 2-3 veces por semana. La prueba completa sigue siendo cada 4 semanas.</div>'}</div>`;
   h += seccionCintura();
   h += seccionFotos();
   h += `<div class="sec"><span class="t2">Tu objetivo diario</span></div>
-    <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><b class="lima">${o.kcal}</b><span>kcal al día</span></div><div class="stat"><b style="color:var(--prot)">${o.prot} g</b><span>proteína al día</span></div></div>
-    <p class="mut sm" style="margin-top:10px"><b class="lima">${o.plan.nombre}</b> (${o.plan.por}): ${o.gasto && o.gasto.real ? `tu gasto real ${o.gasto.v} kcal (con ${o.gasto.n} días de datos)` : `metabolismo basal ${o.tmb.v} kcal (${o.tmb.origen}) × 1,55 por tu actividad`}${o.plan.extra < 0 ? ` − ${-o.plan.extra} kcal para perder grasa` : o.plan.extra > 0 ? ` + ${o.plan.extra} kcal para construir músculo` : ' = lo que gastas: así ganas músculo y pierdes grasa a la vez'}. Proteína: ${kg(o.protKg)} g por kg. ${o.plan.extra < 0 ? 'Mira la tendencia en cada prueba: la grasa debe bajar y el músculo mantenerse. Si bajas más de 1 kg por semana, come algo más.' : o.plan.extra > 0 ? 'Mira la tendencia en cada prueba: el músculo debe subir sin que la grasa se dispare.' : 'Mira la tendencia en cada prueba: la grasa debe bajar y el músculo subir aunque el peso apenas cambie.'}</p>`;
-  if (l.length) h += `<div class="sec"><span class="t2">Historial de pruebas</span></div><div class="card lista" style="padding:4px 14px">${l.slice().reverse().map((x, i) => `<div class="it"><span class="mut sm" style="width:56px">${fcorta(x.fecha)}</span><span class="sp sm">${CAMPOS.filter(([k]) => x[k] != null && x[k] !== '').map(([k, n, ud]) => `${n.split(' ')[0]} <b>${kg(x[k])}</b>${ud === '%' ? '%' : ''}`).join(' · ')}</span><button class="icono" data-delp="${l.length - 1 - i}" style="width:32px;height:32px;color:var(--mal)">${ic('x', 16)}</button></div>`).join('')}</div>`;
-  h += `<div class="sec"><span class="t2">Tus datos</span></div><div class="row" style="gap:8px">
-    <label class="sp mut xs">Altura (cm)<input class="campo" id="pa" type="number" value="${p.altura}"></label>
-    <label class="sp mut xs">Edad<input class="campo" id="pe" type="number" value="${p.edad}"></label>
-    <label class="sp mut xs">Prueba cada (sem.)<input class="campo" id="pc" type="number" value="${p.cadaSemanas}"></label></div>`;
+    <div class="card obj"><div class="obj-l"><b class="lima">${miles(o.kcal)}</b><span>kcal</span><i></i><b style="color:var(--prot)">${o.prot}</b><span>g de proteína</span></div>
+      <div class="mut sm" style="margin-top:6px">Al día, para <b style="color:var(--txt)">${o.plan.nombre.toLowerCase()}</b>.</div>
+      <details class="obj-d"><summary>¿De dónde sale?</summary><p class="mut sm"><b class="lima">${o.plan.nombre}</b> (${o.plan.por}): ${o.gasto && o.gasto.real ? `tu gasto real ${o.gasto.v} kcal (con ${o.gasto.n} días de datos)` : `metabolismo basal ${o.tmb.v} kcal (${o.tmb.origen}) × 1,55 por tu actividad`}${o.plan.extra < 0 ? ` − ${-o.plan.extra} kcal para perder grasa` : o.plan.extra > 0 ? ` + ${o.plan.extra} kcal para construir músculo` : ' = lo que gastas: así ganas músculo y pierdes grasa a la vez'}. Proteína: ${kg(o.protKg)} g por kg. ${o.plan.extra < 0 ? 'Mira la tendencia en cada prueba: la grasa debe bajar y el músculo mantenerse. Si bajas más de 1 kg por semana, come algo más.' : o.plan.extra > 0 ? 'Mira la tendencia en cada prueba: el músculo debe subir sin que la grasa se dispare.' : 'Mira la tendencia en cada prueba: la grasa debe bajar y el músculo subir aunque el peso apenas cambie.'}</p></details></div>`;
+  if (l.length) h += `<div class="sec"><span class="t2">Historial de pruebas</span></div><div class="card lista hist" style="padding:4px 14px">${l.slice().reverse().map((x, i) => {
+    const pr = ['peso', 'grasa'].filter(k => x[k] != null && x[k] !== '').map(k => `<b>${kg(x[k])}</b> ${{ peso: 'kg', grasa: '% grasa', musculo: 'kg músculo' }[k]}`).join(' · '), re = ['musculo', 'tmb', 'visceral', 'edadMet', 'agua'].filter(k => x[k] != null && x[k] !== '').map(k => `${{ musculo: 'Músculo', tmb: 'Basal', visceral: 'Visceral', edadMet: 'Edad met.', agua: 'Agua' }[k]} ${kg(x[k])}${k === 'agua' ? '%' : ''}`).join(' · ');
+    return `<div class="it"><span class="mut sm" style="width:52px;flex:none">${fcorta(x.fecha)}</span><div class="sp"><div class="sm">${pr || '—'}</div>${re ? `<div class="t-ter xs" style="margin-top:2px">${re}</div>` : ''}</div><button class="x-suave" data-delp="${l.length - 1 - i}" aria-label="Borrar prueba">${ic('x', 15)}</button></div>`; }).join('')}</div>`;
+  h += `<div class="sec"><span class="t2">Tus datos</span></div><div class="row datos" style="gap:8px;align-items:flex-end">
+    <label class="sp mut xs">Altura<span class="campo-suf"><input class="campo" id="pa" type="number" inputmode="numeric" value="${p.altura}"><i>cm</i></span></label>
+    <label class="sp mut xs">Edad<span class="campo-suf"><input class="campo" id="pe" type="number" inputmode="numeric" value="${p.edad}"><i>años</i></span></label>
+    <label class="sp mut xs">Prueba cada<span class="campo-suf"><input class="campo" id="pc" type="number" inputmode="numeric" value="${p.cadaSemanas}"><i>sem</i></span></label></div>`;
   $('#app').innerHTML = h;
   $('#nuevaPrueba').onclick = () => nuevaPrueba(vCuerpo);
   $('#cuPeso').onclick = () => apuntarPeso(vCuerpo);
   $('#cuCint').onclick = () => apuntarCintura(vCuerpo);
+  $$('[data-rg]').forEach(b => b.onclick = () => { rangoPeso = +b.dataset.rg; const y = scrollY; vCuerpo(); scrollTo(0, y); });
   cablearFotos(vCuerpo);
+  cablearGraficas($('#app'));
   $$('[data-delp]').forEach(b => b.onclick = async () => { if (await confirmar('¿Borrar esta prueba?')) { S.cuerpo.splice(+b.dataset.delp, 1); guardar(); vCuerpo(); } });
   [['pa', 'altura'], ['pe', 'edad'], ['pc', 'cadaSemanas']].forEach(([i, k]) => $('#' + i).onchange = e => { S.perfil = Object.assign(S.perfil || {}, { [k]: +e.target.value || PERFIL_BASE[k] }); guardar(); vCuerpo(); });
 }

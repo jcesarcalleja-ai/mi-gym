@@ -12,12 +12,7 @@ function siguienteComida(l, s, o) {
   return { ic: toca ? toca[2] : 'check', txt: toca ? `Te toca <b>${toca[1]}</b> · ${prot}` : `Día cerrado · ${prot}` };
 }
 // Cambio de peso de la semana: media de los últimos 7 días frente a la de los 7 anteriores (una sola fuente para toda la app)
-function cambioPesoSemana() {
-  const ps = pesosTodos(), f0 = fdate(hoy()), dias = f => (f0 - fdate(f)) / 864e5;
-  const media = l => l.length ? l.reduce((a, x) => a + x.kg, 0) / l.length : null;
-  const a = media(ps.filter(x => dias(x.f) < 7)), b = media(ps.filter(x => dias(x.f) >= 7 && dias(x.f) < 14));
-  return a == null || b == null ? null : Math.round((a - b) * 10) / 10;
-}
+function cambioPesoSemana() { const c = cambioPeso(); return c ? c.kg : null; } // la cifra única vive en progreso.js
 const textoPesoSemana = d => d == null ? '' : d === 0 ? 'igual que la semana pasada' : `${d < 0 ? '−' : '+'}${kg(Math.abs(d))} kg esta semana`;
 // Descanso o tiempo del entreno en curso (se actualiza cada segundo mientras se ve)
 function textoCurso() {
