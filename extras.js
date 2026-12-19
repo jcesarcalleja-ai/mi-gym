@@ -65,8 +65,8 @@ const tocaHoy = dia => { const f0 = hoy(); return !(dia && dia.estado === 'no') 
 function etiquetaHoy(dia) { // texto de la tarjeta de entreno de Inicio / Entreno
   if (tocaHoy(dia)) return 'Hoy toca';
   const f0 = hoy(), prox = Object.keys(planFuturo(fstr(new Date(Date.now() + 14 * 864e5)))).filter(f => f > f0).sort()[0];
-  const pre = dia && dia.estado === 'no' ? 'Hoy no vas' : 'Hoy descansas', dif = prox ? Math.round((fdate(prox) - fdate(f0)) / 864e5) : 0;
-  return prox ? `${pre} · toca ${dif === 1 ? 'mañana' : 'el ' + DIAS[fdate(prox).getDay()]}` : pre;
+  const pre = dia && dia.estado === 'no' ? 'Hoy no vas' : 'Descanso', dif = prox ? Math.round((fdate(prox) - fdate(f0)) / 864e5) : 0;
+  return prox ? `${pre} · ${dif === 1 ? 'mañana' : 'el ' + DIAS[fdate(prox).getDay()]}` : pre;
 }
 const entrenosSemana = lun => Object.keys(S.dias).filter(f => S.dias[f].estado === 'fui' && lunes(f) === lun).length;
 // Racha = semanas seguidas cumpliendo el objetivo (la actual cuenta si ya está cumplida)
@@ -187,7 +187,7 @@ function verFotos(fechas) {
       return `<div class="xs mut" style="margin:10px 0 6px">${n}</div><div class="fp-comp" style="grid-template-columns:repeat(${fechas.length},1fr)">${xs.map((x, i) => `<div>${x ? `<img data-fpid="${x.id}" alt="">` : '<span></span>'}<div class="xs t-ter" style="text-align:center;margin-top:4px">${fcorta(fechas[i])}</div></div>`).join('')}</div>`; }).join('')}
     ${fechas.length === 1 ? `<button class="btn sec2" id="fpBorra" style="margin-top:14px;color:var(--mal)">Borrar las fotos de este día</button>` : ''}`, () => render(), sh => {
     cargarMiniaturas(sh);
-    const b = $('#fpBorra', sh); if (b) b.onclick = async () => { if (!confirm('¿Borrar estas fotos?')) return; for (const x of (S.fotosProgreso || []).filter(y => y.f === fechas[0])) await idb.del(x.id).catch(() => {}); S.fotosProgreso = S.fotosProgreso.filter(y => y.f !== fechas[0]); guardar(); cerrarHoja(); };
+    const b = $('#fpBorra', sh); if (b) b.onclick = async () => { if (!await confirmar('¿Borrar estas fotos?')) return; for (const x of (S.fotosProgreso || []).filter(y => y.f === fechas[0])) await idb.del(x.id).catch(() => {}); S.fotosProgreso = S.fotosProgreso.filter(y => y.f !== fechas[0]); guardar(); cerrarHoja(); };
   });
 }
 
@@ -217,7 +217,7 @@ async function restaurarCopia() {
   try {
     const r = await fetch(`${c.u}?clave=${encodeURIComponent(c.k)}`); const d = await r.json();
     if (!d || !d.rutina) { toast('No hay copia en Drive todavía'); return; }
-    if (!confirm('Esto sustituye los datos de este móvil por la copia de tu Drive. ¿Seguir?')) return;
+    if (!await confirmar('¿Restaurar la copia de Drive?', 'Sustituye los datos de este móvil por los de tu copia.', 'Restaurar')) return;
     S = migrar(d); guardar(); render(); toast('Copia restaurada');
   } catch (e) { toast('No se pudo leer la copia: ' + e.message); }
 }

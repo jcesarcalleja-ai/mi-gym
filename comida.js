@@ -159,5 +159,5 @@ function vComida() {
   $$('[data-edc]').forEach(b => b.onclick = e => { if (!e.target.closest('[data-delc]')) editarComida(fc, +b.dataset.edc, vComida); });
   $$('[data-dc]').forEach(b => b.onclick = () => { diaComida = b.dataset.dc; vComida(); scrollTo(0, 0); });
   $$('[data-add]').forEach(b => b.onclick = () => anadirComida(vComida, b.dataset.add, fc));
-  $$('[data-delc]').forEach(b => b.onclick = () => { if (confirm('¿Borrar esta comida?')) { S.comidas[fc].splice(+b.dataset.delc, 1); guardar(); vComida(); } });
+  $$('[data-delc]').forEach(b => b.onclick = async () => { if (await confirmar('¿Borrar esta comida?')) { S.comidas[fc].splice(+b.dataset.delc, 1); guardar(); vComida(); } });
 }

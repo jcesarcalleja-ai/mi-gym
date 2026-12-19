@@ -50,7 +50,7 @@ function vSesion() {
   $$('input[data-sk]').forEach(inp => inp.oninput = () => { its[inp.dataset.si].sets[inp.dataset.sj][inp.dataset.sk] = leerNum(inp.value); });
   $$('[data-sdel]').forEach(b => b.onclick = () => { const [i, j] = b.dataset.sdel.split(':').map(Number); its[i].sets.splice(j, 1); vSesion(); });
   $$('[data-sadd]').forEach(b => b.onclick = () => { const it = its[+b.dataset.sadd], l = it.sets[it.sets.length - 1]; it.sets.push({ kg: l ? l.kg : '', reps: l ? l.reps : 8 }); vSesion(); });
-  $$('[data-squitar]').forEach(b => b.onclick = () => { if (confirm('¿Quitar este ejercicio de este día?')) { its.splice(+b.dataset.squitar, 1); vSesion(); } });
+  $$('[data-squitar]').forEach(b => b.onclick = async () => { if (await confirmar('¿Quitar este ejercicio de este día?', '', 'Quitar')) { its.splice(+b.dataset.squitar, 1); vSesion(); } });
   $$('[data-snota]').forEach(b => b.onclick = () => {
     const it = its[+b.dataset.snota];
     hoja(`<div class="t2" style="margin-bottom:12px">Nota · ${esc(ej(it.ej).nombre)}</div><textarea class="campo" id="snt" rows="4">${esc(it.nota)}</textarea><button class="btn pri" id="sntok" style="margin-top:12px">Guardar nota</button>`, null, sh => {

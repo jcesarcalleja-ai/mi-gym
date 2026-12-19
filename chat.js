@@ -222,11 +222,11 @@ function abrirEntrenador(preguntaInicial) {
       if (estadoVisible() !== foto0) render();
       scrollTo(0, yAntes);
     };
-    $('#chNuevo').onclick = () => { if (!S.chat.length) return; if (confirm('¿Empezar un chat nuevo? Lo que el entrenador recuerda de ti se mantiene.')) { S.chat = []; S.chatId = null; guardar(); pintarChat(); } };
-    $('#chBorrar').onclick = () => {
+    $('#chNuevo').onclick = async () => { if (!S.chat.length) return; if (await confirmar('¿Empezar un chat nuevo?', 'Lo que el entrenador recuerda de ti se mantiene.', 'Empezar', false)) { S.chat = []; S.chatId = null; guardar(); pintarChat(); } };
+    $('#chBorrar').onclick = async () => {
       if (!S.chat.length) return;
       const id = idChat(), n = (S.memoria || []).filter(m => m.chat === id).length;
-      if (!confirm(`¿Borrar esta conversación?${n ? ` También olvidará ${n === 1 ? 'lo que aprendió' : `las ${n} cosas que aprendió`} en ella.` : ''}`)) return;
+      if (!await confirmar('¿Borrar esta conversación?', n ? `También olvidará ${n === 1 ? 'lo que aprendió' : `las ${n} cosas que aprendió`} en ella.` : '')) return;
       S.memoria = (S.memoria || []).filter(m => m.chat !== id); S.chat = []; S.chatId = null; guardar(); pintarChat();
       toast(n ? 'Conversación y memoria borradas' : 'Conversación borrada');
     };
@@ -356,7 +356,7 @@ function verMemoria() {
     ${(S.cambiosHechos || []).length ? `<div class="sec"><span class="t2">Cambios aceptados</span></div><div class="card lista" style="padding:2px 14px">${S.cambiosHechos.slice().reverse().slice(0, 30).map(c => `<div class="it sm"><span class="sp">${esc(c.t)}</span><span class="xs t-ter">${fcorta(c.f)}</span></div>`).join('')}</div>` : ''}`, () => render(), sh => {
     $$('[data-bm]', sh).forEach(b => b.onclick = () => { S.memoria.splice(+b.dataset.bm, 1); guardar(); pintar(); });
     const c = $('#bmChat', sh); if (c) c.onclick = () => { cerrarHoja(); abrirEntrenador(); };
-    const t = $('#bmTodo', sh); if (t) t.onclick = () => { if (confirm('¿Que olvide todo lo que sabe de ti?')) { S.memoria = []; guardar(); pintar(); } };
+    const t = $('#bmTodo', sh); if (t) t.onclick = async () => { if (await confirmar('¿Que olvide todo lo que sabe de ti?', '', 'Olvidar')) { S.memoria = []; guardar(); pintar(); } };
   });
   pintar();
 }

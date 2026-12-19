@@ -151,13 +151,13 @@ function seccionIA() {
   return `<div class="sec"><span class="t2">Inteligencia artificial</span></div>
     <div class="card"><div class="t3 row" style="gap:8px">${k ? `<span style="color:var(--ok)">${ic('checkC', 18)}</span>Activada con ${tipo}` : 'Sin activar'}</div>
     <p class="mut sm" style="margin:6px 0 10px">La usan el <b>entrenador</b> y las <b>fotos de comida</b>. Pega tu clave de la API de Claude (empieza por sk-ant-). Se guarda solo en este móvil.</p>
-    <div class="row"><input class="campo sp" id="iaClave" type="password" autocomplete="off" placeholder="${k ? 'Pega otra para cambiarla' : 'sk-ant-...'}"><button class="mini l" id="iaOk" style="height:50px">Guardar</button></div>
+    <div class="row"><input class="campo sp" id="iaClave" type="password" autocomplete="off" placeholder="${k ? 'Nueva clave' : 'sk-ant-...'}"><button class="mini l" id="iaOk" style="height:50px">Guardar</button></div>
     ${k ? '<div class="row" style="margin-top:8px"><button class="mini" id="iaTest">Probar</button><button class="mini" id="iaBorra" style="color:var(--mal)">Quitar clave</button></div>' : ''}</div>`;
 }
 function cablearIA() {
   const ok = $('#iaOk'); if (!ok) return;
   ok.onclick = () => { const v = $('#iaClave').value.trim(); if (!v) return; try { localStorage.setItem('migym.ia', v); } catch (e) {} toast('Clave guardada'); render(); };
-  const bo = $('#iaBorra'); if (bo) bo.onclick = () => { if (confirm('¿Quitar la clave de este móvil?')) { try { localStorage.removeItem('migym.ia'); } catch (e) {} render(); } };
+  const bo = $('#iaBorra'); if (bo) bo.onclick = async () => { if (await confirmar('¿Quitar la clave de este móvil?', 'El entrenador y las fotos de comida dejarán de funcionar hasta que pongas otra.', 'Quitar')) { try { localStorage.removeItem('migym.ia'); } catch (e) {} render(); } };
   const te = $('#iaTest'); if (te) te.onclick = async () => { te.textContent = 'Probando…'; try { const r = await preguntarIA('Responde solo con este JSON: {"ok":true}'); if (!r || r.ok !== true) throw new Error('respuesta rara'); toast('Funciona correctamente'); } catch (e) { toast('Error: ' + e.message.slice(0, 60)); } te.textContent = 'Probar'; };
 }
 

@@ -762,7 +762,7 @@ function editarDia(i) {
     $$('[data-up]', sh).forEach(b => b.onclick = () => { const k = +b.dataset.up; if (k > 0) { [d.ejercicios[k - 1], d.ejercicios[k]] = [d.ejercicios[k], d.ejercicios[k - 1]]; guardar(); pintar(); } });
     $('#addej', sh).onclick = () => elegirEjercicio(id => { d.ejercicios.push({ ej: id, s: 3, r: [6, 8], d: 90 }); guardar(); pintar(); });
     $('#sig', sh).onclick = () => { S.siguiente = i; guardar(); cerrarHoja(); toast('Será el próximo entreno'); };
-    $('#deldia', sh).onclick = () => { if (S.rutina.length > 1 && confirm('¿Borrar este día?')) { S.rutina.splice(i, 1); S.siguiente = 0; guardar(); cerrarHoja(); } };
+    $('#deldia', sh).onclick = async () => { if (S.rutina.length > 1 && await confirmar('¿Borrar este día?', 'Se quita del plan. Tu historial de pesos se mantiene.')) { S.rutina.splice(i, 1); S.siguiente = 0; guardar(); cerrarHoja(); } };
   });
   pintar();
 }
