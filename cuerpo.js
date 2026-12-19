@@ -87,9 +87,10 @@ const ESQUEMA_COMIDA = { type: 'object', additionalProperties: false, required: 
 // Esfuerzo medio: piensa las cantidades con calma (unos céntimos por foto) sin llegar al gasto de "high".
 const OP_COMIDA = { esquema: ESQUEMA_COMIDA, esfuerzo: 'medium', max: 8000 };
 
-function promptComida(texto, fecha, marca) {
+// corr: {previo, notas} cuando él corrige a la IA sobre un análisis ya hecho (se rehace entero con lo que dice).
+function promptComida(texto, fecha, marca, corr) {
   const pasado = fecha && fecha !== hoy(), o = objetivos(), s = sumar((S.comidas || {})[fecha || hoy()] || []), p = perfil(), hab = habitualesParecidos(texto), conTexto = !!String(texto || '').trim();
-  return `Eres nutricionista deportivo experto en estimar raciones a partir de fotos. Analiza la comida ${texto ? `descrita así: "${texto}"` : 'de las fotos'}${texto ? ' (y las fotos si las hay)' : ''}. Puede haber varias fotos: el plato y también envases, ingredientes o etiquetas. Si él da una cantidad en el texto, esa cantidad manda.
+  return `Eres nutricionista deportivo experto en estimar raciones a partir de fotos. Analiza la comida ${texto ? `de las fotos (si las hay) y de lo que él escribe: "${texto}"` : 'de las fotos'}. Puede haber varias fotos: el plato y también envases, ingredientes, etiquetas o el ticket. El texto completa las fotos, no las sustituye: si da la cantidad de algo, esa cantidad manda para ese alimento, pero todo lo demás que se vea en las fotos o en el ticket se cuenta igual (salvo que diga que no lo comió).
 
 Método (razónalo por dentro paso a paso; en la respuesta solo va el JSON):
 1. Separa cada componente (proteína, guarnición, salsa, pan, bebida…) y su forma de cocinado: frito, rebozado/empanado, plancha, horno, guiso, hervido, crudo.
@@ -98,9 +99,16 @@ Método (razónalo por dentro paso a paso; en la respuesta solo va el JSON):
 4. Gramos con densidades típicas: arroz o pasta cocidos 0,8-0,9 g/ml (arroz blanco 130 kcal/100 g, pasta 155), patata cocida ≈ 0,7 g/ml, patatas fritas 0,4-0,5 g/ml (≈ 300 kcal/100 g), hojas de ensalada 0,1-0,2 g/ml, legumbre guisada ≈ 1 g/ml, carne o pescado ≈ 1,05 g/ml, salsas 1-1,1 g/ml. Gramos siempre del alimento tal como está en el plato (cocinado).
 5. Grasa oculta, con cantidades realistas de España: plancha ≈ 5 ml de aceite por pieza, salteado 10-15 ml, frito en sartén absorbe un 8-15 % de su peso, rebozado o empanado y frito un 15-25 %, patatas fritas caseras 10-15 g de aceite por 100 g, guiso o sofrito 10-15 ml por ración, ensalada aliñada 10-15 ml (restaurante 15-20), mayonesa 1 cda = 15 g, mantequilla en tostada 8-10 g, queso rallado 10-20 g. Brillo o aceite en el fondo = más grasa. Pon el aceite y las salsas como ingredientes aparte.
 6. Si una foto muestra la TABLA NUTRICIONAL, usa sus valores por 100 g y la cantidad que se ve o se indica (el peso neto si se lo toma entero). Si hay restos en el plato (foto de después), descuenta lo que sobró.
-7. En cada ingrediente, kcal ≈ 4·prot + 4·carb + 9·grasa (+7 por gramo de alcohol); el total es la suma de los ingredientes.
+7. TICKET o cuenta (restaurante, comida rápida, súper): si una foto es un ticket, lee TODAS sus líneas con las unidades y cuenta cada producto como un ingrediente; los menús, desglosados (hamburguesa, patatas, bebida, salsas). No te quedes solo con lo que nombre el texto. Bebidas zero o agua: 0 kcal. Si una línea no se lee, dilo en "supuestos".
+8. En cada ingrediente, kcal ≈ 4·prot + 4·carb + 9·grasa (+7 por gramo de alcohol); el total es la suma de los ingredientes.
 ${hab.length ? `\n${conTexto ? 'Raciones que él ajustó a mano en platos parecidos' : 'Platos que suele comer (con las cantidades que ajustó a mano; solo orientativo)'}. Si el plato se parece, úsalas para calibrar cantidades y aceite; si la foto se ve claramente distinta, manda la foto:\n${hab.map(h => `- ${h.n}${h.veces > 1 ? ` (${h.veces} veces)` : ''}: ${h.ing.map(x => `${x.n} ${x.g} g`).join(', ')} · ${h.kcal} kcal`).join('\n')}\n` : ''}
-${marca ? `Busca en internet los valores nutricionales de «${marca}» y úsalos. Deja "buscar_marca" vacío.` : `"buscar_marca": si se ve o se menciona un producto de marca concreto cuya tabla nutricional NO se lee en las fotos, pon "marca y producto" para buscarlo; en platos caseros o si la etiqueta se lee, "".`}
+${corr ? `
+CORRECCIÓN. Ya analizaste esta comida y diste esto: ${JSON.stringify({ nombre: corr.previo.nombre, ingredientes: corr.previo.platos.map(x => ({ nombre: x.nombre, gramos: x.g, kcal: x.kcal })), kcal: corr.previo.kcal, prot: corr.previo.prot, carb: corr.previo.carb, grasa: corr.previo.grasa })}
+Él te corrige (si se contradicen, manda lo último):
+${corr.notas.map((n, i) => `${i + 1}. «${n}»`).join('\n')}
+Rehaz el análisis completo aplicando lo que dice: sobre qué comió, cuánto y qué no comió, su palabra manda sobre lo que ves. No cambies lo que no ha corregido. Si pide buscar algo en internet, rellena "buscar_marca".
+` : ''}
+${marca ? `Busca en internet los valores nutricionales oficiales (web del fabricante o de la cadena, en España) de «${marca}», cada producto por separado, y úsalos por unidad o ración. Deja "buscar_marca" vacío.` : `"buscar_marca": si se ve, se menciona o sale en el ticket un producto de marca o de una cadena (McDonald's, Burger King, KFC, Telepizza, Starbucks…) cuya tabla nutricional NO se lee en las fotos, pon la marca y TODOS los productos a buscar (p. ej. "McDonald's España: Big Mac, patatas medianas, 6 McNuggets"); en platos caseros o si la etiqueta se lee, "".`}
 "confianza": alta (etiqueta o cantidades claras), media (plato bien visible), baja (foto confusa, mezclas o cantidades ocultas). "supuestos": 1-3 notas muy cortas de lo que no se ve seguro (p. ej. "1 cda de aceite", "arroz blanco").
 Usuario: hombre, ${p.edad} años, ${kg(p.altura / 100)} m, ${kg(pesoActual())} kg; objetivo ${o.plan.nombre.toLowerCase()}: ${o.kcal} kcal y ${o.prot} g de proteína al día. ${pasado ? `Es una comida de un día pasado (${fbonita(fecha)}) que apunta tarde; ese día, sin contar esta, lleva ${s.kcal} kcal y ${s.p} g de proteína. En el consejo no le digas qué comer hoy: valora brevemente cómo quedó ese día.` : `Hoy, antes de esta comida, lleva ${s.kcal} kcal y ${s.p} g de proteína. Son las ${new Date().getHours()}:00.`}
 No le cambies la dieta: en "consejo" dile en UNA frase corta y práctica qué añadir o ajustar (por ejemplo, más proteína), teniendo en cuenta lo que le falta hoy.
@@ -119,7 +127,7 @@ function validarComida(d) {
     g: n(p.gramos, 3000), kcal: n(p.kcal, 5000), prot: n(p.prot, 400), carb: n(p.carb, 700), grasa: n(p.grasa, 400) }));
   platos.forEach(p => { if (!p.kcal) p.kcal = Math.min(4 * p.prot + 4 * p.carb + 9 * p.grasa, 5000); }); // sin kcal pero con macros
   const r = { nombre: linea(d.nombre) || 'Comida', consejo: typeof d.consejo === 'string' ? d.consejo : '', platos,
-    confianza: ['alta', 'media', 'baja'].includes(d.confianza) ? d.confianza : '', supuestos: (Array.isArray(d.supuestos) ? d.supuestos : []).map(s => linea(s, 60)).filter(Boolean).slice(0, 3), buscarMarca: linea(d.buscar_marca) };
+    confianza: ['alta', 'media', 'baja'].includes(d.confianza) ? d.confianza : '', supuestos: (Array.isArray(d.supuestos) ? d.supuestos : []).map(s => linea(s, 60)).filter(Boolean).slice(0, 3), buscarMarca: linea(d.buscar_marca, 200) };
   const suma = k => platos.reduce((a, p) => a + p[k], 0);
   Object.keys(MAX).forEach(k => { r[k] = n(d[k], MAX[k]) || Math.min(suma(k), MAX[k]); });
   // Si los ingredientes explican todo el total (o más), el total es su suma: así cuadra al editar gramos.
@@ -143,7 +151,7 @@ async function preguntarIA(prompt, imagen, buscar, op = {}) {
     // Salidas estructuradas solo sin búsqueda (la búsqueda trae citas, que no se combinan con el formato JSON).
     const pedir = async (conBusqueda, conEsquema = !!op.esquema && !conBusqueda) => {
       const body = { model: 'claude-sonnet-5-5', max_tokens: conBusqueda ? 12000 : op.max || 4000, output_config: { effort: op.esfuerzo || 'low' }, messages: [{ role: 'user', content }] };
-      if (conBusqueda) body.tools = [{ type: 'web_search_20260209', name: 'web_search', max_uses: 3 }];
+      if (conBusqueda) body.tools = [{ type: 'web_search_20260209', name: 'web_search', max_uses: 5 }];
       if (conEsquema) body.output_config.format = { type: 'json_schema', schema: op.esquema };
       const r = await conTiempo('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) }, conBusqueda ? 180000 : 150000);
       const j = await r.json(); const err = (j.error && j.error.message) || 'Error de Claude';
@@ -172,8 +180,9 @@ async function preguntarIA(prompt, imagen, buscar, op = {}) {
   }
   throw new Error(ultimoError);
 }
-// Reduce la foto para mandarla rápido (y una miniatura para guardar en el móvil).
-async function prepararFoto(file, max = 1024) {
+// Reduce la foto para mandarla rápido (y una miniatura para guardar en el móvil). 1568 px de lado: lo máximo que aprovecha
+// la IA; con 1024 no se leía la letra pequeña de un ticket o de una etiqueta.
+async function prepararFoto(file, max = 1568) {
   const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = URL.createObjectURL(file); });
   const lado = (max, q = 0.8) => { const e = Math.min(1, max / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * e); cv.height = Math.round(img.height * e); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', q); };
   const r = { b64: lado(max).split(',')[1], mini: lado(128, 0.6) }; URL.revokeObjectURL(img.src); return r;
@@ -197,7 +206,7 @@ function cambioPrueba(k, ud) {
 function tileCuerpo(k, grande) {
   const campo = CAMPOS.find(c => c[0] === k), ud = campo[2], u = ultimaPrueba();
   const val = k === 'peso' ? pesoActual() : u[k], s = k === 'peso' ? tendenciaPeso().filter(x => x.f > fMenos(hoy(), 56)).map(x => ({ f: x.f, v: x.t })) : serieCuerpo(k);
-  const camb = k === 'peso' ? (cambioPeso() ? `<div class="tile-d ${{ verde: 'ok', rojo: 'mal', ambar: '', neutro: '' }[cambioPeso().nivel]}">${cambioPeso().texto}</div>` : '') : cambioPrueba(k, ud);
+  const camb = k === 'peso' ? (cambioPeso() ? `<div class="tile-d ${{ ok: 'ok', mal: 'mal', neu: '' }[claseCambioPeso(cambioPeso().kg)]}">${cambioPeso().texto}</div>` : '') : cambioPrueba(k, ud);
   const mini = grande && s.length >= 3 ? gf({ pts: s, alto: 38, mini: true, titulo: CORTO[k] }) : '';
   return `<div class="stat tile ${grande ? '' : 'peq'}"><span>${CORTO[k]}</span><b class="${grande ? 'n-xl' : 'tile-v'}">${kg(val)}<small class="mut xs"> ${ud === 'nivel' ? '' : ud}</small></b>${camb}${mini}</div>`;
 }
@@ -234,7 +243,7 @@ function vCuerpo() {
   $$('[data-rg]').forEach(b => b.onclick = () => { rangoPeso = +b.dataset.rg; const y = scrollY; vCuerpo(); scrollTo(0, y); });
   cablearFotos(vCuerpo);
   cablearGraficas($('#app'));
-  $$('[data-delp]').forEach(b => b.onclick = () => { if (confirm('¿Borrar esta prueba?')) { S.cuerpo.splice(+b.dataset.delp, 1); guardar(); vCuerpo(); } });
+  $$('[data-delp]').forEach(b => b.onclick = async () => { if (await confirmar('¿Borrar esta prueba?')) { S.cuerpo.splice(+b.dataset.delp, 1); guardar(); vCuerpo(); } });
   [['pa', 'altura'], ['pe', 'edad'], ['pc', 'cadaSemanas']].forEach(([i, k]) => $('#' + i).onchange = e => { S.perfil = Object.assign(S.perfil || {}, { [k]: +e.target.value || PERFIL_BASE[k] }); guardar(); vCuerpo(); });
 }
 function nuevaPrueba(luego) {

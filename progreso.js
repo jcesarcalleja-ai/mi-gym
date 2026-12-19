@@ -56,11 +56,12 @@ function cambioPeso() {
   const k = Math.round(r.kgSem * 10) / 10;
   return { kg: k, nivel: r.nivel, texto: k ? `${signo(k)}${pct1(k)} kg esta semana` : 'Igual que la semana pasada', corto: k ? 'esta semana' : 'igual que la semana pasada' };
 }
+// Color del cambio de peso: bajar es bueno salvo en "Ganar músculo"; en Recomposición, neutro (la misma regla que Inicio)
+function claseCambioPeso(k) { const modo = (S.perfil || {}).modo; return !k || modo === 'recomposicion' ? 'neu' : (k < 0) === (modo !== 'volumen') ? 'ok' : 'mal'; }
 function chipCambioPeso() {
   const c = cambioPeso(); if (!c) return '';
   if (!c.kg) return '<span class="delta igual" title="Igual que la semana pasada">igual</span>';
-  const clase = { verde: 'ok', rojo: 'mal', ambar: 'amb', neutro: 'neu' }[c.nivel];
-  return `<span class="delta ${clase}" title="${c.texto}">${ic(c.kg > 0 ? 'sube' : 'baja', 11)}${pct1(c.kg)} kg</span>`;
+  return `<span class="delta ${claseCambioPeso(c.kg)}" title="${c.texto}">${ic(c.kg > 0 ? 'sube' : 'baja', 11)}${pct1(c.kg)} kg</span>`;
 }
 const textoRitmo = r => `${r.kgSem < 0 ? 'Bajas' : r.kgSem > 0 ? 'Subes' : 'Mantienes'} ${pct1(r.p)} %/sem`;
 function filaRitmo(margen) {
@@ -324,7 +325,7 @@ function cablearHabituales(sh, momento, fecha, luego) {
         <div class="row" style="margin-top:12px;gap:10px"><span class="xs mut">Ración</span><div class="tabs sp" style="margin:0">${RACIONES.map(([v, t]) => `<button class="${v === r ? 'on' : ''}" data-rac="${v}">${t}</button>`).join('')}</div></div>
         <button class="btn pri" id="habOk" style="margin-top:12px">${ic('check', 18)}${textoGuardarEn(momento(), fecha).replace('Guardar', 'Apuntar')}</button></div>`;
       $$('[data-rac]', sh).forEach(x => x.onclick = () => { r = +x.dataset.rac; pintar(); });
-      $('#habQuita', sh).onclick = () => { if (!confirm(`¿Quitar «${h.n}» de habituales?`)) return; quitarHabitual(h.n); guardar(); b.remove(); $('#habSel', sh).innerHTML = ''; toast('Quitada de habituales'); };
+      $('#habQuita', sh).onclick = async () => { if (!await confirmar(`¿Quitar «${h.n}» de habituales?`, '', 'Quitar')) return; quitarHabitual(h.n); guardar(); b.remove(); $('#habSel', sh).innerHTML = ''; toast('Quitada de habituales'); };
       $('#habOk', sh).onclick = () => {
         const m = momento(), et = RACIONES.find(x => x[0] === r)[1];
         S.comidas = S.comidas || {};
@@ -351,7 +352,7 @@ function editarComida(fecha, i, luego) {
     <div style="margin-top:14px">${interruptorHabitual(esHabitual(c), 'id="ecHab"')}</div>
     <div class="row" style="margin-top:14px;gap:8px"><button class="btn sp" id="ecDel" style="color:var(--mal)">${ic('basura', 17)}Borrar</button><button class="btn pri sp" id="ecOk" style="margin:0">Guardar</button></div>`, luego, sh => {
     $$('[data-em]', sh).forEach(b => b.onclick = () => { t = b.dataset.em; $$('[data-em]', sh).forEach(x => x.classList.toggle('on', x === b)); });
-    $('#ecDel', sh).onclick = () => { if (!confirm('¿Borrar esta comida?')) return; S.comidas[fecha].splice(i, 1); guardar(); cerrarHoja(); toast('Comida borrada'); };
+    $('#ecDel', sh).onclick = async () => { if (!await confirmar('¿Borrar esta comida?')) return; S.comidas[fecha].splice(i, 1); guardar(); cerrarHoja(); toast('Comida borrada'); };
     $('#ecOk', sh).onclick = () => {
       const v = {}; let mal = false;
       $$('[data-ec]', sh).forEach(x => { const n = +leerNum(x.value || '0'); if (!Number.isFinite(n) || n < 0 || n > 9999) mal = true; else v[x.dataset.ec] = Math.round(n); });
