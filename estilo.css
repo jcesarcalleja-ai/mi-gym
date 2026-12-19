@@ -233,7 +233,7 @@ svg.chart{width:100%;height:140px;display:block;margin:6px 0 10px}
 .plato{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--sep)}
 .plato img,.plato .ph{width:52px;height:52px;border-radius:var(--r-m);object-fit:cover;flex:none;background:var(--s2);display:grid;place-items:center;color:var(--ter)}
 
-.toast{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--s2);border:1px solid var(--sep);color:var(--txt);font-weight:600;padding:10px 16px;border-radius:99px;z-index:20;font-size:14px;animation:fd .2s;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.toast{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--s2);border:1px solid var(--sep);color:var(--txt);font-weight:600;padding:10px 16px;border-radius:99px;z-index:20;font-size:14px;animation:fd .2s;width:max-content;max-width:calc(100vw - 32px);text-align:center;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 @keyframes up{from{transform:translateY(100%)}}
 @keyframes fd{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -502,6 +502,7 @@ button,input,textarea,.chk{touch-action:manipulation}
 .ps-d.hoy i{outline:2px solid var(--acc);outline-offset:-2px}
 .ps-d span{font-size:11px;color:var(--ter);font-weight:600}
 .ps-d.hoy span{color:var(--txt)}
+.tabs.modos{gap:6px}.tabs.modos button{flex:1 1 0;min-width:0;white-space:nowrap;padding:0 4px;font-size:12.5px}
 .tabs.meta-p{flex:none;width:auto}.tabs.meta-p button{flex:none;padding:0 12px;min-width:44px}
 
 .dia-com .d:not(.con) b{color:var(--ter)}

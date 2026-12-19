@@ -61,11 +61,12 @@ function planFuturo(hasta) {
   }
   return plan;
 }
+const tocaHoy = dia => { const f0 = hoy(); return !(dia && dia.estado === 'no') && !!planFuturo(f0)[f0]; };
 function etiquetaHoy(dia) { // texto de la tarjeta de entreno de Inicio / Entreno
-  if (dia && dia.estado === 'no') return 'Hoy no vas · próximo';
-  const f0 = hoy(); if (planFuturo(f0)[f0]) return 'Hoy toca';
-  const prox = Object.keys(planFuturo(fstr(new Date(Date.now() + 14 * 864e5)))).sort()[0];
-  return prox ? `Hoy descansas · toca el ${DIAS[fdate(prox).getDay()]}` : 'Próximo';
+  if (tocaHoy(dia)) return 'Hoy toca';
+  const f0 = hoy(), prox = Object.keys(planFuturo(fstr(new Date(Date.now() + 14 * 864e5)))).filter(f => f > f0).sort()[0];
+  const pre = dia && dia.estado === 'no' ? 'Hoy no vas' : 'Hoy descansas', dif = prox ? Math.round((fdate(prox) - fdate(f0)) / 864e5) : 0;
+  return prox ? `${pre} · toca ${dif === 1 ? 'mañana' : 'el ' + DIAS[fdate(prox).getDay()]}` : pre;
 }
 const entrenosSemana = lun => Object.keys(S.dias).filter(f => S.dias[f].estado === 'fui' && lunes(f) === lun).length;
 // Racha = semanas seguidas cumpliendo el objetivo (la actual cuenta si ya está cumplida)
@@ -85,7 +86,7 @@ function pesosTodos() {
 function apuntarPeso(luego) {
   const ult = pesosTodos().slice(-1)[0];
   hoja(`<div class="t2" style="margin-bottom:4px">Peso de hoy</div><p class="mut sm" style="margin-bottom:14px">Mejor por la mañana, en ayunas y después del baño. Con 2 o 3 veces por semana basta.</p>
-    <div class="row"><input class="campo sp" id="pw" type="number" inputmode="decimal" step="0.1" placeholder="${ult ? kg(ult.kg) : '82'}" style="font-size:22px;font-weight:600;text-align:center"><span class="t3">kg</span></div>
+    <div class="row"><input class="campo sp" id="pw" type="text" inputmode="decimal" autocomplete="off" placeholder="${ult ? kg(ult.kg) : '82'}" style="font-size:22px;font-weight:600;text-align:center"><span class="t3">kg</span></div>
     <button class="btn pri" id="pwok" style="margin-top:14px">Guardar</button>`, luego, sh => {
     const i = $('#pw', sh); setTimeout(() => i.focus(), 250);
     $('#pwok', sh).onclick = () => { const v = +String(i.value).replace(',', '.'); if (!(v > 30 && v < 250)) { toast('Pon un peso válido'); return; }

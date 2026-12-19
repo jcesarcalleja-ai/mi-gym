@@ -145,11 +145,14 @@ function recordar(lista) {
 
 // ---------- Pantalla de chat (completa) ----------
 let enviando = false;
+const estadoVisible = () => JSON.stringify([S.rutina, S.activa, S.siguiente, S.perfil, S.planDia, S.proxPeso, S.dias, S.comidas && S.comidas[hoy()], (S.memoria || []).length, tab]);
 function abrirEntrenador(preguntaInicial) {
   if (!claveIA()) { hoja(`<div class="t2">Entrenador</div><p class="mut" style="margin:8px 0 14px">Primero pega tu clave de la API de Claude en <b>Ajustes → Inteligencia artificial</b>.</p><button class="btn pri" id="irk">Ir a Ajustes</button>`, null, sh => { $('#irk', sh).onclick = () => { cerrarHoja(); tab = 'ajustes'; render(); }; }); return; }
   S.chat = limpiarFallidos(S.chat || []);
   let p = $('#chatp');
   if (!p) {
+    // Al cerrar se vuelve tal cual: misma pantalla y scroll; solo se repinta si el chat ha cambiado algo (plan, entreno…)
+    const yAntes = scrollY, foto0 = estadoVisible();
     p = document.createElement('div'); p.id = 'chatp';
     p.innerHTML = `<div class="ch-top"><button class="icono" id="chCerrar" aria-label="Cerrar">${ic('izq', 18)}</button><div class="sp"><div class="t3 row" style="gap:6px"><span class="lima">${ic('ia', 18)}</span>Entrenador</div><div class="xs mut" id="chSub"></div></div><button class="icono" id="chNuevo" aria-label="Nuevo chat" title="Nuevo chat (mantiene la memoria)">${ic('mas', 18)}</button><button class="icono" id="chBorrar" aria-label="Borrar conversación" title="Borrar conversación y lo aprendido en ella">${ic('basura', 18)}</button></div>
       <div class="ch-msgs" id="chMsgs"></div>
@@ -173,7 +176,9 @@ function abrirEntrenador(preguntaInicial) {
     $('#chCerrar').onclick = () => {
       if (vv) { vv.removeEventListener('resize', ajustar); vv.removeEventListener('scroll', ajustar); }
       window.removeEventListener('scroll', fijarScroll); document.documentElement.classList.remove('chat-abierto');
-      p.remove(); render();
+      p.remove();
+      if (estadoVisible() !== foto0) render();
+      scrollTo(0, yAntes);
     };
     $('#chNuevo').onclick = () => { if (!S.chat.length) return; if (confirm('¿Empezar un chat nuevo? Lo que el entrenador recuerda de ti se mantiene.')) { S.chat = []; S.chatId = null; guardar(); pintarChat(); } };
     $('#chBorrar').onclick = () => {
@@ -254,7 +259,7 @@ async function enviarChat(texto) {
       const inp2 = $('#chQ'); if (inp2 && !yo.soloFoto) { inp2.value = yo.txt; if (inp2.oninput) inp2.oninput(); }
       pintarAdjuntos();
     }
-    errorChat = e.message === 'SIN_CLAVE' ? 'Falta la clave de la IA.' : `No se ha podido enviar (${e.message}). Tu mensaje${adjuntos.length ? ' y las fotos siguen' : ' sigue'} abajo: dale a enviar otra vez.`;
+    errorChat = e.message === 'SIN_CLAVE' ? 'Falta la clave de la IA.' : /sin conexi|failed to fetch|load failed|network/i.test(e.message) ? `Sin conexión. Tu mensaje${adjuntos.length ? ' y las fotos siguen' : ' sigue'} abajo: toca enviar para reintentar.` : `No se ha podido enviar (${e.message}). Tu mensaje${adjuntos.length ? ' y las fotos siguen' : ' sigue'} abajo: dale a enviar otra vez.`;
   }
   fotosEnvio = [];
   S.chat = S.chat.slice(-60); enviando = false; guardar(); pintarChat();

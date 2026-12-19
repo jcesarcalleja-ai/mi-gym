@@ -24,11 +24,11 @@ function objetivos() {
   if (modo) {
     const manual = +(S.perfil.kcalManual || 0), kcal = manual || Math.round((t.v * 1.55 + modo.extra) / 50) * 50;
     const prot = Math.round(pesoActual() * modo.protKg / 5) * 5, grasa = Math.round(pesoActual() * 0.8 / 5) * 5;
-    return { kcal, prot, grasa, carb: Math.max(0, Math.round((kcal - prot * 4 - grasa * 9) / 4 / 5) * 5), tmb: t, plan: { extra: manual ? kcal - Math.round(t.v * 1.55) : modo.extra, nombre: modo.nombre, por: manual ? 'objetivo ajustado' : (g != null ? `${kg(g)} % de grasa` : 'elegido por ti') } };
+    return { kcal, prot, grasa, protKg: modo.protKg, modo: S.perfil.modo, carb: Math.max(0, Math.round((kcal - prot * 4 - grasa * 9) / 4 / 5) * 5), tmb: t, plan: { extra: manual ? kcal - Math.round(t.v * 1.55) : modo.extra, nombre: modo.nombre, por: manual ? 'objetivo ajustado' : (g != null ? `${kg(g)} % de grasa` : 'elegido por ti') } };
   }
   const plan = g == null ? { extra: 200, nombre: 'Volumen suave', por: 'sin dato de grasa' } : g >= 20 ? { extra: 0, nombre: 'Recomposición', por: `${kg(g)} % de grasa` } : g >= 15 ? { extra: 200, nombre: 'Volumen suave', por: `${kg(g)} % de grasa` } : { extra: 300, nombre: 'Volumen limpio', por: `${kg(g)} % de grasa` };
   const kcal = Math.round((t.v * 1.55 + plan.extra) / 50) * 50, prot = Math.round(pesoActual() * 2 / 5) * 5, grasa = Math.round(pesoActual() * 0.9 / 5) * 5;
-  return { kcal, prot, grasa, carb: Math.round((kcal - prot * 4 - grasa * 9) / 4 / 5) * 5, tmb: t, plan };
+  return { kcal, prot, grasa, protKg: 2, modo: plan.extra ? 'volumen' : 'recomposicion', carb: Math.round((kcal - prot * 4 - grasa * 9) / 4 / 5) * 5, tmb: t, plan };
 }
 function diasDesdePrueba() { const u = ultimaPrueba(); return u ? Math.floor((fdate(hoy()) - fdate(u.fecha)) / 864e5) : null; }
 function tocaPrueba() { const d = diasDesdePrueba(); return d === null || d >= perfil().cadaSemanas * 7; }
@@ -41,10 +41,12 @@ function barra(v, max, color) { return `<div class="prog" style="margin-top:6px"
 function consejoComida(s, o) {
   const h = new Date().getHours(), faltaP = o.prot - s.p, faltaK = o.kcal - s.kcal;
   if (!s.kcal) return '<span class="mut">Hazle una foto a lo que comas y la app saca calorías y macros.</span>';
-  if (faltaP <= 0 && faltaK <= 0) return '<b>Objetivo cumplido hoy.</b> Así se crece.';
+  const def = o.modo === 'definicion';
+  if (faltaP <= 0 && faltaK <= 0) return def && -faltaK > o.kcal * 0.1 ? `Proteína cumplida, pero <b>te has pasado ${-faltaK} kcal</b>. Lo que queda del día, ligero.`
+    : `<b>Objetivo cumplido hoy.</b> ${{ definicion: 'Así se pierde grasa sin perder músculo.', volumen: 'Así se crece.' }[o.modo] || 'Así se gana músculo y se pierde grasa.'}`;
   if (faltaP > 40 && h >= 17) return `Te faltan <b>${faltaP} g de proteína</b>: métele un batido o una lata de atún y algo de pollo en la cena.`;
   if (faltaP > 0) return `Te faltan <b>${faltaP} g de proteína</b> y <b>${Math.max(0, faltaK)} kcal</b>. ${faltaP >= 24 ? 'Un batido de proteína (24 g) es lo más fácil.' : 'Un skyr o 2 huevos y listo.'}`;
-  return `Proteína cumplida. Te faltan <b>${faltaK} kcal</b> para estar en volumen: arroz, pasta, avena o frutos secos.`;
+  return `Proteína cumplida. Te faltan <b>${faltaK} kcal</b> para tu objetivo: ${def ? 'arroz, patata, fruta o avena, sin pasarte' : 'arroz, pasta, avena o frutos secos'}.`;
 }
 // Clave de IA: solo en este móvil (localStorage), nunca en el código. Llega con el enlace #k=... una vez.
 (function () {
@@ -63,7 +65,7 @@ No le cambies la dieta: en "consejo" dile en UNA frase corta y práctica qué a�
 Responde SOLO con JSON válido, sin texto alrededor: {"nombre":"resumen corto del plato","platos":[{"nombre":"...","cantidad":"150 g","kcal":0,"prot":0,"carb":0,"grasa":0}],"kcal":0,"prot":0,"carb":0,"grasa":0,"consejo":"..."}`;
 }
 function extraerJSON(t) { const m = String(t).match(/\{[\s\S]*\}/); if (!m) throw new Error('La IA no devolvió datos'); return JSON.parse(m[0]); }
-const conTiempo = (url, op, ms = 60000) => { const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms); return fetch(url, { ...op, signal: ac.signal }).catch(e => { throw new Error(e.name === 'AbortError' ? 'La IA ha tardado demasiado; revisa la cobertura' : 'Sin conexión' + (e && e.message ? ` · ${e.message}` : '')); }).finally(() => clearTimeout(t)); };
+const conTiempo = (url, op, ms = 60000) => { const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms); return fetch(url, { ...op, signal: ac.signal }).catch(e => { throw new Error(e.name === 'AbortError' ? 'La IA ha tardado demasiado; revisa la cobertura' : 'Sin conexión'); }).finally(() => clearTimeout(t)); };
 // imagen: una foto en base64 o una lista de fotos. buscar: deja a Claude buscar en internet (marcas de productos).
 async function preguntarIA(prompt, imagen, maxTokens, buscar) {
   const imgs = (Array.isArray(imagen) ? imagen : imagen ? [imagen] : []).filter(Boolean);
@@ -129,7 +131,7 @@ function vCuerpo() {
   h += seccionFotos();
   h += `<div class="sec"><span class="t2">Tu objetivo diario</span></div>
     <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><b class="lima">${o.kcal}</b><span>kcal al día</span></div><div class="stat"><b style="color:#7cc6ff">${o.prot} g</b><span>proteína al día</span></div></div>
-    <p class="mut sm" style="margin-top:10px"><b class="lima">${o.plan.nombre}</b> (${o.plan.por}): metabolismo basal ${o.tmb.v} kcal (${o.tmb.origen}) × 1,55 por tu actividad${o.plan.extra ? ` + ${o.plan.extra} kcal para construir músculo` : ' = lo que gastas: así ganas músculo y pierdes grasa a la vez'}. Proteína: 2 g por kg. Mira la tendencia en cada prueba: en recomposición la grasa debe bajar y el músculo subir aunque el peso apenas cambie.</p>`;
+    <p class="mut sm" style="margin-top:10px"><b class="lima">${o.plan.nombre}</b> (${o.plan.por}): metabolismo basal ${o.tmb.v} kcal (${o.tmb.origen}) × 1,55 por tu actividad${o.plan.extra < 0 ? ` − ${-o.plan.extra} kcal para perder grasa` : o.plan.extra > 0 ? ` + ${o.plan.extra} kcal para construir músculo` : ' = lo que gastas: así ganas músculo y pierdes grasa a la vez'}. Proteína: ${kg(o.protKg)} g por kg. ${o.plan.extra < 0 ? 'Mira la tendencia en cada prueba: la grasa debe bajar y el músculo mantenerse. Si bajas más de 1 kg por semana, come algo más.' : o.plan.extra > 0 ? 'Mira la tendencia en cada prueba: el músculo debe subir sin que la grasa se dispare.' : 'Mira la tendencia en cada prueba: la grasa debe bajar y el músculo subir aunque el peso apenas cambie.'}</p>`;
   if (l.length) h += `<div class="sec"><span class="t2">Historial de pruebas</span></div><div class="card lista" style="padding:4px 14px">${l.slice().reverse().map((x, i) => `<div class="it"><span class="mut sm" style="width:56px">${fcorta(x.fecha)}</span><span class="sp sm">${CAMPOS.filter(([k]) => x[k] != null && x[k] !== '').map(([k, n, ud]) => `${n.split(' ')[0]} <b>${kg(x[k])}</b>${ud === '%' ? '%' : ''}`).join(' · ')}</span><button class="icono" data-delp="${l.length - 1 - i}" style="width:32px;height:32px;color:var(--rojo)">${ic('x', 16)}</button></div>`).join('')}</div>`;
   h += `<div class="sec"><span class="t2">Tus datos</span></div><div class="row" style="gap:8px">
     <label class="sp mut xs">Altura (cm)<input class="campo" id="pa" type="number" value="${p.altura}"></label>
@@ -145,7 +147,7 @@ function vCuerpo() {
 function nuevaPrueba(luego) {
   hoja(`<div class="eyebrow">Prueba de composición corporal</div><div class="t2" style="margin:6px 0 4px">Apunta lo que te dé la báscula</div><p class="mut sm" style="margin-bottom:12px">Rellena lo que tengas; lo demás déjalo vacío. Hazla siempre en condiciones parecidas (por la mañana, en ayunas, sin haber entrenado).</p>
     <label class="mut xs">Fecha<input class="campo" id="pf" type="date" value="${hoy()}"></label>
-    <div class="grid-ej" style="margin-top:8px">${CAMPOS.map(([k, n, ud]) => `<label class="mut xs">${n} (${ud})<input class="campo" data-k="${k}" type="number" inputmode="decimal" step="0.1"></label>`).join('')}</div>
+    <div class="grid-ej" style="margin-top:8px">${CAMPOS.map(([k, n, ud]) => `<label class="mut xs">${n} (${ud})<input class="campo" data-k="${k}" type="text" inputmode="decimal" autocomplete="off"></label>`).join('')}</div>
     <button class="btn pri" id="pok" style="margin-top:14px">Guardar prueba</button>`, luego, sh => {
     $('#pok', sh).onclick = () => {
       const x = { fecha: $('#pf', sh).value || hoy() };

@@ -14,6 +14,7 @@ const momentoDe = c => c.t || momentoPorHora(c.h || '13:00');
 let diaComida = null;
 const fechaComida = () => { const f = diaComida && diaComida <= hoy() && (fdate(hoy()) - fdate(diaComida)) / 864e5 <= 6 ? diaComida : hoy(); diaComida = f; return f; };
 const HORA_MOMENTO = { desayuno: '09:00', comida: '14:30', cena: '21:30', picoteo: '18:00' };
+const textoGuardarEn = (m, fecha) => `Guardar en ${nombreMomento(m).toLowerCase()}${fecha !== hoy() ? ' del ' + DIAS[fdate(fecha).getDay()] : ''}`;
 
 function resumenMacros(s, o, tam = 124, pasado) {
   const quedan = Math.max(0, o.kcal - s.kcal);
@@ -23,7 +24,8 @@ function resumenMacros(s, o, tam = 124, pasado) {
 }
 
 // Pide a la IA y pinta el resultado editable en `res`; al guardar llama a `despues`.
-async function analizarComida(res, files, texto, despues, momento, fecha) {
+// elegido: función que da el momento elegido AL GUARDAR (puede cambiarlo después de analizar).
+async function analizarComida(res, files, texto, despues, elegido, fecha) {
   files = files || []; fecha = fecha || hoy();
   res.innerHTML = `<div class="card" style="margin-top:16px;text-align:center;padding:24px"><div class="t3">Analizando${files.length > 1 ? ` ${files.length} fotos` : ''}…</div><div class="mut sm" style="margin-top:4px">${files.length > 1 ? 'Leyendo etiquetas y buscando las marcas' : 'Calculando calorías y macros'}</div></div>`;
   try {
@@ -36,9 +38,10 @@ async function analizarComida(res, files, texto, despues, momento, fecha) {
       <div class="grid-ej" style="margin-top:12px"><label class="xs mut">Calorías<input class="campo" data-r="kcal" type="number" inputmode="numeric" value="${n(d.kcal)}"></label><label class="xs mut">Proteína (g)<input class="campo" data-r="p" type="number" inputmode="numeric" value="${n(d.prot)}"></label>
       <label class="xs mut">Carbohidratos (g)<input class="campo" data-r="carb" type="number" inputmode="numeric" value="${n(d.carb)}"></label><label class="xs mut">Grasa (g)<input class="campo" data-r="grasa" type="number" inputmode="numeric" value="${n(d.grasa)}"></label></div>
       ${d.consejo ? `<div class="consejo">${ic('idea', 16)}<span>${esc(d.consejo)}</span></div>` : ''}
-      <div class="row" style="margin-top:14px;gap:8px"><button class="btn sp" data-r="no">Descartar</button><button class="btn pri sp" data-r="ok" style="margin:0">Guardar en ${nombreMomento(momento).toLowerCase()}${fecha !== hoy() ? ' del ' + DIAS[fdate(fecha).getDay()] : ''}</button></div></div>`;
+      <div class="row" style="margin-top:14px;gap:8px"><button class="btn sp" data-r="no">Descartar</button><button class="btn pri sp" data-r="ok" style="margin:0">${textoGuardarEn(elegido(), fecha)}</button></div></div>`;
     const v = k => +res.querySelector(`[data-r="${k}"]`).value || 0;
     res.querySelector('[data-r="ok"]').onclick = () => {
+      const momento = elegido();
       S.comidas = S.comidas || {};
       (S.comidas[fecha] = S.comidas[fecha] || []).push({ n: d.nombre || 'Comida', t: momento, kcal: v('kcal'), p: v('p'), carb: v('carb'), grasa: v('grasa'), foto: f && f.mini, consejo: d.consejo || '', h: fecha === hoy() ? new Date().toTimeString().slice(0, 5) : HORA_MOMENTO[momento] || '14:00' });
       guardar(); toast(`${nombreMomento(momento)}${fecha !== hoy() ? ' del ' + DIAS[fdate(fecha).getDay()] : ''}: +${v('kcal')} kcal`); despues && despues();
@@ -75,8 +78,8 @@ function anadirComida(luego, momento, fecha) {
     $('#cf', sh).onchange = e => { meter(e.target.files); e.target.value = ''; };
     $('#cg', sh).onchange = e => { meter(e.target.files); e.target.value = ''; };
     txt.oninput = () => { ok.disabled = !files.length && !txt.value.trim(); };
-    $$('[data-m]', sh).forEach(b => b.onclick = () => { t = b.dataset.m; $$('[data-m]', sh).forEach(x => x.classList.toggle('on', x === b)); const g = res.querySelector('[data-r="ok"]'); if (g) g.textContent = 'Guardar en ' + nombreMomento(t).toLowerCase(); });
-    ok.onclick = () => analizarComida(res, files.map(f => f.file), txt.value.trim(), () => cerrarHoja(), t, fecha);
+    $$('[data-m]', sh).forEach(b => b.onclick = () => { t = b.dataset.m; $$('[data-m]', sh).forEach(x => x.classList.toggle('on', x === b)); const g = res.querySelector('[data-r="ok"]'); if (g) g.textContent = textoGuardarEn(t, fecha); });
+    ok.onclick = () => analizarComida(res, files.map(f => f.file), txt.value.trim(), () => cerrarHoja(), () => t, fecha);
     pintarFotos();
   });
 }

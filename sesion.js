@@ -32,7 +32,7 @@ function vSesion() {
       ${it.nota ? `<div class="xs mut" style="margin-top:10px">«${esc(it.nota)}»</div>` : ''}
       <div class="tabla"><div class="h">Serie</div><div class="h">Anterior</div><div class="h">Kg</div><div class="h">Reps</div><div></div>
       ${it.sets.map((s, j) => `<div class="n">${j + 1}</div><div class="ant">${ant && ant.sets[j] ? `${kg(ant.sets[j].kg)}×${ant.sets[j].reps}` : '—'}</div>
-        <div class="ok"><input type="number" inputmode="decimal" step="0.25" value="${s.kg}" data-si="${i}" data-sj="${j}" data-sk="kg" ${ed ? '' : 'readonly tabindex="-1"'}></div>
+        <div class="ok"><input type="text" inputmode="decimal" autocomplete="off" value="${verNum(s.kg)}" data-si="${i}" data-sj="${j}" data-sk="kg" ${ed ? '' : 'readonly tabindex="-1"'}></div>
         <div class="ok"><input type="number" inputmode="numeric" value="${s.reps}" data-si="${i}" data-sj="${j}" data-sk="reps" ${ed ? '' : 'readonly tabindex="-1"'}></div>
         ${ed ? `<button class="chk" data-sdel="${i}:${j}" aria-label="Borrar serie" style="color:var(--mal)">${ic('x', 18)}</button>` : `<span class="chk on">${ic('check', 20)}</span>`}`).join('')}</div>
       ${ed ? `<div class="acciones"><button class="mini" data-sadd="${i}">${ic('mas', 14)}Serie</button></div>` : ''}</div>`;
@@ -46,7 +46,7 @@ function vSesion() {
     const rv = $('#sesRev'); if (rv) rv.onclick = () => revision(f, d.rutina, its.map(x => ({ ej: x.ej, s: x.sets.length, r: [6, 8] })));
     return;
   }
-  $$('input[data-sk]').forEach(inp => inp.oninput = () => { its[inp.dataset.si].sets[inp.dataset.sj][inp.dataset.sk] = inp.value; });
+  $$('input[data-sk]').forEach(inp => inp.oninput = () => { its[inp.dataset.si].sets[inp.dataset.sj][inp.dataset.sk] = leerNum(inp.value); });
   $$('[data-sdel]').forEach(b => b.onclick = () => { const [i, j] = b.dataset.sdel.split(':').map(Number); its[i].sets.splice(j, 1); vSesion(); });
   $$('[data-sadd]').forEach(b => b.onclick = () => { const it = its[+b.dataset.sadd], l = it.sets[it.sets.length - 1]; it.sets.push({ kg: l ? l.kg : '', reps: l ? l.reps : 8 }); vSesion(); });
   $$('[data-squitar]').forEach(b => b.onclick = () => { if (confirm('¿Quitar este ejercicio de este día?')) { its.splice(+b.dataset.squitar, 1); vSesion(); } });

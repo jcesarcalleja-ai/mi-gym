@@ -9,6 +9,8 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const propio = new URL(e.request.url).origin === location.origin;
   if (propio && e.request.url.includes('version.txt')) return; // siempre a la red
+  // De fuera solo las fuentes; lo demás (copia en Drive con la clave, IA, vídeos) va directo a la red y nunca se guarda
+  if (!propio && !/^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(e.request.url)) return;
   e.respondWith(fetch(e.request, propio ? { cache: 'no-store' } : {})
     .then(r => { if (r.ok || r.type === 'opaque') { const cp = r.clone(); caches.open(CV).then(c => c.put(e.request, cp)); } return r; })
     .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
