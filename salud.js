@@ -43,15 +43,16 @@ const miles = n => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '
 // Tarjeta de Inicio: solo si ya ha llegado algún dato
 function tarjetaActividad() {
   const x = saludHoy(); if (!x) return '';
-  const meta = META_PASOS(), dias = [], f0 = fdate(hoy());
-  for (let i = 6; i >= 0; i--) { const f = fstr(new Date(f0 - i * 864e5)); dias.push({ f, p: ((S.salud || {})[f] || {}).pasos || 0 }); }
+  // La semana de lunes a domingo, igual que la tira de la semana (L M X J V S D)
+  const meta = META_PASOS(), dias = [], f0 = fdate(hoy()), l0 = fdate(lunes(hoy()));
+  for (let i = 0; i < 7; i++) { const d = new Date(l0); d.setDate(l0.getDate() + i); const f = fstr(d); dias.push({ f, i, p: ((S.salud || {})[f] || {}).pasos || 0, fut: d > f0 }); }
   const max = Math.max(meta, ...dias.map(d => d.p));
   const cuando = x.viejo ? (Math.round((f0 - fdate(x.f)) / 864e5) === 1 ? 'Ayer' : fcorta(x.f)) : 'Hoy' + (x.t ? ` · a las ${x.t}` : '');
   return `<div class="sec"><span class="t2">Actividad</span><span class="mut xs">${cuando}</span></div>
     <div class="card"><div class="row" style="gap:16px;align-items:center">${anillo(x.pasos, meta, 92, 9, 'var(--acc)', `<b>${Math.min(999, Math.round(x.pasos / meta * 100))}%</b><span>de ${miles(meta / 1000)}k</span>`)}
-      <div class="sp"><div class="kc-n" style="color:var(--txt)">${miles(x.pasos)}</div><div class="mut xs" style="margin-bottom:10px">pasos</div>
+      <div class="sp"><div class="kc-n" style="color:var(--txt)" data-cuenta>${miles(x.pasos)}</div><div class="mut xs" style="margin-bottom:10px">pasos</div>
         <div class="row" style="gap:18px"><div><div class="t3">${x.kcal}<small class="mut xs"> kcal</small></div><div class="mut xs">activas</div></div><div><div class="t3">${String(x.km).replace('.', ',')}<small class="mut xs"> km</small></div><div class="mut xs">andados</div></div></div></div></div>
-      <div class="pasos-sem">${dias.map(d => `<div class="ps-d${d.f === hoy() ? ' hoy' : ''}${d.p >= meta ? ' ok' : ''}"><i style="height:${Math.max(4, Math.round(d.p / max * 44))}px"></i><span>${DIAS[fdate(d.f).getDay()].slice(0, 1).toUpperCase()}</span></div>`).join('')}</div></div>`;
+      <div class="pasos-sem">${dias.map(d => `<div class="ps-d${d.f === hoy() ? ' hoy' : ''}${d.p >= meta ? ' ok' : ''}${d.fut ? ' fut' : ''}"><i style="height:${d.fut ? 4 : Math.max(4, Math.round(d.p / max * 44))}px"></i><span>${'LMXJVSD'[d.i]}</span></div>`).join('')}</div></div>`;
 }
 
 // Para el entrenador IA
@@ -93,7 +94,7 @@ function comoConectarSalud() {
     ${paso(5, `Dale a ▶︎ una vez y acepta el permiso de Salud. Vuelve aquí y toca ${ac('Actualizar')}: tienen que salir tus pasos.`)}
     ${paso(6, `Para que vaya solo: ${ac('Automatización')} → ${ac('+')} → ${ac('Hora del día')} 23:30, diariamente, ${ac('Ejecutar inmediatamente')} → elige <b>Mi Gym Salud</b>. Si quieres verlos durante el día, añade otra a las 14:00.`)}
     <div class="mut xs" style="margin-top:16px">La dirección lleva tu clave privada: no la compartas.</div>`, null, () => {
-    $('#slCopiar').onclick = async () => { try { await navigator.clipboard.writeText(urlAtajo()); toast('Dirección copiada'); } catch (e) { prompt('Copia esta dirección:', urlAtajo()); } };
+    $('#slCopiar').onclick = async () => { try { await navigator.clipboard.writeText(urlAtajo()); toast('Dirección copiada'); } catch (e) { dialogo({ titulo: 'Copia esta dirección', texto: 'Mantén pulsado el texto y elige Copiar.', campo: urlAtajo(), si: 'Listo', no: null }); } };
   });
 }
 

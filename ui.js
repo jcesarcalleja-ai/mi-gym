@@ -31,6 +31,11 @@ const IC = {
   casa: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
   lista: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
   calendario: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  nube: '<path d="M7 18h10.5a4.5 4.5 0 0 0 .6-8.96A6 6 0 0 0 6.4 10.2 4 4 0 0 0 7 18z"/>',
+  corazon: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/>',
+  archivo: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9.5 14.5L12 17l2.5-2.5"/>',
+  reinicio: '<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/>',
+  diana: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>',
 };
 const ic = (n, s = 20, extra = '') => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${IC[n] || ''}</svg>`;
 
@@ -66,10 +71,127 @@ function fab() {
   b.onclick = () => abrirEntrenador();
   document.body.appendChild(b);
 }
-// Tarjeta "entreno de hoy": texto y botón a la izquierda, foto a la derecha
+// Tarjeta "entreno de hoy": texto y botón a la izquierda, foto a la derecha (fundida con el borde)
 function foco(d, idBoton, etiqueta) {
   const e0 = d.ejercicios[0] && ej(d.ejercicios[0].ej);
   return `<div class="foco"><div class="foco-txt"><span class="foco-tag"><i></i>${etiqueta}</span><div class="foco-t">${esc(d.nombre)}</div>
     <div class="foco-meta"><span>${ic('reloj', 14)}~${minutos(d)} min</span><span>${ic('pesa', 14)}${d.ejercicios.length} ejercicios</span></div>
     <button class="foco-btn" id="${idBoton}">Empezar ${ic('der', 14)}</button></div>${e0 && e0.img ? `<div class="foco-img"><img src="fotos/${e0.img}" alt=""></div>` : ''}</div>`;
 }
+
+// ================= Movimiento =================
+// Reglas (crítica 1, sección 4): solo transform/opacity, salidas al 70 % de la entrada, nada bloquea el toque,
+// y con "reducir movimiento" no se anima nada (los contadores enseñan el valor final).
+const reducido = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+const E_OUT = 'cubic-bezier(.2,.8,.2,1)', E_IN = 'cubic-bezier(.4,0,1,1)', E_SPRING = 'cubic-bezier(.34,1.56,.64,1)';
+// Formatea como el texto original (coma decimal; punto de miles si lo llevaba)
+function fmtComo(v, dec, miles) {
+  let t = (Math.round(v * 10 ** dec) / 10 ** dec).toFixed(dec);
+  let [e, d] = t.split('.'); if (miles) e = e.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return d ? `${e},${d}` : e;
+}
+// Contador: la cifra sube de 0 a `hasta` en 600 ms (easeOutCubic). Sin `hasta`, usa la cifra que ya pone el elemento
+// (o data-cuenta) y al acabar deja el texto exacto que tenía. Nunca en un campo editable.
+function contar(el, hasta, ms = 600, retardo = 0) {
+  if (!el || /^(INPUT|TEXTAREA)$/.test(el.tagName)) return;
+  const final = hasta != null ? null : el.textContent;
+  const txt = String(hasta != null ? hasta : (el.dataset.cuenta || final)).trim();
+  const m = txt.match(/^([−-]?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?$/); if (!m) return;
+  const miles = m[2].includes('.'), dec = (m[3] || '').length, fin = +(m[2].replace(/\./g, '') + (dec ? '.' + m[3] : '')) * (m[1] ? -1 : 1);
+  const poner = v => { el.textContent = fmtComo(v, dec, miles).replace(/^-/, '−'); };
+  const acabar = () => { if (final != null) el.textContent = final; else poner(fin); };
+  if (reducido() || !fin) { acabar(); return; }
+  poner(0);
+  const f = x => 1 - Math.pow(1 - x, 3);
+  setTimeout(() => {
+    const t0 = performance.now();
+    const paso = t => { if (!el.isConnected) return; const p = Math.min(1, (t - t0) / ms); if (p < 1) { poner(fin * f(p)); requestAnimationFrame(paso); } else acabar(); };
+    requestAnimationFrame(paso);
+  }, retardo);
+}
+// Pop con muelle (✓, iconos, insignias)
+function pop(el, retardo = 0) {
+  if (!el || reducido() || !el.animate) return;
+  el.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .6 }, { transform: 'none', opacity: 1 }], { duration: 280, delay: retardo, easing: E_SPRING, fill: 'backwards' });
+}
+// Giro de número: la cifra vieja sale hacia arriba y la nueva entra desde abajo (200 ms)
+function girar(el, txt) {
+  if (!el || el.textContent === String(txt)) return;
+  el.innerHTML = `<span class="gira">${esc(txt)}</span>`;
+}
+// Retardo de un elemento dentro de la cascada de su pantalla (para que lo de dentro se llene cuando aparece su tarjeta)
+const retardoDe = el => { const c = el.closest('.cae'); return c ? (+c.style.getPropertyValue('--i') || 0) * 40 + 120 : 120; };
+// Datos que se llenan: anillos desde 0, barras desde la izquierda (60 ms entre ellas), pasos desde abajo, cifras que cuentan
+// y los iconos marcados con data-pop hacen pop. Sirve para cualquier raíz (una pantalla, una hoja, una tarjeta).
+function llenar(root) {
+  if (!root || reducido() || !root.animate) return;
+  $$('.anillo circle[stroke-dasharray]', root).forEach(c => {
+    const C = +c.getAttribute('stroke-dasharray'), v = +c.getAttribute('stroke-dashoffset');
+    if (!(C > 0) || v >= C) return;
+    c.animate([{ strokeDashoffset: C + 'px' }, { strokeDashoffset: v + 'px' }], { duration: 600, delay: retardoDe(c), easing: E_OUT, fill: 'backwards' });
+  });
+  let k = 0;
+  $$('.barra i, .prog i, .mo-b i', root).forEach(b => {
+    b.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 600, delay: retardoDe(b) + Math.min(k++, 8) * 60, easing: E_OUT, fill: 'backwards' });
+  });
+  $$('.ps-d i', root).forEach((b, i) => b.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 600, delay: retardoDe(b) + i * 40, easing: E_OUT, fill: 'backwards' }));
+  $$('[data-cuenta]', root).forEach(el => contar(el, null, 600, retardoDe(el)));
+  $$('[data-pop]', root).forEach((el, i) => pop(el, retardoDe(el) + 200 + i * 60));
+}
+// Entrada de una pantalla: fundido de #app y sus bloques en cascada (40 ms; del 9.º en adelante sin animar), y luego llenar().
+// render() la llama solo al cambiar de pestaña (no al repintar por un dato).
+function entrada(root) {
+  if (!root) return;
+  root.classList.remove('entra'); void root.offsetWidth; root.classList.add('entra');
+  if (reducido()) return;
+  let i = 0;
+  [...root.children].forEach(el => { if (el.matches('.top')) return; if (i < 8) { el.style.setProperty('--i', i); el.classList.add('cae'); } i++; });
+  llenar(root);
+}
+
+// ================= Barra de título plegable (iOS) =================
+// El título grande se va con el scroll y, cuando pasa por debajo de la barra, aparece una barra fija con el título a 17 px.
+// Mira el título que haya en cada momento (las pantallas se repintan solas), así que no hay que avisarla.
+let btitPend = false;
+function barraTitulo() {
+  let b = $('#btit');
+  if (!b) {
+    b = document.createElement('div'); b.id = 'btit'; b.setAttribute('aria-hidden', 'true'); b.innerHTML = '<span></span>';
+    b.onclick = () => scrollTo({ top: 0, behavior: reducido() ? 'auto' : 'smooth' });
+    document.body.appendChild(b);
+    addEventListener('scroll', () => { if (!btitPend) { btitPend = true; requestAnimationFrame(() => { btitPend = false; barraTitulo(); }); } }, { passive: true });
+  }
+  const t = $('#app .head .titulo'), tope = (parseFloat(getComputedStyle(document.body).paddingTop) || 0) + 44;
+  const on = !!t && !$('#app .top') && t.getBoundingClientRect().bottom < tope;
+  if (on && b.firstChild.textContent !== t.textContent) b.firstChild.textContent = t.textContent;
+  b.classList.toggle('on', on);
+}
+
+// ================= Diálogos propios (sustituyen a confirm() y prompt()) =================
+// dialogo({titulo, texto, si, no, peligro, campo}) → Promise<boolean>. Va encima de todo (también de las hojas) y no las cierra.
+// Tocar fuera o Escape = cancelar. campo: texto de solo lectura para copiar (en lugar de prompt()).
+function dialogo({ titulo, texto = '', si = 'Aceptar', no = 'Cancelar', peligro = false, campo = null } = {}) {
+  return new Promise(resolver => {
+    const antes = document.activeElement;
+    const bg = document.createElement('div'); bg.className = 'dlg-bg';
+    bg.innerHTML = `<div class="velo"></div><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgT"${texto ? ' aria-describedby="dlgX"' : ''}>
+      <div class="dlg-t" id="dlgT">${esc(titulo)}</div>${texto ? `<div class="dlg-x" id="dlgX">${esc(texto)}</div>` : ''}
+      ${campo != null ? `<textarea class="campo dlg-c" readonly rows="3">${esc(campo)}</textarea>` : ''}
+      <div class="dlg-b">${no ? `<button class="btn" data-r="0">${esc(no)}</button>` : ''}<button class="btn ${peligro ? 'peligro' : 'pri'}" data-r="1">${esc(si)}</button></div></div>`;
+    let hecho = false;
+    const cerrar = r => {
+      if (hecho) return; hecho = true; removeEventListener('keydown', tecla, true);
+      const fin = () => { bg.remove(); if (antes && antes.focus && antes.isConnected) try { antes.focus({ preventScroll: true }); } catch (e) {} };
+      if (reducido()) fin(); else { bg.classList.add('sale'); setTimeout(fin, 160); }
+      resolver(r);
+    };
+    const tecla = e => { if (e.key === 'Escape') { e.stopPropagation(); cerrar(false); } };
+    addEventListener('keydown', tecla, true);
+    $('.velo', bg).onclick = () => cerrar(false);
+    $$('[data-r]', bg).forEach(b => b.onclick = () => cerrar(b.dataset.r === '1'));
+    document.body.appendChild(bg);
+    const c = $('.dlg-c', bg); if (c) { c.focus(); c.select(); } else $('[data-r="1"]', bg).focus({ preventScroll: true });
+  });
+}
+// Confirmación corta de una acción (por defecto, destructiva: botón en rojo)
+const confirmar = (titulo, texto = '', si = 'Borrar', peligro = true) => dialogo({ titulo, texto, si, peligro });

@@ -167,10 +167,16 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-vide
 // Avisos en cola: uno detrás de otro (nunca dos encima), más tiempo cuanto más largos
 var colaToast; // var: guardar() puede avisar antes de llegar aquí
 function toast(m) { colaToast = colaToast || []; if (colaToast[colaToast.length - 1] === m) return; if (colaToast.push(m) === 1) verToast(); }
+// Pastilla con icono según el mensaje: ✓ (hecho), ⚠ (aviso o error) o trofeo (récord). Entra desde arriba con muelle y sale hacia arriba.
+const tipoToast = m => /r[ée]cord/i.test(m) ? 'record' : /no se pudo|error|falta|sin conexi|no parece|no es una|pon el|deja al menos|pégalo|vac[íi]o|no ha llegado/i.test(m) ? 'aviso' : 'ok';
 function verToast() {
   const m = colaToast[0]; if (m == null) return;
-  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = m; document.body.appendChild(t);
-  setTimeout(() => { t.remove(); colaToast.shift(); verToast(); }, Math.min(4500, 1800 + m.length * 35));
+  const tipo = tipoToast(m), t = document.createElement('div'); t.className = 'toast ' + tipo; t.setAttribute('role', 'status');
+  t.innerHTML = `<span class="toast-ic">${ic({ ok: 'check', aviso: 'aviso', record: 'trofeo' }[tipo], 15)}</span><span></span>`; t.lastChild.textContent = m; document.body.appendChild(t);
+  setTimeout(() => {
+    const fin = () => { t.remove(); colaToast.shift(); verToast(); };
+    if (typeof reducido === 'function' && reducido()) fin(); else { t.classList.add('sale'); setTimeout(fin, 200); }
+  }, Math.min(4500, 1800 + m.length * 35));
 }
 // Números con coma (teclado del iPhone en España): se guardan con punto y se enseñan con coma
 const leerNum = v => { const n = String(v ?? '').trim().replace(',', '.'); return n === '' || isFinite(+n) ? n : ''; }; // texto que no es un número no se guarda
@@ -227,16 +233,21 @@ const TABS = [['inicio', 'Inicio'], ['hoy', 'Entreno'], ['comida', 'Comida'], ['
 const PROGRESO = [['pesos', 'Fuerza'], ['cuerpo', 'Cuerpo']];
 let tab = 'inicio';
 const ICONO_TAB = { inicio: 'casa', hoy: 'pesa', comida: 'comida', cal: 'calendario', pesos: 'grafica', ajustes: 'ajustes' };
-function nav() { const t0 = tab === 'sesion' && vista ? vista.volver : tab, t = PROGRESO.some(([k]) => k === t0) ? 'pesos' : t0; $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${k === t ? 'on' : ''}" data-tab="${k}">${ic(ICONO_TAB[k], 22)}${n}</button>`).join(''); fab(); }
-// Cambio de pestaña con un fundido corto donde el navegador lo permita (Safari 18+, Chrome)
+// Pestaña activa en lima; su icono hace pop solo cuando cambia (no en cada repintado)
+let tabNav = null;
+function nav() {
+  const t0 = tab === 'sesion' && vista ? vista.volver : tab, t = PROGRESO.some(([k]) => k === t0) ? 'pesos' : t0, cambia = t !== tabNav; tabNav = t;
+  $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${k === t ? 'on' + (cambia ? ' pop' : '') : ''}" data-tab="${k}"${k === t ? ' aria-current="page"' : ''}>${ic(ICONO_TAB[k], 22)}${n}</button>`).join(''); fab();
+}
+// Cambio de pestaña: solo CSS/WAAPI (startViewTransition colgaba WebKit). La entrada (fundido + cascada) la pone render().
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
-  const ir = () => { tab = b.dataset.tab; render(); scrollTo(0, 0); };
-  // Fundido solo con CSS (startViewTransition colgaba WebKit al cambiar de pestaña)
-  const cambia = b.dataset.tab !== tab; ir();
-  if (cambia) { const a = $('#app'); a.classList.remove('entra'); void a.offsetWidth; a.classList.add('entra'); }
+  tab = b.dataset.tab; render(); scrollTo(0, 0);
 });
+// Pantalla pintada la última vez: la cascada y los datos que se llenan solo salen al entrar en otra pestaña, no al repintar
+let tabPintada = null;
 function render() {
+  const nueva = tab !== tabPintada; tabPintada = tab;
   nav(); ({ inicio: vInicio, hoy: vHoy, comida: vComida, cal: vCal, pesos: vPesos, cuerpo: vCuerpo, ajustes: vAjustes, sesion: vSesion })[tab]();
   franjaEnCurso();
   // Progreso agrupa Fuerza / Cuerpo / Calendario con un selector arriba
@@ -245,6 +256,8 @@ function render() {
     d.innerHTML = PROGRESO.map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('');
     const head = $('#app .head'); head ? head.after(d) : $('#app').prepend(d);
   }
+  if (nueva) entrada($('#app'));
+  barraTitulo();
 }
 
 // ================= HOY =================
@@ -521,27 +534,42 @@ function estadoComida(f) {
 }
 const COLOR_COMIDA = { ok: 'var(--ok)', casi: 'var(--carb)', mal: 'var(--mal)', curso: 'var(--ter)' };
 
-function vCal() {
+function vCal(dir = 0) {
   const y = calMes.getFullYear(), m = calMes.getMonth(), f0 = hoy();
   const ini = (new Date(y, m, 1).getDay() + 6) % 7, nd = new Date(y, m + 1, 0).getDate(), pref = `${y}-${pad(m + 1)}`;
   const delMes = Object.keys(S.dias).filter(f => f.startsWith(pref));
   const fui = delMes.filter(f => S.dias[f].estado === 'fui').length;
   const conComida = Object.keys(S.comidas || {}).filter(f => f.startsWith(pref) && f < f0 && (S.comidas[f] || []).length);
-  const cumplidos = conComida.filter(f => estadoComida(f) === 'ok').length;
-  let h = cabecera('Entreno y comida', 'Calendario') + `<div class="mes"><button class="icono" id="prev">${ic('izq', 18)}</button><div class="t2">${MESES[m]} ${y}</div><button class="icono" id="next">${ic('der', 18)}</button></div>
+  const cumplidos = conComida.filter(f => estadoComida(f) === 'ok').length, ra = racha();
+  let h = cabecera('Entreno y comida', 'Calendario') + `<div class="mes"><button class="icono" id="prev" aria-label="Mes anterior">${ic('izq', 18)}</button><div class="t2">${MESES[m]} ${y}</div><button class="icono" id="next" aria-label="Mes siguiente">${ic('der', 18)}</button></div>
     <div class="cal">${'LMXJVSD'.split('').map(d => `<div class="dw">${d}</div>`).join('')}${'<div></div>'.repeat(ini)}`;
   const plan = planFuturo(`${pref}-${pad(nd)}`);
+  // Sin texto en la celda: el estado se ve por el disco (entrenado), el subrayado (toca) y el punto de comida; el nombre, al tocar
   for (let d = 1; d <= nd; d++) {
     const f = `${pref}-${pad(d)}`, x = S.dias[f], ec = f <= f0 ? estadoComida(f) : null, toca = !x && plan[f];
-    const etq = x && x.estado === 'fui' && x.rutina ? x.rutina : toca;
-    h += `<button class="d ${x ? x.estado : ''} ${f === f0 ? 'hoy' : ''} ${f > f0 ? 'fut' : ''} ${toca ? 'plan' : ''}" data-f="${f}">${d}${etq ? `<small>${esc(cortoDia(etq).slice(0, 3))}</small>` : ''}${ec ? `<i class="pc" style="background:${COLOR_COMIDA[ec]}"></i>` : ''}</button>`;
+    const lbl = `${d} de ${MESES[m]}${x && x.estado === 'fui' ? `: ${nombreDia(x.rutina)}` : x && x.estado === 'no' ? ': no fuiste' : toca ? `: toca ${nombreDia(toca).toLowerCase()}` : ''}`;
+    h += `<button class="d ${x ? x.estado : ''} ${f === f0 ? 'hoy' : ''} ${f > f0 ? 'fut' : ''} ${toca ? 'plan' : ''}" data-f="${f}" aria-label="${esc(lbl)}">${d}${ec ? `<i class="pc" style="background:${COLOR_COMIDA[ec]}"></i>` : ''}</button>`;
   }
-  h += `</div><div class="leyenda" style="flex-wrap:wrap;gap:8px 14px"><span><i style="background:var(--acc)"></i>Entrené</span><span><i style="background:var(--mal-suave)"></i>No fui</span><span><i class="pl-l"></i>Te toca</span><span><i class="pc-l" style="background:var(--ok)"></i>Comida cumplida</span><span><i class="pc-l" style="background:var(--carb)"></i>Cerca</span><span><i class="pc-l" style="background:var(--mal)"></i>Lejos</span></div>
-    <div class="sec"><span class="t2">Este mes</span></div><div class="stats"><div class="stat"><b class="lima">${fui}</b><span>días entrenados</span></div><div class="stat"><b style="color:var(--ok)">${conComida.length ? `${cumplidos}<small class="mut xs">/${conComida.length}</small>` : "—"}</b><span>${conComida.length ? "días comida cumplida" : "comida: aún sin días cerrados"}</span></div><div class="stat"><b>${racha()}</b><span>semanas seguidas</span></div></div>`;
+  // Las cifras del mes en positivo: un cero va en gris y la racha solo sale si la hay
+  const stat = (n, txt, extra = '') => `<div class="stat"><b class="${n ? '' : 'cero'}"${n ? ' data-cuenta' : ''}>${n}</b>${extra}<span>${txt}</span></div>`;
+  h += `</div><div class="leyenda"><span><i class="fui-l"></i>Entrenado</span><span><i class="pl-l"></i>Toca</span><span><i class="pc-l" style="background:var(--ok)"></i>Comida OK</span></div>
+    <div class="sec"><span class="t2">Este mes</span></div><div class="stats ${ra ? '' : 'dos'}">${stat(fui, fui === 1 ? 'entreno' : 'entrenos')}${conComida.length
+      ? `<div class="stat"><b class="${cumplidos ? '' : 'cero'}">${cumplidos}<small class="mut xs">/${conComida.length}</small></b><span>días de comida en objetivo</span></div>`
+      : '<div class="stat"><b class="cero">—</b><span>comida: aún sin días cerrados</span></div>'}${ra ? stat(ra, ra === 1 ? 'semana seguida' : 'semanas seguidas') : ''}</div>`;
   $('#app').innerHTML = h;
-  $('#prev').onclick = () => { calMes.setMonth(m - 1); vCal(); };
-  $('#next').onclick = () => { calMes.setMonth(m + 1); vCal(); };
-  $$('.d[data-f]').forEach(c => c.onclick = () => detalleDia(c.dataset.f));
+  const cambiar = d => { calMes.setMonth(calMes.getMonth() + d); vCal(d); };
+  $('#prev').onclick = () => cambiar(-1);
+  $('#next').onclick = () => cambiar(1);
+  $$('.d[data-f]').forEach(c => c.onclick = () => { c.classList.add('sel'); detalleDia(c.dataset.f); });
+  // Deslizar a izquierda o derecha sobre el mes también lo cambia
+  const g = $('.cal'); let x0 = null, yy0 = 0;
+  g.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; yy0 = e.touches[0].clientY; }, { passive: true });
+  g.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - yy0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) cambiar(dx < 0 ? 1 : -1); }, { passive: true });
+  // Al cambiar de mes, la rejilla entra 24 px desde el lado del cambio con un fundido (220 ms)
+  if (dir && !reducido() && g.animate) {
+    g.animate([{ transform: `translateX(${dir * 24}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: E_OUT });
+    llenar($('.stats'));
+  }
 }
 function detalleDia(f) {
   if (f > hoy()) return detalleFuturo(f);
@@ -549,19 +577,27 @@ function detalleDia(f) {
   const l = (S.comidas || {})[f] || [], o = objetivos(), s = sumar(l), ec = estadoComida(f);
   const textoComida = !l.length ? 'No apuntaste comida este día.' : ec === 'ok' ? '<b style="color:var(--ok)">Objetivo cumplido.</b>' : ec === 'curso' ? 'Día en curso.'
     : [s.kcal < o.kcal * 0.9 ? `Faltaron <b>${o.kcal - s.kcal} kcal</b>` : s.kcal > o.kcal * 1.1 ? `Te pasaste <b>${s.kcal - o.kcal} kcal</b>` : 'Calorías bien', s.p < o.prot * 0.9 ? `faltaron <b>${o.prot - s.p} g de proteína</b>` : 'proteína bien'].join(' · ') + '.';
+  // Día ya marcado: solo "Ver entreno" y un enlace pequeño para cambiar la marca. Sin marcar: Fui / No fui.
+  const marcar = `<div class="row" style="gap:8px"><button class="btn sp" id="mf">Fui</button><button class="btn sp" id="mn" style="margin:0">No fui</button>${x ? `<button class="icono" id="mb" aria-label="Quitar marca" style="width:50px;height:50px;border-radius:var(--r-m)">${ic('x', 18)}</button>` : ''}</div>`;
   const fb = fbonita(f); hoja(`<div class="eyebrow">${fb[0].toUpperCase() + fb.slice(1)}</div><div class="t2" style="margin:2px 0 16px">Resumen del día</div>
     <div class="row" style="margin-bottom:10px"><span class="t3 sp">Entreno</span><span class="mut sm">${x && x.estado === 'fui' ? esc(nombreDia(x.rutina)) : x && x.estado === 'no' ? 'No fuiste' : planFuturo(f)[f] ? `Toca ${esc(nombreDia(planFuturo(f)[f]).toLowerCase())}` : 'Sin marcar'}</span></div>
     ${hechos.length ? `<div class="card" style="padding:2px 14px">${hechos.map(([id, lg]) => `<div class="it">${foto(id)}<div class="sp"><div class="t4">${esc(ej(id).nombre)}</div><div class="mut xs">${lg.find(e => e.fecha === f).sets.map(z => `${kg(z.kg)}×${z.reps}`).join(' · ')}</div></div></div>`).join('')}</div>
       <button class="btn pri" style="margin-top:10px" id="mver">${ic('pesa', 18)}Ver entreno</button>` : ''}
-    <div class="row" style="margin-top:10px;gap:8px"><button class="btn sp" id="mf">Fui</button><button class="btn sp" id="mn" style="margin:0">No fui</button>${x ? `<button class="icono" id="mb" aria-label="Quitar marca" style="width:52px;height:52px;border-radius:var(--r-m)">${ic('x', 18)}</button>` : ''}</div>
+    ${x ? `<div id="mcambia"><button class="enlace" id="mcam" style="margin-top:${hechos.length ? 12 : 0}px">Cambiar marca</button></div>` : marcar}
     <div class="row" style="margin:24px 0 10px"><span class="t3 sp">Comida</span>${ec ? `<span class="row xs" style="gap:6px;color:${COLOR_COMIDA[ec]};font-weight:600"><i class="pc-l" style="background:${COLOR_COMIDA[ec]}"></i>${{ ok: 'Cumplida', casi: 'Cerca', mal: 'Lejos', curso: 'En curso' }[ec]}</span>` : ''}</div>
     ${l.length ? `<div class="card">${resumenMacros(s, o, 104, f < hoy())}<div class="sm" style="margin-top:14px;color:var(--sec)">${textoComida}</div></div>
       <div class="card" style="padding:2px 14px;margin-top:10px">${MOMENTOS.map(([k, n]) => { const it = l.filter(c => momentoDe(c) === k); return it.length ? it.map(c => `<div class="it">${c.foto ? `<img src="${c.foto}" style="width:44px;height:44px;border-radius:12px;object-fit:cover;flex:none">` : `<span class="icono">${ic('comida', 16)}</span>`}<div class="sp"><div class="xs t-ter">${n}${c.h ? ' · ' + c.h : ''}</div><div class="sm" style="font-weight:600">${esc(c.n)}</div></div><span class="mut xs">${c.kcal} kcal · ${c.p} g</span></div>`).join('') : ''; }).join('')}</div>`
       : `<div class="mut sm">${textoComida}</div>`}`, null, sh => {
     const mv = $('#mver', sh); if (mv) mv.onclick = () => abrirSesion(f, 'cal');
-    $('#mf', sh).onclick = () => { S.dias[f] = Object.assign(S.dias[f] || {}, { estado: 'fui' }); guardar(); cerrarHoja(); vCal(); };
-    $('#mn', sh).onclick = () => { S.dias[f] = Object.assign(S.dias[f] || {}, { estado: 'no' }); guardar(); cerrarHoja(); vCal(); };
-    const b = $('#mb', sh); if (b) b.onclick = () => { delete S.dias[f]; guardar(); cerrarHoja(); vCal(); };
+    const cablear = () => {
+      $('#mf', sh).onclick = () => { S.dias[f] = Object.assign(S.dias[f] || {}, { estado: 'fui' }); guardar(); cerrarHoja(); vCal(); };
+      $('#mn', sh).onclick = () => { S.dias[f] = Object.assign(S.dias[f] || {}, { estado: 'no' }); guardar(); cerrarHoja(); vCal(); };
+      const b = $('#mb', sh); if (b) b.onclick = () => { delete S.dias[f]; guardar(); cerrarHoja(); vCal(); };
+    };
+    const cam = $('#mcam', sh);
+    if (cam) cam.onclick = () => { const c = $('#mcambia', sh); c.innerHTML = marcar; c.firstChild.style.marginTop = hechos.length ? '10px' : '0'; c.firstChild.classList.add('cascada'); cablear(); };
+    else cablear();
+    llenar(sh);
   });
 }
 
@@ -628,34 +664,87 @@ function cablearPlan() {
   $$('[data-edit]').forEach(b => b.onclick = () => editarDia(+b.dataset.edit));
   const n = $('#nuevodia'); if (n) n.onclick = () => { const id = 'ABCDEFGHIJ'[S.rutina.length] || String(S.rutina.length + 1); S.rutina.push({ id, nombre: 'Nuevo día', ejercicios: [] }); guardar(); editarDia(S.rutina.length - 1); };
 }
-// Ajustes (rueda arriba en Inicio): IA, copia de seguridad y restaurar plan.
+// ================= Ajustes =================
+// Lista agrupada de iOS: cada fila enseña su valor y abre su hoja (el lima vive dentro de las hojas, no en la pantalla).
+const AJ = {
+  ia: { t: 'Inteligencia artificial', ic: 'ia', c: 'var(--violeta)' },
+  mem: { t: 'Memoria del entrenador', ic: 'idea', c: 'var(--azul)' },
+  obj: { t: 'Objetivo', ic: 'diana', c: 'var(--naranja)' },
+  dias: { t: 'Días de gym', ic: 'calendario', c: 'var(--ok)' },
+  salud: { t: 'Salud del iPhone', ic: 'corazon', c: 'var(--rojo-ios)' },
+  copia: { t: 'Copia en Drive', ic: 'nube', c: '#0a84ff' },
+  archivo: { t: 'Archivo de copia', ic: 'archivo', c: 'var(--s3)' },
+};
+function valorAjuste(k) {
+  const n = (S.memoria || []).length, c = confCopia(), x = saludHoy();
+  return {
+    ia: claveIA() ? 'Activada' : 'Sin activar',
+    mem: n ? `${n} ${n === 1 ? 'cosa' : 'cosas'}` : 'Vacía',
+    obj: (MODOS[(S.perfil || {}).modo] || {}).nombre || 'Sin elegir',
+    dias: diasGym().map(i => 'LMXJVSD'[i]).join(' '),
+    salud: !c ? 'Sin activar' : x ? 'Conectada' : 'Sin datos',
+    copia: c ? 'Activada' : 'Sin activar',
+    archivo: '',
+  }[k];
+}
 function vAjustes() {
-  let h = cabecera('', 'Ajustes');
-  h += seccionMemoria().replace('<div class="sec">', '<div class="sec" style="margin-top:0">');
-  h += seccionIA();
-  h += seccionSalud();
-  h += seccionCopia();
-  h += `<div class="sec"><span class="t2">Archivo de copia</span></div><div class="card"><p class="mut sm" style="margin-bottom:12px">Además de Drive, puedes guardar o cargar una copia como archivo.</p>
-    <div class="row"><button class="btn sp" id="exp">Exportar</button><button class="btn sp" id="imp" style="margin:0">Importar</button></div><input type="file" id="fimp" accept="application/json,.json" hidden></div>
-    <div class="sec"><span class="t2">Objetivo de comida</span></div>
-    <div class="card"><div class="tabs modos" style="margin:0 0 10px">${Object.entries(MODOS).map(([k, m]) => `<button class="${(S.perfil || {}).modo === k ? 'on' : ''}" data-modo="${k}">${m.nombre}</button>`).join('')}</div>
-    <div class="mut xs">${(() => { const o = objetivos(); return `${o.kcal} kcal y ${o.prot} g de proteína al día · ${textoGasto(o.gasto || gastoReal())}`; })()}</div></div>
-    <div class="sec"><span class="t2">Plan de entreno</span></div>
-    <div class="card"><div class="row" style="margin-bottom:12px"><div class="sp"><div class="t3">Tus días de gym</div><div class="mut xs">Salen en el calendario con lo que te toca · objetivo: ${objetivoSemana()} por semana</div></div></div>
-      <div class="dias-gym">${'LMXJVSD'.split('').map((l, i) => `<button class="${diasGym().includes(i) ? 'on' : ''}" data-dg="${i}" aria-label="${DIAS[(i + 1) % 7]}">${l}</button>`).join('')}</div></div>
-    <button class="btn sec2" id="reset" style="margin-top:12px">Restaurar el plan inicial</button>`;
+  const fila = k => `<button class="aj-fila" data-aj="${k}"><span class="aj-ic" style="background:${AJ[k].c}">${ic(AJ[k].ic, 17)}</span><span class="aj-r"><span class="aj-t">${AJ[k].t}</span><span class="aj-v">${esc(valorAjuste(k))}</span>${ic('der', 16)}</span></button>`;
+  const grupo = (t, filas) => `<div class="grupo-t">${t}</div><div class="grupo">${filas}</div>`;
+  let h = cabecera('Mi Gym', 'Ajustes');
+  h += grupo('Entrenador', fila('ia') + fila('mem'));
+  h += grupo('Tu plan', fila('obj') + fila('dias'));
+  h += grupo('Tus datos', fila('salud') + fila('copia') + fila('archivo'));
+  h += grupo('Zona peligrosa', `<button class="aj-fila peligro" id="reset"><span class="aj-ic" style="background:var(--mal)">${ic('reinicio', 17)}</span><span class="aj-r"><span class="aj-t">Restaurar plan inicial</span></span></button>`);
   $('#app').innerHTML = h;
-  $('#verMem').onclick = verMemoria;
-  $$('[data-modo]').forEach(b => b.onclick = () => { S.perfil = Object.assign(S.perfil || {}, { modo: b.dataset.modo, kcalManual: 0 }); guardar(); vAjustes(); toast('Objetivo: ' + MODOS[b.dataset.modo].nombre); });
-  cablearCopia(); cablearSalud();
-  $$('[data-dg]').forEach(b => b.onclick = () => {
+  $$('[data-aj]').forEach(b => b.onclick = () => b.dataset.aj === 'mem' ? verMemoria() : hojaAjuste(b.dataset.aj));
+  $('#reset').onclick = async () => {
+    if (!await confirmar('¿Restaurar el plan inicial?', 'Vuelven los entrenos de serie. Tu historial de pesos se mantiene.', 'Restaurar')) return;
+    S.rutina = clone(RUTINA_INICIAL); S.siguiente = 0; guardar(); toast('Plan restaurado');
+  };
+  refrescarHojaAjuste();
+}
+// Contenido de cada hoja de Ajustes. Las secciones de otros módulos (IA, Salud, Copia) se reutilizan tal cual, sin su título.
+const sinTitulo = html => html.replace(/^\s*<div class="sec">[\s\S]*?<\/div>\s*/, '');
+function contenidoAjuste(k) {
+  const tit = `<div class="t2 hoja-t">${AJ[k].t}</div>`;
+  if (k === 'ia') return tit + sinTitulo(seccionIA());
+  if (k === 'salud') return tit + sinTitulo(seccionSalud());
+  if (k === 'copia') return tit + sinTitulo(seccionCopia());
+  if (k === 'obj') {
+    const o = objetivos(), modo = (S.perfil || {}).modo, desc = { definicion: 'Déficit para quitar grasa sin perder fuerza', recomposicion: 'Comer lo que gastas', volumen: 'Un poco de superávit para crecer' };
+    return tit + `<p class="hoja-x">Ajusta las calorías y la proteína de cada día.</p><div class="opc">${Object.entries(MODOS).map(([m, x]) => `<button class="${modo === m ? 'on' : ''}" data-modo="${m}"><span class="sp"><span class="t4" style="display:block">${x.nombre}</span><span class="xs mut">${desc[m] || ''}</span></span>${ic('check', 20)}</button>`).join('')}</div>
+      <p class="mut sm" style="margin-top:12px">${o.kcal} kcal y ${o.prot} g de proteína al día · ${textoGasto(o.gasto || gastoReal())}</p>`;
+  }
+  if (k === 'dias') return tit + `<p class="hoja-x">Salen en el calendario con lo que te toca. Objetivo: ${objetivoSemana()} por semana.</p>
+    <div class="dias-gym">${'LMXJVSD'.split('').map((l, i) => `<button class="${diasGym().includes(i) ? 'on' : ''}" data-dg="${i}" aria-label="${DIAS[(i + 1) % 7]}" aria-pressed="${diasGym().includes(i)}">${l}</button>`).join('')}</div>`;
+  if (k === 'archivo') return tit + `<p class="hoja-x">Además de Drive, puedes guardar o cargar una copia como archivo.</p>
+    <div class="row" style="gap:8px"><button class="btn sp" id="exp">${ic('archivo', 18)}Exportar</button><button class="btn sp" id="imp" style="margin:0">Importar</button></div><input type="file" id="fimp" accept="application/json,.json" hidden>`;
+  return tit;
+}
+function cablearAjuste(k, sh) {
+  if (k === 'ia') cablearIA();
+  if (k === 'salud') cablearSalud();
+  if (k === 'copia') cablearCopia();
+  if (k === 'obj') $$('[data-modo]', sh).forEach(b => b.onclick = () => {
+    if ((S.perfil || {}).modo === b.dataset.modo) return;
+    S.perfil = Object.assign(S.perfil || {}, { modo: b.dataset.modo, kcalManual: 0 }); guardar(); vAjustes(); toast('Objetivo: ' + MODOS[b.dataset.modo].nombre);
+  });
+  if (k === 'dias') $$('[data-dg]', sh).forEach(b => b.onclick = () => {
     const i = +b.dataset.dg, l = diasGym(), nl = l.includes(i) ? l.filter(x => x !== i) : l.concat(i);
     if (!nl.length) { toast('Deja al menos un día'); return; }
     S.perfil = Object.assign(S.perfil || {}, { diasGym: nl.sort((a, b) => a - b), objetivoSemanal: nl.length }); guardar(); vAjustes();
   });
-  cablearIA();
-  $('#exp').onclick = exportar; $('#imp').onclick = () => $('#fimp').click(); $('#fimp').onchange = importar;
-  $('#reset').onclick = () => { if (confirm('¿Volver al plan inicial? Tu historial de pesos se mantiene.')) { S.rutina = clone(RUTINA_INICIAL); S.siguiente = 0; guardar(); toast('Plan restaurado'); } };
+  if (k === 'archivo') { $('#exp', sh).onclick = exportar; $('#imp', sh).onclick = () => $('#fimp', sh).click(); $('#fimp', sh).onchange = importar; }
+}
+function hojaAjuste(k) {
+  hoja(`<div class="aj-cont">${contenidoAjuste(k)}</div>`, null, sh => { sh.dataset.ajuste = k; cablearAjuste(k, sh); });
+}
+// Si algo repinta Ajustes (guardar la clave, activar la copia, leer Salud…), la hoja abierta se pone al día en sitio
+function refrescarHojaAjuste() {
+  const bg = hojaAbierta(), sh = bg && $('.sheet[data-ajuste]', bg); if (!sh) return;
+  const k = sh.dataset.ajuste, c = $('.aj-cont', sh), foco = document.activeElement && document.activeElement.id;
+  c.innerHTML = contenidoAjuste(k); cablearAjuste(k, sh);
+  if (foco && $('#' + foco, sh) && /^(INPUT|TEXTAREA)$/.test($('#' + foco, sh).tagName)) $('#' + foco, sh).focus({ preventScroll: true });
 }
 
 function editarDia(i) {
@@ -695,32 +784,76 @@ function elegirEjercicio(cb, grupoIni) {
 }
 
 // ================= Hoja inferior =================
+// Entra desde abajo (CSS, 320 ms) y sale al revés (220 ms). Se cierra con el asa, deslizando hacia abajo o tocando fuera.
+// Si ya había una abierta, la nueva la sustituye sin volver a animar (cambio de contenido en sitio).
 let alCerrar = null;
+const hojaAbierta = () => $('.sheet-bg:not(.sale)');
 function hoja(html, onClose, wire) {
-  const old = $('.sheet-bg'); if (old) old.remove();
+  const habia = !!hojaAbierta();
+  $$('.sheet-bg').forEach(x => x.remove());
   alCerrar = onClose || null;
-  const bg = document.createElement('div'); bg.className = 'sheet-bg';
-  bg.innerHTML = `<div class="sheet"><button class="asa" aria-label="Cerrar"><span class="bar"></span></button>${html}<button class="btn sec2" style="margin-top:16px" data-cerrar>Cerrar</button></div>`;
-  bg.onclick = e => { if (e.target === bg) cerrarHoja(); };
+  const bg = document.createElement('div'); bg.className = 'sheet-bg' + (habia ? ' cambia' : '');
+  bg.innerHTML = `<div class="velo"></div><div class="sheet" role="dialog" aria-modal="true"><button class="asa" aria-label="Cerrar"><span class="bar"></span></button>${html}</div>`;
+  const velo = $('.velo', bg), sh = $('.sheet', bg);
+  velo.onclick = () => cerrarHoja();
+  // La pantalla de detrás se aleja desde el centro de lo que se ve
+  const app = $('#app'); if (app && !habia) app.style.transformOrigin = `50% ${Math.round(scrollY + innerHeight / 2)}px`;
+  document.body.classList.add('con-hoja');
   document.body.appendChild(bg);
-  $('[data-cerrar]', bg).onclick = () => cerrarHoja();
-  // Como en iPhone: tocar la barrita de arriba cierra, y deslizar hacia abajo también
-  const sh = $('.sheet', bg), asa = $('.asa', bg);
-  asa.onclick = () => cerrarHoja();
-  let y0 = null, dy = 0;
-  sh.addEventListener('touchstart', e => { if (sh.scrollTop <= 0 || e.target.closest('.asa')) { y0 = e.touches[0].clientY; dy = 0; } else y0 = null; }, { passive: true });
-  sh.addEventListener('touchmove', e => { if (y0 == null) return; dy = e.touches[0].clientY - y0; if (dy > 0 && (sh.scrollTop <= 0)) { sh.style.transition = 'none'; sh.style.transform = `translateY(${dy}px)`; } }, { passive: true });
-  sh.addEventListener('touchend', () => { if (y0 == null) return; sh.style.transition = 'transform .2s'; if (dy > 110) { sh.style.transform = 'translateY(100%)'; setTimeout(cerrarHoja, 180); } else sh.style.transform = ''; y0 = null; });
+  // Cualquier botón con data-cerrar dentro del contenido también cierra (p. ej. un "Listo")
+  $$('[data-cerrar]', bg).forEach(b => b.onclick = () => cerrarHoja());
+  $('.asa', bg).onclick = () => cerrarHoja();
+  // Deslizar para cerrar, como en iPhone: el velo se aclara al bajar, hacia arriba hay resistencia,
+  // y se cierra si bajas más de 110 px o la sueltas rápido (> 0,5 px/ms).
+  let y0 = null, dy = 0, yA = 0, tA = 0, vel = 0;
+  sh.addEventListener('touchstart', e => {
+    if (sh.scrollTop <= 0 || e.target.closest('.asa')) { y0 = yA = e.touches[0].clientY; tA = performance.now(); dy = 0; vel = 0; } else y0 = null;
+  }, { passive: true });
+  sh.addEventListener('touchmove', e => {
+    if (y0 == null) return;
+    const y = e.touches[0].clientY, t = performance.now();
+    dy = y - y0; vel = (y - yA) / Math.max(1, t - tA); yA = y; tA = t;
+    const sinScroll = sh.scrollHeight <= sh.clientHeight + 1;
+    if (sh.scrollTop > 0 || (dy < 0 && !sinScroll)) return;
+    const d = dy > 0 ? dy : dy / 3;
+    sh.style.transition = 'none'; sh.style.transform = `translateY(${d}px)`;
+    velo.style.transition = 'none'; velo.style.opacity = String(Math.max(0, 1 - Math.max(0, dy) / 400));
+  }, { passive: true });
+  sh.addEventListener('touchend', () => {
+    if (y0 == null) return; y0 = null;
+    if (dy > 110 || (dy > 12 && vel > 0.5)) { cerrarHoja(); return; }
+    sh.style.transition = `transform ${reducido() ? 0 : 320}ms ${E_SPRING}`; sh.style.transform = '';
+    velo.style.transition = 'opacity 200ms'; velo.style.opacity = '';
+  });
   // Teclado del iPhone: la hoja se queda en la parte visible (encima del teclado) y el campo activo se centra
   const vv = window.visualViewport;
   if (vv) {
-    const ajustar = () => { if (!bg.isConnected) { vv.removeEventListener('resize', ajustar); vv.removeEventListener('scroll', ajustar); return; } bg.style.top = vv.offsetTop + 'px'; bg.style.height = vv.height + 'px'; bg.style.bottom = 'auto'; sh.style.maxHeight = Math.round(vv.height * 0.92) + 'px'; const a = document.activeElement; if (a && sh.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) a.scrollIntoView({ block: 'center' }); };
+    const ajustar = () => { if (!bg.isConnected || bg.classList.contains('sale')) { vv.removeEventListener('resize', ajustar); vv.removeEventListener('scroll', ajustar); return; } bg.style.top = vv.offsetTop + 'px'; bg.style.height = vv.height + 'px'; bg.style.bottom = 'auto'; sh.style.maxHeight = Math.round(vv.height * 0.92) + 'px'; const a = document.activeElement; if (a && sh.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) a.scrollIntoView({ block: 'center' }); };
     vv.addEventListener('resize', ajustar); vv.addEventListener('scroll', ajustar);
   }
   sh.addEventListener('focusin', e => { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) setTimeout(() => e.target.isConnected && e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300); });
-  if (wire) wire($('.sheet', bg));
+  if (wire) wire(sh);
 }
-function cerrarHoja() { const bg = $('.sheet-bg'); if (bg) bg.remove(); const f = alCerrar; alCerrar = null; if (f) f(); }
+// Cierre animado: la hoja baja desde donde esté (también a mitad de arrastre) y el velo se desvanece; luego se quita.
+// Mientras sale lleva .sale e inert: para la app ya no hay hoja abierta (ocupado(), el FAB, abrir otra).
+function cerrarHoja() {
+  const bg = hojaAbierta();
+  if (bg) {
+    bg.classList.add('sale'); bg.inert = true;
+    document.body.classList.remove('con-hoja');
+    $$('.cal .d.sel').forEach(d => d.classList.remove('sel'));
+    const sh = $('.sheet', bg), velo = $('.velo', bg), quitar = () => bg.remove();
+    if (reducido() || !sh.animate) quitar();
+    else {
+      const desde = getComputedStyle(sh).transform, op = getComputedStyle(velo).opacity;
+      sh.animate([{ transform: desde === 'none' ? 'translateY(0)' : desde }, { transform: 'translateY(100%)' }], { duration: 220, easing: E_IN, fill: 'forwards' });
+      velo.animate([{ opacity: op }, { opacity: 0 }], { duration: 180, easing: E_IN, fill: 'forwards' });
+      setTimeout(quitar, 230);
+    }
+  }
+  const f = alCerrar; alCerrar = null; if (f) f();
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && hojaAbierta() && !$('.dlg-bg')) cerrarHoja(); });
 
 // ================= Copias =================
 async function exportar() {
@@ -730,15 +863,17 @@ async function exportar() {
 }
 function importar(e) {
   const f = e.target.files[0]; if (!f) return;
-  f.text().then(t => { const d = JSON.parse(t); if (!d.rutina || !d.logs) throw 0; if (confirm('Esto sustituye los datos de este móvil por los de la copia. ¿Seguir?')) { S = migrar(d); guardar(); render(); toast('Copia importada'); } })
-    .catch(() => toast('Ese archivo no es una copia válida'));
+  e.target.value = ''; // así se puede volver a elegir el mismo archivo
+  f.text().then(t => { const d = JSON.parse(t); if (!d.rutina || !d.logs) throw 0; return d; })
+    .then(async d => { if (await confirmar('¿Cargar esta copia?', 'Sustituye los datos de este móvil por los de la copia.', 'Cargar')) { S = migrar(d); guardar(); cerrarHoja(); render(); toast('Copia importada'); } },
+      () => toast('Ese archivo no es una copia válida'));
 }
 
 // ================= Actualización automática =================
 // En el móvil la app se reanuda sin recargar: al abrirla o volver a ella mira si hay versión nueva y se recarga.
 // Nunca a mitad de algo (entreno en curso, hoja o chat abiertos, escribiendo): espera a que termine.
 let tReintento = null;
-const ocupado = () => !!(S.activa || $('.sheet-bg') || $('#chatp') || (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)));
+const ocupado = () => !!(S.activa || hojaAbierta() || $('.dlg-bg') || $('#chatp') || (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)));
 async function comprobarVersion() {
   try {
     const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' });
@@ -759,7 +894,7 @@ async function comprobarVersion() {
     location.reload();
   } catch (e) {}
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; comprobarVersion(); if (!$('.sheet-bg') && !$('#chatp')) entrenoOlvidado(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; comprobarVersion(); if (!hojaAbierta() && !$('#chatp')) entrenoOlvidado(); });
 setInterval(comprobarVersion, 5 * 60 * 1000);
 
 render();
