@@ -54,11 +54,11 @@ function consejoComida(s, o) {
 const claveIA = () => { try { return localStorage.getItem('migym.ia') || ''; } catch (e) { return ''; } };
 const GEMINI = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3-flash-preview', 'gemini-flash-latest', 'gemini-3.5-flash-lite'];
 
-function promptComida(texto) {
-  const o = objetivos(), s = sumar(comidasHoy());
+function promptComida(texto, fecha) {
+  const pasado = fecha && fecha !== hoy(), o = objetivos(), s = sumar((S.comidas || {})[fecha || hoy()] || []);
   return `Eres nutricionista deportivo. Analiza la comida ${texto ? `descrita así: "${texto}"` : 'de las fotos'}${texto ? ' (y las fotos si las hay)' : ''}. Puede haber varias fotos: el plato y también envases, ingredientes o etiquetas.
 Si alguna foto muestra la TABLA NUTRICIONAL de un envase, usa esos valores reales y calcula según la cantidad que se ve o se indica. Si se ve la MARCA y el producto pero no la tabla, búscalo (si puedes buscar en internet) para usar sus valores exactos. Si no, estima cantidades realistas (raciones de España).
-Usuario: hombre, 22 años, 1,88 m, ${kg(pesoActual())} kg; objetivo ${o.plan.nombre.toLowerCase()}: ${o.kcal} kcal y ${o.prot} g de proteína al día. Hoy, antes de esta comida, lleva ${s.kcal} kcal y ${s.p} g de proteína. Son las ${new Date().getHours()}:00.
+Usuario: hombre, 22 años, 1,88 m, ${kg(pesoActual())} kg; objetivo ${o.plan.nombre.toLowerCase()}: ${o.kcal} kcal y ${o.prot} g de proteína al día. ${pasado ? `Es una comida de un día pasado (${fbonita(fecha)}) que apunta tarde; ese día, sin contar esta, lleva ${s.kcal} kcal y ${s.p} g de proteína. En el consejo no le digas qué comer hoy: valora brevemente cómo quedó ese día.` : `Hoy, antes de esta comida, lleva ${s.kcal} kcal y ${s.p} g de proteína. Son las ${new Date().getHours()}:00.`}
 No le cambies la dieta: en "consejo" dile en UNA frase corta y práctica qué añadir o ajustar (por ejemplo, más proteína), teniendo en cuenta lo que le falta hoy.
 Responde SOLO con JSON válido, sin texto alrededor: {"nombre":"resumen corto del plato","platos":[{"nombre":"...","cantidad":"150 g","kcal":0,"prot":0,"carb":0,"grasa":0}],"kcal":0,"prot":0,"carb":0,"grasa":0,"consejo":"..."}`;
 }

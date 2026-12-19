@@ -503,3 +503,9 @@ button,input,textarea,.chk{touch-action:manipulation}
 .ps-d span{font-size:11px;color:var(--ter);font-weight:600}
 .ps-d.hoy span{color:var(--txt)}
 .tabs.meta-p{flex:none;width:auto}.tabs.meta-p button{flex:none;padding:0 12px;min-width:44px}
+
+.dia-com .d:not(.con) b{color:var(--ter)}
+.dia-com .d.sel{background:var(--acc);border-color:var(--acc)}
+.dia-com .d.sel span,.dia-com .d.sel b{color:var(--on-acc)!important}
+.aviso-dia{display:flex;align-items:center;gap:8px;background:var(--acc-tint);color:var(--acc);border-radius:var(--r-m);padding:10px 12px;margin-bottom:12px;font-size:14px}
+.aviso-dia span{color:var(--txt)}
