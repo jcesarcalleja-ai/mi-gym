@@ -868,3 +868,13 @@ html.chat-abierto main,html.chat-abierto nav,html.chat-abierto #encurso,html.cha
 #btit span{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;transition:transform 160ms var(--e-out)}
 #btit:not(.on) span{transform:translateY(6px)}
 body.con-hoja #btit,html.chat-abierto #btit{opacity:0}
+
+/* Análisis de comida: corregir a la IA hablando */
+.corr{margin-top:14px;padding-top:14px;border-top:1px solid var(--sep)}
+.corr-n{display:flex;gap:8px;align-items:flex-start;font-size:var(--f5);line-height:1.4;color:var(--sec);margin-top:6px}
+.corr-n svg{flex:none;color:var(--ok);margin-top:2px}
+.corr-f{display:flex;gap:8px;align-items:center;margin-top:10px}
+.corr-f .campo{min-width:0}
+.corr-ok{flex:none;width:44px;height:44px;border-radius:50%;background:var(--acc);color:#0b0b0c;display:grid;place-items:center;transition:opacity var(--d-2) var(--e-out),transform var(--d-1) var(--e-out)}
+.corr-ok:disabled{opacity:.35}
+.corr-ok:active{transform:scale(.94)}

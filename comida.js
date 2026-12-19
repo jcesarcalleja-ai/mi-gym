@@ -33,19 +33,30 @@ async function analizarComida(res, files, texto, despues, elegido, fecha) {
   cargando(`Analizando${files.length > 1 ? ` ${files.length} fotos` : ''}…`, files.length > 1 ? 'Leyendo etiquetas y cantidades' : 'Midiendo la ración y los ingredientes');
   try {
     const fotos = await Promise.all(files.map(x => prepararFoto(x))), f = fotos[0] || null, b64 = fotos.map(x => x.b64);
-    let d = validarComida(await preguntarIA(promptComida(texto, fecha), b64, false, OP_COMIDA));
-    if (d.buscarMarca && claveIA().startsWith('sk-ant-')) {
-      cargando('Buscando el producto…', esc(d.buscarMarca));
-      try { d = validarComida(await preguntarIA(promptComida(texto, fecha, d.buscarMarca), b64, true, OP_COMIDA)); } catch (e) {} // si falla, vale la primera estimación
-    }
-    pintarAnalisis(res, d, f, despues, elegido, fecha);
+    // Una pasada (y otra con búsqueda si hay marca o cadena). corr = {previo, notas} cuando él corrige a la IA.
+    const pasada = async corr => {
+      let d = validarComida(await preguntarIA(promptComida(texto, fecha, '', corr), b64, false, OP_COMIDA));
+      if (d.buscarMarca && claveIA().startsWith('sk-ant-')) {
+        cargando('Buscando en internet…', esc(d.buscarMarca));
+        try { d = validarComida(await preguntarIA(promptComida(texto, fecha, d.buscarMarca, corr), b64, true, OP_COMIDA)); } catch (e) {} // si falla, vale la primera estimación
+      }
+      return d;
+    };
+    // Hablar con la IA: cada corrección rehace el análisis con lo que él dice; si falla, se queda el anterior.
+    const notas = [];
+    const pintar = d => pintarAnalisis(res, d, f, despues, elegido, fecha, { notas, corregir: async nota => {
+      notas.push(nota); cargando('Corrigiendo…', esc(nota));
+      try { pintar(await pasada({ previo: d, notas })); }
+      catch (e) { notas.pop(); pintar(d); toast(e.message === 'SIN_CLAVE' ? 'Falta la clave de la IA' : 'No se pudo corregir: ' + e.message); }
+    } });
+    pintar(await pasada());
   } catch (e) {
     res.innerHTML = `<div class="card" style="margin-top:16px"><div class="t3" style="color:var(--mal)">No se pudo analizar</div><div class="mut sm" style="margin-top:4px">${esc(e.message === 'SIN_CLAVE' ? 'Falta la clave de la IA: ponla en Ajustes → Inteligencia artificial.' : e.message)}</div></div>`;
   }
 }
 // Resultado: ingredientes con gramos editables (recalculan kcal y macros en proporción), ración Menos/Normal/Más
 // (×0,75 / ×1 / ×1,25 sobre los gramos "normales") y totales editables a mano.
-function pintarAnalisis(res, d, f, despues, elegido, fecha) {
+function pintarAnalisis(res, d, f, despues, elegido, fecha, corr) {
   const K = ['kcal', 'prot', 'carb', 'grasa'], R = 'kcal p carb grasa'.split(' '), RACION = [['Menos', 0.75], ['Normal', 1], ['Más', 1.25]];
   const ing = d.platos.map(x => ({ ...x, normal: x.g })); let fr = 1;
   const resto = Object.fromEntries(K.map(k => [k, Math.max(0, d[k] - ing.reduce((a, x) => a + x[k], 0))])); // lo que la IA contó fuera de la lista
@@ -55,13 +66,15 @@ function pintarAnalisis(res, d, f, despues, elegido, fecha) {
   const conf = { alta: ['var(--acc)', 'Precisión alta'], media: ['var(--carb)', 'Precisión media'], baja: ['var(--mal)', 'Precisión baja: corrige los gramos si los sabes'] }[d.confianza];
   const notas = [conf ? `<span style="color:${conf[0]}">●</span> ${conf[1]}` : '', ...d.supuestos.map(esc)].filter(Boolean).join(' · ');
   const t0 = totales();
-  res.innerHTML = `<div class="card" style="margin-top:16px">${f ? `<img src="${f.mini}" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:var(--r-m);margin-bottom:12px">` : ''}
-    <div class="t3">${esc(d.nombre || 'Comida')}</div>${notas ? `<div class="xs mut" style="margin-top:4px;line-height:1.4">${notas}</div>` : ''}
+  res.innerHTML = `<div class="card" style="margin-top:16px"><div class="row" style="gap:12px;align-items:flex-start">${f ? `<img src="${f.mini}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:var(--r-m);flex:none">` : ''}
+    <div class="sp"><div class="t3">${esc(d.nombre || 'Comida')}</div>${notas ? `<div class="xs mut" style="margin-top:4px;line-height:1.4">${notas}</div>` : ''}</div></div>
     ${ing.length ? `<div class="tabs racion" style="margin:12px 0 4px">${RACION.map(([n, v]) => `<button data-fr="${v}" class="${v === 1 ? 'on' : ''}">${n}</button>`).join('')}</div>
     <div class="lista">${ing.map((x, i) => `<div class="it ing"><span class="sp sm">${esc(x.nombre)}</span>${x.g ? `<label class="ing-g"><input class="campo" data-g="${i}" type="number" inputmode="numeric" min="0" value="${x.g}" aria-label="Gramos de ${esc(x.nombre)}"><span class="xs mut">g</span></label>` : ''}<span class="xs mut ing-k" data-k="${i}">${Math.round(x.kcal)} kcal</span></div>`).join('')}</div>` : ''}
     <div class="grid-ej" style="margin-top:12px">${[['kcal', 'Calorías'], ['prot', 'Proteína (g)'], ['carb', 'Carbohidratos (g)'], ['grasa', 'Grasa (g)']].map(([k, n], j) => `<label class="xs mut">${n}<input class="campo" data-r="${R[j]}" type="number" inputmode="numeric" value="${t0[k]}"></label>`).join('')}</div>
     ${d.aviso ? `<div class="ch-aviso">${esc(d.aviso)}</div>` : ''}
     ${d.consejo ? `<div class="consejo">${ic('idea', 16)}<span>${esc(d.consejo)}</span></div>` : ''}
+    ${corr ? `<div class="corr"><div class="t4">¿Algo no cuadra? Díselo a la IA</div>${corr.notas.map(n => `<div class="corr-n">${ic('checkC', 14)}<span>${esc(n)}</span></div>`).join('')}
+      <div class="corr-f"><input class="campo sp" data-r="corr" placeholder="Eran 9 y falta la bebida" enterkeyhint="send" maxlength="300" aria-label="Corregir a la IA"><button class="corr-ok" data-r="corrOk" aria-label="Enviar corrección" disabled>${ic('enviar', 18)}</button></div></div>` : ''}
     <div style="margin-top:14px">${interruptorHabitual(false, 'data-r="hab"')}</div>
     <div style="margin-top:14px"><button class="btn pri" data-r="ok">${textoGuardarEn(elegido(), fecha)}</button><button class="btn sec2" data-r="no">Descartar</button></div></div>`;
   const campo = k => res.querySelector(`[data-r="${k}"]`), v = k => Math.max(0, Math.round(+campo(k).value || 0));
@@ -82,6 +95,11 @@ function pintarAnalisis(res, d, f, despues, elegido, fecha) {
     guardar(); toast(`${nombreMomento(momento)}${fecha !== hoy() ? ' del ' + DIAS[fdate(fecha).getDay()] : ''}: +${v('kcal')} kcal`); despues && despues();
   };
   res.querySelector('[data-r="no"]').onclick = () => { res.innerHTML = ''; };
+  if (corr) {
+    const ci = campo('corr'), cb = campo('corrOk'), enviar = () => { const t = ci.value.replace(/\s+/g, ' ').trim(); if (t) corr.corregir(t.slice(0, 300)); };
+    ci.oninput = () => { cb.disabled = !ci.value.trim(); }; cb.onclick = enviar;
+    ci.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); enviar(); } };
+  }
 }
 
 // Hoja para añadir comida: varias fotos (plato + envases/etiquetas) y/o texto; se analiza al pulsar "Analizar".
