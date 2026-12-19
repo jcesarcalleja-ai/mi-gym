@@ -31,6 +31,10 @@ HOY: ${hoy()} (${DIAS[new Date().getDay()]}).
 CAMBIOS SUELTOS DE CALENDARIO: ${Object.entries(S.planDia || {}).filter(([f]) => f >= hoy()).map(([f, v]) => `${f} ${v}`).join('; ') || 'ninguno'}.
 OBJETIVO SEMANAL: ${objetivoSemana()} entrenos; esta semana lleva ${entrenosSemana(lunes(hoy()))}. Días de gym: ${diasGym().map(i => DIAS[(i + 1) % 7]).join(', ')}. Próximos (calendario): ${Object.entries(planFuturo(fstr(new Date(Date.now() + 9 * 864e5)))).sort().slice(0, 6).map(([f, id]) => `${f} ${nombreDia(id)}`).join('; ') || 'ninguno'}.
 PESAJES RECIENTES: ${pesosTodos().slice(-10).map(x => `${x.f} ${x.kg} kg`).join(', ') || 'ninguno'}
+GASTO REAL (comida apuntada + pesajes + pasos): ${iaGasto()}
+RITMO DE PESO: ${iaRitmo()}
+CINTURA (cm): ${iaCintura()}
+¿MANTIENE LA FUERZA? (mejor 1RM estimado, últimas 2 semanas vs hace 4-6): ${iaFuerza()}
 RÉCORDS: ${records().slice(0, 10).map(r => `${ej(r.id).nombre} ${r.s.kg}x${r.s.reps} (${r.fecha})`).join('; ') || 'ninguno'}
 ${entrenoEnCurso()}
 ${contextoSalud()}

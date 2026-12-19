@@ -256,6 +256,7 @@ function pendientesHoy() {
   const ff = fechasFotos()[0], dFotos = ff ? Math.floor((fdate(f) - fdate(ff)) / 864e5) : null;
   if (dFotos === null || dFotos >= perfil().cadaSemanas * 7) add('fotos', 'camara', 'Fotos de progreso', dFotos === null ? 'Frente, perfil y espalda para ver tu cambio' : `Las últimas son de hace ${dFotos} días`, () => anadirFotos(render));
   const ps = pesosTodos(), pu = ps[ps.length - 1], dPeso = pu ? Math.floor((fdate(f) - fdate(pu.f)) / 864e5) : null;
+  const dCint = diasCintura(); if (dCint === null || dCint >= 7) add('cintura', 'regla', 'Medir la cintura', dCint === null ? 'Una vez por semana: la pista de la tripa' : `Última medida hace ${dCint} días`, () => apuntarCintura(render));
   if (dPeso === null || dPeso >= 3) add('peso', 'cuerpo', 'Pesarte', dPeso === null ? 'Apúntalo 2-3 veces por semana' : `Último pesaje hace ${dPeso} días`, () => apuntarPeso(render));
   const h = new Date().getHours(), com = comidasHoy(), tiene = k => com.some(c => momentoDe(c) === k);
   if (h >= 12 && !tiene('desayuno')) add('desayuno', 'sol', 'Apuntar el desayuno', 'Aún no lo has registrado hoy', () => anadirComida(render, 'desayuno'));

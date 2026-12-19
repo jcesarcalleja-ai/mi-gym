@@ -525,3 +525,57 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area
 /* Fundido corto al cambiar de pestaña (startViewTransition, donde exista) */
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.16s}
 @media (prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation:none}}
+
+/* ================= Progreso en definición (progreso.js) =================
+   Semáforo de ritmo · ¿mantengo la fuerza? · gasto real · gráficas de tendencia · comidas habituales */
+.ritmo{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:14px;background:var(--s2);font-size:12px;line-height:1.35;color:var(--sec)}
+.ritmo b{display:block;font-size:13.5px;font-weight:600;color:var(--txt)}
+.ritmo b small{font-size:12px;font-weight:500;color:var(--sec)}
+.ritmo .sem{flex:none;width:10px;height:10px;margin-top:4px;border-radius:99px;background:var(--ter)}
+.ritmo.verde{background:rgba(48,209,88,.1)} .ritmo.verde .sem{background:var(--ok);box-shadow:0 0 0 3px rgba(48,209,88,.2)}
+.ritmo.ambar{background:rgba(255,179,64,.1)} .ritmo.ambar .sem{background:var(--carb);box-shadow:0 0 0 3px rgba(255,179,64,.2)}
+.ritmo.rojo{background:rgba(255,69,58,.1)} .ritmo.rojo .sem{background:var(--mal);box-shadow:0 0 0 3px rgba(255,69,58,.2)}
+
+.fz{margin-bottom:20px}
+.fz-ic{flex:none;width:36px;height:36px;border-radius:99px;display:grid;place-items:center;background:var(--acc-tint);color:var(--acc)}
+.fz.ambar .fz-ic{background:rgba(255,179,64,.14);color:var(--carb)}
+.fz.rojo .fz-ic{background:rgba(255,69,58,.14);color:var(--mal)}
+.fz-pct{font-family:var(--num);font-size:13px;font-weight:600;color:var(--sec);margin-left:4px}
+.fz-l{margin-top:12px;border-top:1px solid var(--sep)}
+.fz-it{display:flex;align-items:center;gap:10px;width:100%;padding:10px 0;font-size:13.5px}
+.fz-it+.fz-it{border-top:1px solid var(--sep)}
+.fz-it .sp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fz-it b{color:var(--txt);font-family:var(--num)}
+.fz-d{flex:none;display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;min-width:58px;padding:3px 7px;border-radius:8px;font-size:12px;font-weight:600;font-family:var(--num)}
+.fz-d.ok{color:var(--ok);background:rgba(48,209,88,.12)}
+.fz-d.mal{color:var(--mal);background:rgba(255,69,58,.12)}
+.fz-d.igual{color:var(--sec);background:var(--s2)}
+
+.gasto .g-n{font-family:var(--num);font-size:32px;font-weight:700;line-height:1.1;margin-top:4px;color:var(--acc)}
+.gasto .g-o{font-family:var(--num);font-size:20px;font-weight:600;line-height:1.1;margin-top:4px}
+.gasto small{font-family:var(--fuente);font-size:12px;font-weight:500;color:var(--sec)}
+.g-det{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.g-det span{font-size:12px;color:var(--sec);background:var(--s2);border-radius:99px;padding:4px 10px}
+.g-det b{color:var(--txt);font-weight:600}
+.g-linea{width:100%;display:block;margin-top:12px;overflow:visible}
+
+.plato[data-edc]{cursor:pointer}
+.plato[data-edc]:active{opacity:.7}
+
+.hab{margin:0 0 14px}
+.hab-fila{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px 2px;scroll-padding:0 16px;scroll-snap-type:x proximity}
+.hab-fila::-webkit-scrollbar{display:none}
+.hab-chip{flex:none;display:flex;align-items:center;gap:8px;width:168px;padding:8px 10px 8px 8px;border-radius:14px;background:var(--s2);border:1px solid var(--sep);text-align:left;scroll-snap-align:start}
+.hab-chip.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.hab-chip img,.hab-chip .ph{width:36px;height:36px;flex:none;border-radius:10px;object-fit:cover;background:var(--s3);display:grid;place-items:center;color:var(--acc)}
+.hab-chip b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hab-chip .sp>span{display:block;font-size:11.5px;color:var(--sec);margin-top:1px}
+.hab-panel{margin-top:10px;padding:14px;border-radius:var(--r-l);background:var(--s2);border:1px solid var(--sep)}
+.hab-panel .tabs button{height:32px}
+.hab-check{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--r-m);background:var(--s2);font-size:14px;font-weight:500;color:var(--txt);cursor:pointer}
+.hab-check input{position:absolute;opacity:0;pointer-events:none}
+.hab-sw{flex:none;position:relative;width:44px;height:26px;border-radius:99px;background:var(--s3);transition:background .15s}
+.hab-sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:99px;background:#f5f5f7;transition:transform .15s}
+.hab-check input:checked+.hab-sw{background:var(--acc)}
+.hab-check input:checked+.hab-sw::after{transform:translateX(18px);background:#0b0b0c}
+.hab-check input:focus-visible+.hab-sw{outline:2px solid var(--acc);outline-offset:2px}

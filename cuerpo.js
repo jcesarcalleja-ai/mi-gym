@@ -22,9 +22,11 @@ const MODOS = { definicion: { extra: -500, nombre: 'Perder grasa', protKg: 2.2 }
 function objetivos() {
   const t = tmb(), g = ((S.cuerpo || []).filter(x => x.grasa).slice(-1)[0] || {}).grasa, modo = S.perfil && MODOS[S.perfil.modo];
   if (modo) {
-    const manual = +(S.perfil.kcalManual || 0), kcal = manual || Math.round((t.v * 1.55 + modo.extra) / 50) * 50;
+    // Con gasto real (progreso.js) se parte de él; en Perder grasa, con un déficit del 0,6 % del peso a la semana
+    const gr = gastoReal(), extra = gr.real && S.perfil.modo === 'definicion' ? -deficitDef() : modo.extra;
+    const manual = +(S.perfil.kcalManual || 0), kcal = manual || Math.round((gr.v + extra) / 50) * 50;
     const prot = Math.round(pesoActual() * modo.protKg / 5) * 5, grasa = Math.round(pesoActual() * 0.8 / 5) * 5;
-    return { kcal, prot, grasa, protKg: modo.protKg, modo: S.perfil.modo, carb: Math.max(0, Math.round((kcal - prot * 4 - grasa * 9) / 4 / 5) * 5), tmb: t, plan: { extra: manual ? kcal - Math.round(t.v * 1.55) : modo.extra, nombre: modo.nombre, por: manual ? 'objetivo ajustado' : (g != null ? `${kg(g)} % de grasa` : 'elegido por ti') } };
+    return { kcal, prot, grasa, protKg: modo.protKg, modo: S.perfil.modo, carb: Math.max(0, Math.round((kcal - prot * 4 - grasa * 9) / 4 / 5) * 5), tmb: t, gasto: gr, plan: { extra: manual ? kcal - Math.round(gr.v) : extra, nombre: modo.nombre, por: manual ? 'objetivo ajustado' : gr.real ? 'ajustado a tu gasto real' : (g != null ? `${kg(g)} % de grasa` : 'elegido por ti') } };
   }
   const plan = g == null ? { extra: 200, nombre: 'Volumen suave', por: 'sin dato de grasa' } : g >= 20 ? { extra: 0, nombre: 'Recomposición', por: `${kg(g)} % de grasa` } : g >= 15 ? { extra: 200, nombre: 'Volumen suave', por: `${kg(g)} % de grasa` } : { extra: 300, nombre: 'Volumen limpio', por: `${kg(g)} % de grasa` };
   const kcal = Math.round((t.v * 1.55 + plan.extra) / 50) * 50, prot = Math.round(pesoActual() * 2 / 5) * 5, grasa = Math.round(pesoActual() * 0.9 / 5) * 5;
@@ -127,11 +129,12 @@ function vCuerpo() {
   }
   const ps = pesosTodos(), sem = ps.filter(x => x.f >= fstr(new Date(Date.now() - 7 * 864e5))), sem0 = ps.filter(x => x.f < fstr(new Date(Date.now() - 7 * 864e5)) && x.f >= fstr(new Date(Date.now() - 14 * 864e5)));
   const media = l => l.length ? l.reduce((a, x) => a + x.kg, 0) / l.length : null, m1 = media(sem), m0 = media(sem0);
-  h += `<div class="sec"><span class="t2">Peso</span><button class="mini l" id="cuPeso">${ic('mas', 14)}Apuntar</button></div><div class="card">${ps.length ? `<div class="row"><div class="sp"><div class="peso" style="text-align:left;font-size:26px">${kg(ps[ps.length - 1].kg)}<small>kg</small></div><div class="mut xs">${m1 && m0 ? `Media semanal ${kg(Math.round(m1 * 10) / 10)} kg (${m1 - m0 >= 0 ? '+' : ''}${kg(Math.round((m1 - m0) * 10) / 10)} vs semana anterior)` : 'Apúntalo 2-3 veces por semana para ver la tendencia'}</div></div></div>${graficaPeso()}` : '<div class="mut sm">Apunta tu peso 2-3 veces por semana. La prueba completa sigue siendo cada 4 semanas.</div>'}</div>`;
+  h += `<div class="sec"><span class="t2">Peso</span><button class="mini l" id="cuPeso">${ic('mas', 14)}Apuntar</button></div><div class="card">${ps.length ? `<div class="row"><div class="sp"><div class="peso" style="text-align:left;font-size:26px">${kg(ps[ps.length - 1].kg)}<small>kg</small></div><div class="mut xs">${m1 && m0 ? `Media semanal ${kg(Math.round(m1 * 10) / 10)} kg (${m1 - m0 >= 0 ? '+' : ''}${kg(Math.round((m1 - m0) * 10) / 10)} vs semana anterior)` : 'Apúntalo 2-3 veces por semana para ver la tendencia'}</div></div></div>${graficaTendencia()}${filaRitmo('margin-top:12px')}` : '<div class="mut sm">Apunta tu peso 2-3 veces por semana. La prueba completa sigue siendo cada 4 semanas.</div>'}</div>`;
+  h += seccionCintura();
   h += seccionFotos();
   h += `<div class="sec"><span class="t2">Tu objetivo diario</span></div>
     <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><b class="lima">${o.kcal}</b><span>kcal al día</span></div><div class="stat"><b style="color:#7cc6ff">${o.prot} g</b><span>proteína al día</span></div></div>
-    <p class="mut sm" style="margin-top:10px"><b class="lima">${o.plan.nombre}</b> (${o.plan.por}): metabolismo basal ${o.tmb.v} kcal (${o.tmb.origen}) × 1,55 por tu actividad${o.plan.extra < 0 ? ` − ${-o.plan.extra} kcal para perder grasa` : o.plan.extra > 0 ? ` + ${o.plan.extra} kcal para construir músculo` : ' = lo que gastas: así ganas músculo y pierdes grasa a la vez'}. Proteína: ${kg(o.protKg)} g por kg. ${o.plan.extra < 0 ? 'Mira la tendencia en cada prueba: la grasa debe bajar y el músculo mantenerse. Si bajas más de 1 kg por semana, come algo más.' : o.plan.extra > 0 ? 'Mira la tendencia en cada prueba: el músculo debe subir sin que la grasa se dispare.' : 'Mira la tendencia en cada prueba: la grasa debe bajar y el músculo subir aunque el peso apenas cambie.'}</p>`;
+    <p class="mut sm" style="margin-top:10px"><b class="lima">${o.plan.nombre}</b> (${o.plan.por}): ${o.gasto && o.gasto.real ? `tu gasto real ${o.gasto.v} kcal (con ${o.gasto.n} días de datos)` : `metabolismo basal ${o.tmb.v} kcal (${o.tmb.origen}) × 1,55 por tu actividad`}${o.plan.extra < 0 ? ` − ${-o.plan.extra} kcal para perder grasa` : o.plan.extra > 0 ? ` + ${o.plan.extra} kcal para construir músculo` : ' = lo que gastas: así ganas músculo y pierdes grasa a la vez'}. Proteína: ${kg(o.protKg)} g por kg. ${o.plan.extra < 0 ? 'Mira la tendencia en cada prueba: la grasa debe bajar y el músculo mantenerse. Si bajas más de 1 kg por semana, come algo más.' : o.plan.extra > 0 ? 'Mira la tendencia en cada prueba: el músculo debe subir sin que la grasa se dispare.' : 'Mira la tendencia en cada prueba: la grasa debe bajar y el músculo subir aunque el peso apenas cambie.'}</p>`;
   if (l.length) h += `<div class="sec"><span class="t2">Historial de pruebas</span></div><div class="card lista" style="padding:4px 14px">${l.slice().reverse().map((x, i) => `<div class="it"><span class="mut sm" style="width:56px">${fcorta(x.fecha)}</span><span class="sp sm">${CAMPOS.filter(([k]) => x[k] != null && x[k] !== '').map(([k, n, ud]) => `${n.split(' ')[0]} <b>${kg(x[k])}</b>${ud === '%' ? '%' : ''}`).join(' · ')}</span><button class="icono" data-delp="${l.length - 1 - i}" style="width:32px;height:32px;color:var(--rojo)">${ic('x', 16)}</button></div>`).join('')}</div>`;
   h += `<div class="sec"><span class="t2">Tus datos</span></div><div class="row" style="gap:8px">
     <label class="sp mut xs">Altura (cm)<input class="campo" id="pa" type="number" value="${p.altura}"></label>
@@ -140,6 +143,7 @@ function vCuerpo() {
   $('#app').innerHTML = h;
   $('#nuevaPrueba').onclick = () => nuevaPrueba(vCuerpo);
   $('#cuPeso').onclick = () => apuntarPeso(vCuerpo);
+  $('#cuCint').onclick = () => apuntarCintura(vCuerpo);
   cablearFotos(vCuerpo);
   $$('[data-delp]').forEach(b => b.onclick = () => { if (confirm('¿Borrar esta prueba?')) { S.cuerpo.splice(+b.dataset.delp, 1); guardar(); vCuerpo(); } });
   [['pa', 'altura'], ['pe', 'edad'], ['pc', 'cadaSemanas']].forEach(([i, k]) => $('#' + i).onchange = e => { S.perfil = Object.assign(S.perfil || {}, { [k]: +e.target.value || PERFIL_BASE[k] }); guardar(); vCuerpo(); });
