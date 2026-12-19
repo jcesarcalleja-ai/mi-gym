@@ -34,6 +34,12 @@ const IC = {
 };
 const ic = (n, s = 20, extra = '') => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${IC[n] || ''}</svg>`;
 
+// Fotos: aparecen con un fundido cuando terminan de cargar (el hueco gris oscuro se ve mientras tanto)
+document.addEventListener('load', e => { if (e.target.tagName === 'IMG') e.target.classList.add('ok'); }, true);
+// Estado vacío: icono + frase + (opcional) botón de acción
+function vacio(icono, titulo, texto, boton, id) {
+  return `<div class="vacio"><span class="vacio-ic">${ic(icono, 28)}</span><div class="t2">${titulo}</div><div>${texto}</div>${boton ? `<button class="btn pri" id="${id}">${boton}</button>` : ''}</div>`;
+}
 // Anillo de progreso (calorías)
 function anillo(v, max, tam = 132, grosor = 12, color = 'var(--acc)', centro = '') {
   const r = (tam - grosor) / 2, C = 2 * Math.PI * r, p = Math.max(0, Math.min(1, max ? v / max : 0));

@@ -281,9 +281,10 @@ function seccionMemoria() {
 function verMemoria() {
   const pintar = () => hoja(`<div class="t2" style="margin-bottom:4px">Lo que recuerda de ti</div><p class="mut sm" style="margin-bottom:12px">Lo usa en todas las conversaciones. Borra lo que ya no sea verdad.</p>
     ${(S.memoria || []).length ? `<div class="card lista" style="padding:2px 14px">${S.memoria.map((m, i) => `<div class="it"><div class="sp sm">${esc(m.t)}<div class="xs t-ter">${fcorta(m.f)}</div></div><button class="icono" data-bm="${i}" aria-label="Olvidar" style="width:32px;height:32px">${ic('x', 14)}</button></div>`).join('')}</div>
-      <button class="btn sec2" id="bmTodo" style="margin-top:12px">Borrar toda la memoria</button>` : '<div class="mut">Todavía nada. Cuéntale cosas en el chat y las irá apuntando.</div>'}
-    ${(S.cambiosHechos || []).length ? `<div class="sec"><span class="t2" style="font-size:17px">Cambios aceptados</span></div><div class="card lista" style="padding:2px 14px">${S.cambiosHechos.slice().reverse().slice(0, 30).map(c => `<div class="it sm"><span class="sp">${esc(c.t)}</span><span class="xs t-ter">${fcorta(c.f)}</span></div>`).join('')}</div>` : ''}`, () => render(), sh => {
+      <button class="btn sec2" id="bmTodo" style="margin-top:12px">Borrar toda la memoria</button>` : vacio('ia', 'Todavía no recuerda nada', 'Cuéntale en el chat cómo entrenas, molestias o gustos y lo irá apuntando.', 'Hablar con el entrenador', 'bmChat')}
+    ${(S.cambiosHechos || []).length ? `<div class="sec"><span class="t2">Cambios aceptados</span></div><div class="card lista" style="padding:2px 14px">${S.cambiosHechos.slice().reverse().slice(0, 30).map(c => `<div class="it sm"><span class="sp">${esc(c.t)}</span><span class="xs t-ter">${fcorta(c.f)}</span></div>`).join('')}</div>` : ''}`, () => render(), sh => {
     $$('[data-bm]', sh).forEach(b => b.onclick = () => { S.memoria.splice(+b.dataset.bm, 1); guardar(); pintar(); });
+    const c = $('#bmChat', sh); if (c) c.onclick = () => { cerrarHoja(); abrirEntrenador(); };
     const t = $('#bmTodo', sh); if (t) t.onclick = () => { if (confirm('¿Que olvide todo lo que sabe de ti?')) { S.memoria = []; guardar(); pintar(); } };
   });
   pintar();

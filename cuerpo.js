@@ -36,7 +36,7 @@ function tocaPrueba() { const d = diasDesdePrueba(); return d === null || d >= p
 const comidasHoy = () => (S.comidas || {})[hoy()] || [];
 const sumar = l => l.reduce((a, x) => ({ kcal: a.kcal + (+x.kcal || 0), p: a.p + (+x.p || 0), c: a.c + (+x.carb || 0), g: a.g + (+x.grasa || 0) }), { kcal: 0, p: 0, c: 0, g: 0 });
 
-function barra(v, max, color) { return `<div class="prog" style="margin-top:6px"><i style="width:${Math.min(100, v / max * 100)}%;background:${color || 'var(--lima)'}"></i></div>`; }
+function barra(v, max, color) { return `<div class="prog" style="margin-top:6px"><i style="width:${Math.min(100, v / max * 100)}%;background:${color || 'var(--acc)'}"></i></div>`; }
 
 function consejoComida(s, o) {
   const h = new Date().getHours(), faltaP = o.prot - s.p, faltaK = o.kcal - s.kcal;
@@ -110,29 +110,29 @@ function miniGrafica(clave) {
   const pts = (S.cuerpo || []).filter(x => x[clave] != null && x[clave] !== '').map(x => +x[clave]);
   if (pts.length < 2) return '';
   const mn = Math.min(...pts), mx = Math.max(...pts), W = 120, H = 36, rg = (mx - mn) || 1;
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:36px;display:block;margin-top:6px"><polyline fill="none" stroke="#c8ff3d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${pts.map((p, i) => `${4 + i * (W - 8) / (pts.length - 1)},${H - 4 - (p - mn) / rg * (H - 8)}`).join(' ')}"/></svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:36px;display:block;margin-top:6px"><polyline fill="none" style="stroke:var(--acc)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${pts.map((p, i) => `${4 + i * (W - 8) / (pts.length - 1)},${H - 4 - (p - mn) / rg * (H - 8)}`).join(' ')}"/></svg>`;
 }
 function vCuerpo() {
   const o = objetivos(), l = S.cuerpo || [], u = l[l.length - 1], prev = l[l.length - 2], p = perfil();
   let h = cabecera('Composición corporal', 'Cuerpo');
-  h += `<div class="card" style="box-shadow:inset 0 0 0 1.5px ${tocaPrueba() ? 'var(--lima)' : 'transparent'}"><div class="row"><div class="sp"><div class="t3">${u ? `Última prueba: ${fcorta(u.fecha)}` : 'Aún no tienes ninguna prueba'}</div>
+  h += `<div class="card" style="box-shadow:inset 0 0 0 1.5px ${tocaPrueba() ? 'var(--acc)' : 'transparent'}"><div class="row"><div class="sp"><div class="t3">${u ? `Última prueba: ${fcorta(u.fecha)}` : 'Aún no tienes ninguna prueba'}</div>
     <div class="mut sm">${u ? (tocaPrueba() ? `Hace ${diasDesdePrueba()} días: <b class="lima">toca repetirla</b>` : `La próxima toca en ${p.cadaSemanas * 7 - diasDesdePrueba()} días`) : 'Pídela en el gym: báscula de bioimpedancia (InBody, Tanita…)'}</div></div>
     <button class="mini l" id="nuevaPrueba">+ Prueba</button></div></div>`;
   if (u) {
     h += `<div class="grid-ej" style="margin-top:10px">${CAMPOS.filter(([k]) => u[k] != null && u[k] !== '').map(([k, n, ud]) => {
       const d = prev && prev[k] != null && prev[k] !== '' ? Math.round((u[k] - prev[k]) * 10) / 10 : null;
       const bueno = d === null || d === 0 || k === 'peso' ? 'mut' : (k === 'grasa' || k === 'visceral' || k === 'edadMet') ? (d < 0 ? 'sube' : 'baja') : (d > 0 ? 'sube' : 'baja');
-      return `<div class="stat"><span>${n}</span><b style="font-size:28px;margin-top:4px">${kg(u[k])}<small class="mut" style="font-size:12px;font-family:var(--fuente)"> ${ud}</small></b>${d ? `<div class="${bueno}">${d > 0 ? '+' : ''}${kg(d)} ${ud}</div>` : ''}${miniGrafica(k)}</div>`;
+      return `<div class="stat"><span>${n}</span><b class="n-xl" style="margin-top:4px">${kg(u[k])}<small class="mut xs"> ${ud}</small></b>${d ? `<div class="${bueno}">${d > 0 ? '+' : ''}${kg(d)} ${ud}</div>` : ''}${miniGrafica(k)}</div>`;
     }).join('')}</div>`;
   }
   const ps = pesosTodos(), sem = ps.filter(x => x.f >= fstr(new Date(Date.now() - 7 * 864e5))), sem0 = ps.filter(x => x.f < fstr(new Date(Date.now() - 7 * 864e5)) && x.f >= fstr(new Date(Date.now() - 14 * 864e5)));
   const media = l => l.length ? l.reduce((a, x) => a + x.kg, 0) / l.length : null, m1 = media(sem), m0 = media(sem0);
-  h += `<div class="sec"><span class="t2">Peso</span><button class="mini l" id="cuPeso">${ic('mas', 14)}Apuntar</button></div><div class="card">${ps.length ? `<div class="row"><div class="sp"><div class="peso" style="text-align:left;font-size:26px">${kg(ps[ps.length - 1].kg)}<small>kg</small></div><div class="mut xs">${m1 && m0 ? `Media semanal ${kg(Math.round(m1 * 10) / 10)} kg (${m1 - m0 >= 0 ? '+' : ''}${kg(Math.round((m1 - m0) * 10) / 10)} vs semana anterior)` : 'Apúntalo 2-3 veces por semana para ver la tendencia'}</div></div></div>${graficaPeso()}` : '<div class="mut sm">Apunta tu peso 2-3 veces por semana. La prueba completa sigue siendo cada 4 semanas.</div>'}</div>`;
+  h += `<div class="sec"><span class="t2">Peso</span><button class="mini l" id="cuPeso">${ic('mas', 14)}Apuntar</button></div><div class="card">${ps.length ? `<div class="row"><div class="sp"><div class="peso n-xl" style="text-align:left">${kg(ps[ps.length - 1].kg)}<small>kg</small></div><div class="mut xs">${m1 && m0 ? `Media semanal ${kg(Math.round(m1 * 10) / 10)} kg (${m1 - m0 >= 0 ? '+' : ''}${kg(Math.round((m1 - m0) * 10) / 10)} vs semana anterior)` : 'Apúntalo 2-3 veces por semana para ver la tendencia'}</div></div></div>${graficaPeso()}` : '<div class="mut sm">Apunta tu peso 2-3 veces por semana. La prueba completa sigue siendo cada 4 semanas.</div>'}</div>`;
   h += seccionFotos();
   h += `<div class="sec"><span class="t2">Tu objetivo diario</span></div>
-    <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><b class="lima">${o.kcal}</b><span>kcal al día</span></div><div class="stat"><b style="color:#7cc6ff">${o.prot} g</b><span>proteína al día</span></div></div>
+    <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><b class="lima">${o.kcal}</b><span>kcal al día</span></div><div class="stat"><b style="color:var(--prot)">${o.prot} g</b><span>proteína al día</span></div></div>
     <p class="mut sm" style="margin-top:10px"><b class="lima">${o.plan.nombre}</b> (${o.plan.por}): metabolismo basal ${o.tmb.v} kcal (${o.tmb.origen}) × 1,55 por tu actividad${o.plan.extra < 0 ? ` − ${-o.plan.extra} kcal para perder grasa` : o.plan.extra > 0 ? ` + ${o.plan.extra} kcal para construir músculo` : ' = lo que gastas: así ganas músculo y pierdes grasa a la vez'}. Proteína: ${kg(o.protKg)} g por kg. ${o.plan.extra < 0 ? 'Mira la tendencia en cada prueba: la grasa debe bajar y el músculo mantenerse. Si bajas más de 1 kg por semana, come algo más.' : o.plan.extra > 0 ? 'Mira la tendencia en cada prueba: el músculo debe subir sin que la grasa se dispare.' : 'Mira la tendencia en cada prueba: la grasa debe bajar y el músculo subir aunque el peso apenas cambie.'}</p>`;
-  if (l.length) h += `<div class="sec"><span class="t2">Historial de pruebas</span></div><div class="card lista" style="padding:4px 14px">${l.slice().reverse().map((x, i) => `<div class="it"><span class="mut sm" style="width:56px">${fcorta(x.fecha)}</span><span class="sp sm">${CAMPOS.filter(([k]) => x[k] != null && x[k] !== '').map(([k, n, ud]) => `${n.split(' ')[0]} <b>${kg(x[k])}</b>${ud === '%' ? '%' : ''}`).join(' · ')}</span><button class="icono" data-delp="${l.length - 1 - i}" style="width:32px;height:32px;color:var(--rojo)">${ic('x', 16)}</button></div>`).join('')}</div>`;
+  if (l.length) h += `<div class="sec"><span class="t2">Historial de pruebas</span></div><div class="card lista" style="padding:4px 14px">${l.slice().reverse().map((x, i) => `<div class="it"><span class="mut sm" style="width:56px">${fcorta(x.fecha)}</span><span class="sp sm">${CAMPOS.filter(([k]) => x[k] != null && x[k] !== '').map(([k, n, ud]) => `${n.split(' ')[0]} <b>${kg(x[k])}</b>${ud === '%' ? '%' : ''}`).join(' · ')}</span><button class="icono" data-delp="${l.length - 1 - i}" style="width:32px;height:32px;color:var(--mal)">${ic('x', 16)}</button></div>`).join('')}</div>`;
   h += `<div class="sec"><span class="t2">Tus datos</span></div><div class="row" style="gap:8px">
     <label class="sp mut xs">Altura (cm)<input class="campo" id="pa" type="number" value="${p.altura}"></label>
     <label class="sp mut xs">Edad<input class="campo" id="pe" type="number" value="${p.edad}"></label>

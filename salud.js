@@ -50,7 +50,7 @@ function tarjetaActividad() {
   return `<div class="sec"><span class="t2">Actividad</span><span class="mut xs">${cuando}</span></div>
     <div class="card"><div class="row" style="gap:16px;align-items:center">${anillo(x.pasos, meta, 92, 9, 'var(--acc)', `<b>${Math.min(999, Math.round(x.pasos / meta * 100))}%</b><span>de ${miles(meta / 1000)}k</span>`)}
       <div class="sp"><div class="kc-n" style="color:var(--txt)">${miles(x.pasos)}</div><div class="mut xs" style="margin-bottom:10px">pasos</div>
-        <div class="row" style="gap:18px"><div><div class="t3" style="font-size:16px">${x.kcal}<small class="mut xs"> kcal</small></div><div class="mut xs">activas</div></div><div><div class="t3" style="font-size:16px">${String(x.km).replace('.', ',')}<small class="mut xs"> km</small></div><div class="mut xs">andados</div></div></div></div></div>
+        <div class="row" style="gap:18px"><div><div class="t3">${x.kcal}<small class="mut xs"> kcal</small></div><div class="mut xs">activas</div></div><div><div class="t3">${String(x.km).replace('.', ',')}<small class="mut xs"> km</small></div><div class="mut xs">andados</div></div></div></div></div>
       <div class="pasos-sem">${dias.map(d => `<div class="ps-d${d.f === hoy() ? ' hoy' : ''}${d.p >= meta ? ' ok' : ''}"><i style="height:${Math.max(4, Math.round(d.p / max * 44))}px"></i><span>${DIAS[fdate(d.f).getDay()].slice(0, 1).toUpperCase()}</span></div>`).join('')}</div></div>`;
 }
 
@@ -68,7 +68,7 @@ function seccionSalud() {
   h += x ? `<div class="row"><span style="color:var(--ok)">${ic('checkC', 20)}</span><div class="sp"><div class="t3">Conectada</div><div class="mut xs">Último dato: ${x.viejo ? fcorta(x.f) : 'hoy'}${x.t ? ` a las ${x.t}` : ''} · ${miles(x.pasos)} pasos</div></div></div>`
     : `<div class="t3">Sin datos todavía</div><div class="mut xs" style="margin-top:4px">Crea el atajo en tu iPhone (2 minutos) y los pasos aparecerán en Inicio.</div>`;
   h += `<div class="row" style="margin-top:12px;gap:8px"><button class="btn sp" id="slComo">${x ? 'Instrucciones' : 'Cómo conectarlo'}</button><button class="btn sp" id="slAhora" style="margin:0">Actualizar</button></div>
-    <div class="row" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--sep)"><div class="sp"><div class="t3" style="font-size:14px">Meta de pasos</div><div class="mut xs">Para el anillo de Inicio</div></div>
+    <div class="row" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--sep)"><div class="sp"><div class="t4">Meta de pasos</div><div class="mut xs">Para el anillo de Inicio</div></div>
       <div class="tabs meta-p" style="margin:0">${[8000, 10000, 12000].map(m => `<button class="${META_PASOS() === m ? 'on' : ''}" data-meta="${m}">${m / 1000}k</button>`).join('')}</div></div></div>`;
   return h;
 }
@@ -96,3 +96,22 @@ function comoConectarSalud() {
     $('#slCopiar').onclick = async () => { try { await navigator.clipboard.writeText(urlAtajo()); toast('Dirección copiada'); } catch (e) { prompt('Copia esta dirección:', urlAtajo()); } };
   });
 }
+
+// ---------- Correcciones puntuales de comidas ya guardadas (se aplican una sola vez) ----------
+// 2026-12-19: escalopes del 17 recalculados (≈250 g empanados fritos + vasito de arroz cocido).
+const CORRECCIONES_COMIDA = [
+  { id: 'esc1712', f: '2026-12-17', n: /escalopes de pollo empanados/i, kcal: 648, nuevo: { kcal: 760, p: 49, carb: 72, grasa: 31 } },
+];
+setTimeout(() => {
+  try {
+    S.correcciones = S.correcciones || [];
+    let cambia = false;
+    CORRECCIONES_COMIDA.forEach(c => {
+      if (S.correcciones.includes(c.id)) return;
+      const x = ((S.comidas || {})[c.f] || []).find(m => c.n.test(m.n || '') && +m.kcal === c.kcal);
+      if (x) { Object.assign(x, c.nuevo); cambia = true; }
+      S.correcciones.push(c.id); cambia = true;
+    });
+    if (cambia) { guardar(); if (tab === 'inicio' || tab === 'comida') render(); }
+  } catch (e) {}
+}, 1500);

@@ -20,10 +20,10 @@ function vSesion() {
   const f = vista.fecha, d = S.dias[f] || {}, r = diaRutina(d.rutina), ed = vista.editando, its = vista.items;
   const series = its.reduce((a, it) => a + it.sets.length, 0), vol = its.reduce((a, it) => a + it.sets.reduce((x, s) => x + (+s.kg || 0) * (+s.reps || 0), 0), 0);
   let h = `<div class="top"><div class="row"><button class="icono" id="sesVolver" aria-label="Volver">${ic('izq', 18)}</button><div class="sp"><div class="eyebrow" style="text-transform:none">${fbonita(f)}</div>
-      <div class="t2" style="font-size:20px">${esc(r ? r.nombre : 'Entreno')}</div></div>
+      <div class="t2">${esc(r ? r.nombre : 'Entreno')}</div></div>
       ${ed ? `<button class="mini" id="sesCancel">Cancelar</button><button class="mini l" id="sesGuardar">Guardar</button>` : `<button class="mini" id="sesEditar">${ic('ajustes', 14)}Editar</button>`}</div>
     <div class="row mut xs" style="gap:14px;margin-top:10px"><span>${series} series</span><span>${kg(Math.round(vol))} kg movidos</span>${d.min ? `<span>${d.min} min</span>` : ''}</div></div>`;
-  if (!its.length) h += `<div class="vacio"><div class="titulo">Sin series guardadas</div>Este día está marcado pero no tiene ejercicios apuntados.</div>`;
+  if (!its.length) h += vacio('pesa', 'Sin series guardadas', 'Este día está marcado como entrenado, pero no tiene ejercicios apuntados.', 'Volver', 'sesVacio');
   its.forEach((it, i) => {
     const e = ej(it.ej), ant = (S.logs[it.ej] || []).filter(x => x.fecha < f).slice(-1)[0];
     h += `<div class="ej hecho"><div class="cab" data-info="${esc(it.ej)}">${foto(it.ej, 'g')}<div class="sp"><div class="t3">${esc(e.nombre)}</div>
@@ -39,6 +39,7 @@ function vSesion() {
   });
   if (!ed && its.length) h += `<button class="btn" id="sesRev">${ic('ia', 18)}Revisión del entrenador</button>`;
   $('#app').innerHTML = h;
+  if ($('#sesVacio')) $('#sesVacio').onclick = () => $('#sesVolver').click();
   $('#sesVolver').onclick = () => { const v = vista.volver; vista = null; tab = v === 'sesion' ? 'inicio' : v; render(); scrollTo(0, 0); };
   $$('[data-info]').forEach(b => b.onclick = () => ficha(b.dataset.info));
   if (!ed) {
@@ -79,6 +80,6 @@ function franjaEnCurso() {
   if (!S.activa || tab === 'hoy') { if (el) el.remove(); return; }
   const a = S.activa, tot = a.items.reduce((x, it) => x + it.sets.length, 0), he = a.items.reduce((x, it) => x + it.sets.filter(z => z.hecho).length, 0);
   if (!el) { el = document.createElement('button'); el.id = 'encurso'; document.body.appendChild(el); }
-  el.innerHTML = `<span class="icono" style="background:var(--acc);color:var(--on-acc)">${ic('pesa', 18)}</span><div class="sp"><div class="t3" style="font-size:14px">${esc(nombreDia(a.rutina))} · en curso</div><div class="xs mut"><span id="ecT">${he} de ${tot} series</span></div></div>${ic('der', 18)}<div class="prog" style="position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0"><i style="width:${tot ? he / tot * 100 : 0}%"></i></div>`;
+  el.innerHTML = `<span class="icono" style="background:var(--acc);color:var(--on-acc)">${ic('pesa', 18)}</span><div class="sp"><div class="t4">${esc(nombreDia(a.rutina))} · en curso</div><div class="xs mut"><span id="ecT">${he} de ${tot} series</span></div></div>${ic('der', 18)}<div class="prog" style="position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0"><i style="width:${tot ? he / tot * 100 : 0}%"></i></div>`;
   el.onclick = () => { tab = 'hoy'; render(); scrollTo(0, 0); };
 }

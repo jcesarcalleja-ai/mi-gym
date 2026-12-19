@@ -266,7 +266,7 @@ function pendientesHoy() {
 }
 function tarjetaPendientes() {
   const l = pendientesHoy(); if (!l.length) return '';
-  return `<div class="sec"><span class="t2">Pendiente</span><span class="mut">${l.length}</span></div><div class="card pend">${l.map(p => `<div class="pend-it"><button class="row sp" data-pend="${p.id}" style="text-align:left"><span class="icono" style="background:var(--acc-tint);color:var(--acc)">${ic(p.icono, 17)}</span><div class="sp"><div class="t3" style="font-size:14px">${p.txt}</div><div class="mut xs">${p.sub}</div></div></button><button class="icono" data-pendx="${p.id}" aria-label="Hoy no" title="Ocultar hoy" style="width:30px;height:30px">${ic('x', 14)}</button></div>`).join('')}</div>`;
+  return `<div class="sec"><span class="t2">Pendiente</span><span class="mut">${l.length}</span></div><div class="card pend">${l.map(p => `<div class="pend-it"><button class="row sp" data-pend="${p.id}" style="text-align:left"><span class="icono" style="background:var(--acc-tint);color:var(--acc)">${ic(p.icono, 17)}</span><div class="sp"><div class="t4">${p.txt}</div><div class="mut xs">${p.sub}</div></div></button><button class="icono" data-pendx="${p.id}" aria-label="Hoy no" title="Ocultar hoy" style="width:30px;height:30px">${ic('x', 14)}</button></div>`).join('')}</div>`;
 }
 function cablearPendientes() {
   const l = pendientesHoy();
