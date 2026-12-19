@@ -19,10 +19,11 @@ function vSesion() {
   if (!vista) { tab = 'inicio'; return render(); }
   const f = vista.fecha, d = S.dias[f] || {}, r = diaRutina(d.rutina), ed = vista.editando, its = vista.items;
   const series = its.reduce((a, it) => a + it.sets.length, 0), vol = its.reduce((a, it) => a + it.sets.reduce((x, s) => x + (+s.kg || 0) * (+s.reps || 0), 0), 0);
-  let h = `<div class="top"><div class="row"><button class="icono" id="sesVolver" aria-label="Volver">${ic('izq', 18)}</button><div class="sp"><div class="eyebrow" style="text-transform:none">${fbonita(f)}</div>
-      <div class="t2">${esc(r ? r.nombre : 'Entreno')}</div></div>
-      ${ed ? `<button class="mini" id="sesCancel">Cancelar</button><button class="mini l" id="sesGuardar">Guardar</button>` : `<button class="mini" id="sesEditar">${ic('ajustes', 14)}Editar</button>`}</div>
-    <div class="row mut xs" style="gap:14px;margin-top:10px"><span>${series} series</span><span>${kg(Math.round(vol))} kg movidos</span>${d.min ? `<span>${d.min} min</span>` : ''}</div></div>`;
+  const fd = fdate(f), fCorta = `${DIAS[fd.getDay()].slice(0, 3)} ${fd.getDate()} ${MESES[fd.getMonth()].slice(0, 3)}`;
+  let h = `<div class="top ses-top"><div class="row"><button class="icono" id="sesVolver" aria-label="Volver">${ic('izq', 18)}</button><div class="sp eyebrow">${fCorta}</div>
+      ${ed ? `<button class="ses-txt" id="sesCancel">Cancelar</button><button class="ses-txt lima" id="sesGuardar">Guardar</button>` : `<button class="mini" id="sesEditar">${ic('ajustes', 14)}Editar</button>`}</div>
+    <div class="t2 ses-nom">${esc(r ? r.nombre : 'Entreno')}</div>
+    <div class="row mut xs" style="gap:14px;margin-top:4px"><span>${series} ${series === 1 ? 'serie' : 'series'}</span><span>${miles(vol)} kg movidos</span>${d.min != null ? `<span>${durMin(d.min)} min</span>` : ''}</div></div>`;
   if (!its.length) h += vacio('pesa', 'Sin series guardadas', 'Este día está marcado como entrenado, pero no tiene ejercicios apuntados.', 'Volver', 'sesVacio');
   its.forEach((it, i) => {
     const e = ej(it.ej), ant = (S.logs[it.ej] || []).filter(x => x.fecha < f).slice(-1)[0];
@@ -37,7 +38,7 @@ function vSesion() {
         ${ed ? `<button class="chk" data-sdel="${i}:${j}" aria-label="Borrar serie" style="color:var(--mal)">${ic('x', 18)}</button>` : `<span class="chk on">${ic('check', 20)}</span>`}`).join('')}</div>
       ${ed ? `<div class="acciones"><button class="mini" data-sadd="${i}">${ic('mas', 14)}Serie</button></div>` : ''}</div>`;
   });
-  if (!ed && its.length) h += `<button class="btn" id="sesRev">${ic('ia', 18)}Revisión del entrenador</button>`;
+  if (!ed && its.length) h += `<button class="ses-rev" id="sesRev"><span class="ses-rev-ic">${ic('ia', 20)}</span><span class="sp"><span class="t4">Revisión del entrenador</span><span class="xs mut">Pídele qué cambiar para la próxima</span></span>${ic('der', 18)}</button>`;
   $('#app').innerHTML = h;
   if ($('#sesVacio')) $('#sesVacio').onclick = () => $('#sesVolver').click();
   $('#sesVolver').onclick = () => { const v = vista.volver; vista = null; tab = v === 'sesion' ? 'inicio' : v; render(); scrollTo(0, 0); };
@@ -77,9 +78,10 @@ function vSesion() {
 // Franja fija "Entreno en curso" encima de la barra de abajo cuando estás en otra pestaña
 function franjaEnCurso() {
   let el = $('#encurso');
-  if (!S.activa || tab === 'hoy') { if (el) el.remove(); return; }
+  if (!S.activa || tab === 'hoy') { if (el) el.remove(); marcarDescanso(); return; }
   const a = S.activa, tot = a.items.reduce((x, it) => x + it.sets.length, 0), he = a.items.reduce((x, it) => x + it.sets.filter(z => z.hecho).length, 0);
   if (!el) { el = document.createElement('button'); el.id = 'encurso'; document.body.appendChild(el); }
   el.innerHTML = `<span class="icono" style="background:var(--acc);color:var(--on-acc)">${ic('pesa', 18)}</span><div class="sp"><div class="t4">${esc(nombreDia(a.rutina))} · en curso</div><div class="xs mut"><span id="ecT">${he} de ${tot} series</span></div></div>${ic('der', 18)}<div class="prog" style="position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0"><i style="width:${tot ? he / tot * 100 : 0}%"></i></div>`;
   el.onclick = () => { tab = 'hoy'; render(); scrollTo(0, 0); };
+  marcarDescanso();
 }
