@@ -56,15 +56,18 @@ function consejoComida(s, o) {
 const claveIA = () => { try { return localStorage.getItem('migym.ia') || ''; } catch (e) { return ''; } };
 const GEMINI = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3-flash-preview', 'gemini-flash-latest', 'gemini-3.5-flash-lite'];
 
-// Raciones que él ya corrigió y guardó (S.platosHabituales): se pasan al prompt para calibrar las cantidades.
-// Se eligen las 12 más parecidas al texto (palabras en común) y, a igualdad, las más repetidas y recientes.
+// Platos que él ajustó a mano al guardar (S.platosHabituales): se pasan al prompt para calibrar las cantidades.
+// Con texto: hasta 12 con palabras en común con él (a igualdad, los más repetidos y recientes); sin coincidencias no va ninguno.
+// Sin texto (solo foto): como mucho los 5 más recientes, que se presentan como "platos que suele comer".
 const palabras = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-zñ]+/).filter(w => w.length > 3);
 function habitualesParecidos(texto, n = 12) {
-  const q = new Set(palabras(texto));
-  return (S.platosHabituales || []).map(p => ({ p, s: palabras(p.n + ' ' + p.ing.map(x => x.n).join(' ')).filter(w => q.has(w)).length * 10 + Math.min(p.veces || 1, 5) }))
-    .sort((a, b) => b.s - a.s || (b.p.f || '').localeCompare(a.p.f || '')).slice(0, n).map(x => x.p);
+  const l = S.platosHabituales || [];
+  if (!String(texto || '').trim()) return l.slice(0, 5); // la lista se guarda con el más reciente primero
+  const q = new Set(palabras(texto)), pt = x => x.c * 10 + Math.min(x.p.veces || 1, 5);
+  return l.map(p => ({ p, c: palabras(p.n + ' ' + p.ing.map(x => x.n).join(' ')).filter(w => q.has(w)).length })).filter(x => x.c > 0)
+    .sort((a, b) => pt(b) - pt(a) || (b.p.f || '').localeCompare(a.p.f || '')).slice(0, n).map(x => x.p);
 }
-// Guarda (o actualiza, si ya existe con ese nombre) el plato con los gramos que él dejó al guardar. Máximo 60.
+// Guarda (o actualiza, si ya existe con ese nombre) el plato con los gramos que él dejó al guardar (solo se llama si los tocó). Máximo 60.
 function aprenderPlato(nombre, ing, kcal, fecha) {
   const l = S.platosHabituales = S.platosHabituales || [], clave = palabras(nombre).join(' ');
   if (!clave || !ing.length) return;
@@ -83,7 +86,7 @@ const ESQUEMA_COMIDA = { type: 'object', additionalProperties: false, required: 
 const OP_COMIDA = { esquema: ESQUEMA_COMIDA, esfuerzo: 'medium', max: 8000 };
 
 function promptComida(texto, fecha, marca) {
-  const pasado = fecha && fecha !== hoy(), o = objetivos(), s = sumar((S.comidas || {})[fecha || hoy()] || []), p = perfil(), hab = habitualesParecidos(texto);
+  const pasado = fecha && fecha !== hoy(), o = objetivos(), s = sumar((S.comidas || {})[fecha || hoy()] || []), p = perfil(), hab = habitualesParecidos(texto), conTexto = !!String(texto || '').trim();
   return `Eres nutricionista deportivo experto en estimar raciones a partir de fotos. Analiza la comida ${texto ? `descrita así: "${texto}"` : 'de las fotos'}${texto ? ' (y las fotos si las hay)' : ''}. Puede haber varias fotos: el plato y también envases, ingredientes o etiquetas. Si él da una cantidad en el texto, esa cantidad manda.
 
 Método (razónalo por dentro paso a paso; en la respuesta solo va el JSON):
@@ -94,7 +97,7 @@ Método (razónalo por dentro paso a paso; en la respuesta solo va el JSON):
 5. Grasa oculta, con cantidades realistas de España: plancha ≈ 5 ml de aceite por pieza, salteado 10-15 ml, frito en sartén absorbe un 8-15 % de su peso, rebozado o empanado y frito un 15-25 %, patatas fritas caseras 10-15 g de aceite por 100 g, guiso o sofrito 10-15 ml por ración, ensalada aliñada 10-15 ml (restaurante 15-20), mayonesa 1 cda = 15 g, mantequilla en tostada 8-10 g, queso rallado 10-20 g. Brillo o aceite en el fondo = más grasa. Pon el aceite y las salsas como ingredientes aparte.
 6. Si una foto muestra la TABLA NUTRICIONAL, usa sus valores por 100 g y la cantidad que se ve o se indica (el peso neto si se lo toma entero). Si hay restos en el plato (foto de después), descuenta lo que sobró.
 7. En cada ingrediente, kcal ≈ 4·prot + 4·carb + 9·grasa (+7 por gramo de alcohol); el total es la suma de los ingredientes.
-${hab.length ? `\nSus raciones habituales (corregidas por él al guardar). Si el plato se parece, úsalas para calibrar cantidades y aceite; si la foto se ve claramente distinta, manda la foto:\n${hab.map(h => `- ${h.n}${h.veces > 1 ? ` (${h.veces} veces)` : ''}: ${h.ing.map(x => `${x.n} ${x.g} g`).join(', ')} · ${h.kcal} kcal`).join('\n')}\n` : ''}
+${hab.length ? `\n${conTexto ? 'Raciones que él ajustó a mano en platos parecidos' : 'Platos que suele comer (con las cantidades que ajustó a mano; solo orientativo)'}. Si el plato se parece, úsalas para calibrar cantidades y aceite; si la foto se ve claramente distinta, manda la foto:\n${hab.map(h => `- ${h.n}${h.veces > 1 ? ` (${h.veces} veces)` : ''}: ${h.ing.map(x => `${x.n} ${x.g} g`).join(', ')} · ${h.kcal} kcal`).join('\n')}\n` : ''}
 ${marca ? `Busca en internet los valores nutricionales de «${marca}» y úsalos. Deja "buscar_marca" vacío.` : `"buscar_marca": si se ve o se menciona un producto de marca concreto cuya tabla nutricional NO se lee en las fotos, pon "marca y producto" para buscarlo; en platos caseros o si la etiqueta se lee, "".`}
 "confianza": alta (etiqueta o cantidades claras), media (plato bien visible), baja (foto confusa, mezclas o cantidades ocultas). "supuestos": 1-3 notas muy cortas de lo que no se ve seguro (p. ej. "1 cda de aceite", "arroz blanco").
 Usuario: hombre, ${p.edad} años, ${kg(p.altura / 100)} m, ${kg(pesoActual())} kg; objetivo ${o.plan.nombre.toLowerCase()}: ${o.kcal} kcal y ${o.prot} g de proteína al día. ${pasado ? `Es una comida de un día pasado (${fbonita(fecha)}) que apunta tarde; ese día, sin contar esta, lleva ${s.kcal} kcal y ${s.p} g de proteína. En el consejo no le digas qué comer hoy: valora brevemente cómo quedó ese día.` : `Hoy, antes de esta comida, lleva ${s.kcal} kcal y ${s.p} g de proteína. Son las ${new Date().getHours()}:00.`}
@@ -102,26 +105,27 @@ No le cambies la dieta: en "consejo" dile en UNA frase corta y práctica qué a�
 Responde SOLO con JSON válido, sin texto alrededor: {"nombre":"resumen corto del plato","ingredientes":[{"nombre":"Arroz blanco cocido","gramos":180,"kcal":0,"prot":0,"carb":0,"grasa":0}],"kcal":0,"prot":0,"carb":0,"grasa":0,"confianza":"media","supuestos":["..."],"buscar_marca":"","consejo":"..."}`;
 }
 function extraerJSON(t) { const m = String(t).match(/\{[\s\S]*\}/); if (!m) throw new Error('La IA no devolvió datos'); try { return JSON.parse(m[0]); } catch (e) { throw new Error('La IA devolvió datos ilegibles; prueba otra vez'); } }
-// Normaliza el análisis de comida: números finitos y >= 0 con topes sensatos; si el total falta, suma los platos;
-// si las kcal no cuadran con los macros (4P + 4C + 9G, más de un 15 % de diferencia), se recalculan y se avisa.
+// Normaliza el análisis de comida: números finitos y >= 0 con topes sensatos y textos de una línea de 80 caracteres como mucho
+// (vuelven a los prompts); si el total falta, suma los ingredientes. Las kcal nunca se bajan solas (el alcohol da 7 kcal/g y no
+// sale en 4P + 4C + 9G): solo se suben si los macros dan más de un 15 % por encima, y el aviso dice la cifra que se ve en pantalla.
 function validarComida(d) {
   if (!d || typeof d !== 'object') throw new Error('La IA no devolvió datos');
   const n = (v, max) => { const x = +v; return Number.isFinite(x) && x > 0 ? Math.min(Math.round(x), max) : 0; };
+  const linea = (v, max = 80) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
   const MAX = { kcal: 5000, prot: 400, carb: 700, grasa: 400 };
-  // ingredientes (formato nuevo, con gramos) o platos (antiguo, con "cantidad" en texto: se sacan los gramos si pone "150 g")
-  const lista = Array.isArray(d.ingredientes) ? d.ingredientes : Array.isArray(d.platos) ? d.platos : [];
-  const platos = lista.filter(p => p && typeof p === 'object').slice(0, 20).map(p => ({ nombre: String(p.nombre || 'Plato').slice(0, 60), cantidad: String(p.cantidad || '').slice(0, 30),
-    g: n(p.gramos, 3000) || n((String(p.cantidad || '').match(/(\d+)\s*(g|ml)\b/i) || [])[1], 3000), kcal: n(p.kcal, 5000), prot: n(p.prot, 400), carb: n(p.carb, 700), grasa: n(p.grasa, 400) }));
+  const platos = (Array.isArray(d.ingredientes) ? d.ingredientes : []).filter(p => p && typeof p === 'object').slice(0, 20).map(p => ({ nombre: linea(p.nombre) || 'Plato',
+    g: n(p.gramos, 3000), kcal: n(p.kcal, 5000), prot: n(p.prot, 400), carb: n(p.carb, 700), grasa: n(p.grasa, 400) }));
   platos.forEach(p => { if (!p.kcal) p.kcal = Math.min(4 * p.prot + 4 * p.carb + 9 * p.grasa, 5000); }); // sin kcal pero con macros
-  const txt = (v, max) => typeof v === 'string' ? v.trim().slice(0, max) : '';
-  const r = { nombre: String(d.nombre || 'Comida'), consejo: typeof d.consejo === 'string' ? d.consejo : '', platos,
-    confianza: ['alta', 'media', 'baja'].includes(d.confianza) ? d.confianza : '', supuestos: (Array.isArray(d.supuestos) ? d.supuestos : []).map(s => txt(s, 60)).filter(Boolean).slice(0, 3), buscarMarca: txt(d.buscar_marca, 80) };
+  const r = { nombre: linea(d.nombre) || 'Comida', consejo: typeof d.consejo === 'string' ? d.consejo : '', platos,
+    confianza: ['alta', 'media', 'baja'].includes(d.confianza) ? d.confianza : '', supuestos: (Array.isArray(d.supuestos) ? d.supuestos : []).map(s => linea(s, 60)).filter(Boolean).slice(0, 3), buscarMarca: linea(d.buscar_marca) };
   const suma = k => platos.reduce((a, p) => a + p[k], 0);
   Object.keys(MAX).forEach(k => { r[k] = n(d[k], MAX[k]) || Math.min(suma(k), MAX[k]); });
-  // Si los ingredientes explican casi todo el total (o más), el total es su suma: así cuadra al editar gramos.
-  if (platos.length && suma('kcal') >= r.kcal * 0.85) Object.keys(MAX).forEach(k => { r[k] = Math.min(suma(k), MAX[k]); });
-  const calc = Math.round(4 * r.prot + 4 * r.carb + 9 * r.grasa);
-  if (calc && Math.abs(r.kcal - calc) > calc * 0.15) { r.aviso = `Ajusté las calorías a los macros (${r.kcal || 0} → ${calc} kcal).`; r.kcal = Math.min(calc, MAX.kcal); }
+  // Si los ingredientes explican todo el total (o más), el total es su suma: así cuadra al editar gramos.
+  if (platos.length && suma('kcal') >= r.kcal) Object.keys(MAX).forEach(k => { r[k] = Math.min(suma(k), MAX[k]); });
+  const calc = Math.round(4 * r.prot + 4 * r.carb + 9 * r.grasa), antes = Math.max(r.kcal, suma('kcal')); // la pantalla enseña el mayor de los dos
+  if (calc > r.kcal * 1.15) r.kcal = Math.min(calc, MAX.kcal);
+  const ahora = Math.max(r.kcal, suma('kcal'));
+  if (ahora > antes) r.aviso = `Subí las calorías a lo que dan los macros (${antes} → ${ahora} kcal).`;
   if (!r.kcal) throw new Error('La IA no ha sabido calcularlo; añade más detalle');
   return r;
 }
@@ -139,12 +143,13 @@ async function preguntarIA(prompt, imagen, buscar, op = {}) {
       const body = { model: 'claude-sonnet-5-5', max_tokens: conBusqueda ? 12000 : op.max || 4000, output_config: { effort: op.esfuerzo || 'low' }, messages: [{ role: 'user', content }] };
       if (conBusqueda) body.tools = [{ type: 'web_search_20260209', name: 'web_search', max_uses: 3 }];
       if (conEsquema) body.output_config.format = { type: 'json_schema', schema: op.esquema };
-      const r = await conTiempo('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) }, conBusqueda ? 90000 : 60000);
+      const r = await conTiempo('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) }, conBusqueda ? 180000 : 150000);
       const j = await r.json(); const err = (j.error && j.error.message) || 'Error de Claude';
       if (!r.ok && conEsquema && /format|schema/i.test(err)) return pedir(conBusqueda, false); // si el esquema no se acepta, sin él (se valida a mano)
       if (!r.ok) throw new Error(err);
       if (j.stop_reason === 'refusal') throw new Error('La IA no ha querido analizar esto');
       if (j.stop_reason === 'max_tokens') throw new Error('Respuesta cortada; prueba otra vez');
+      if (j.stop_reason === 'pause_turn') throw new Error('La búsqueda quedó a medias'); // sin "tool/search/web": así no se repite sin búsqueda (otra llamada de pago)
       // con búsqueda la respuesta trae varios bloques; el JSON va en el último texto
       const textos = j.content.filter(x => x.type === 'text').map(x => x.text);
       return extraerJSON(textos.slice().reverse().find(t => /\{[\s\S]*\}/.test(t)) || textos.join(''));

@@ -58,7 +58,7 @@ function pintarAnalisis(res, d, f, despues, elegido, fecha) {
   res.innerHTML = `<div class="card" style="margin-top:16px">${f ? `<img src="${f.mini}" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:var(--r-m);margin-bottom:12px">` : ''}
     <div class="t3">${esc(d.nombre || 'Comida')}</div>${notas ? `<div class="xs mut" style="margin-top:4px;line-height:1.4">${notas}</div>` : ''}
     ${ing.length ? `<div class="tabs racion" style="margin:12px 0 4px">${RACION.map(([n, v]) => `<button data-fr="${v}" class="${v === 1 ? 'on' : ''}">${n}</button>`).join('')}</div>
-    <div class="lista">${ing.map((x, i) => `<div class="it ing"><span class="sp sm">${esc(x.nombre)}</span>${x.g ? `<label class="ing-g"><input class="campo" data-g="${i}" type="number" inputmode="numeric" min="0" value="${x.g}" aria-label="Gramos de ${esc(x.nombre)}"><span class="xs mut">g</span></label>` : `<span class="xs t-ter">${esc(x.cantidad)}</span>`}<span class="xs mut ing-k" data-k="${i}">${Math.round(x.kcal)} kcal</span></div>`).join('')}</div>` : ''}
+    <div class="lista">${ing.map((x, i) => `<div class="it ing"><span class="sp sm">${esc(x.nombre)}</span>${x.g ? `<label class="ing-g"><input class="campo" data-g="${i}" type="number" inputmode="numeric" min="0" value="${x.g}" aria-label="Gramos de ${esc(x.nombre)}"><span class="xs mut">g</span></label>` : ''}<span class="xs mut ing-k" data-k="${i}">${Math.round(x.kcal)} kcal</span></div>`).join('')}</div>` : ''}
     <div class="grid-ej" style="margin-top:12px">${[['kcal', 'Calorías'], ['prot', 'Proteína (g)'], ['carb', 'Carbohidratos (g)'], ['grasa', 'Grasa (g)']].map(([k, n], j) => `<label class="xs mut">${n}<input class="campo" data-r="${R[j]}" type="number" inputmode="numeric" value="${t0[k]}"></label>`).join('')}</div>
     ${d.aviso ? `<div class="ch-aviso">${esc(d.aviso)}</div>` : ''}
     ${d.consejo ? `<div class="consejo">${ic('idea', 16)}<span>${esc(d.consejo)}</span></div>` : ''}
@@ -74,7 +74,9 @@ function pintarAnalisis(res, d, f, despues, elegido, fecha) {
     const momento = elegido(), nombre = d.nombre || 'Comida';
     S.comidas = S.comidas || {};
     (S.comidas[fecha] = S.comidas[fecha] || []).push({ n: nombre, t: momento, kcal: v('kcal'), p: v('p'), carb: v('carb'), grasa: v('grasa'), foto: f && f.mini, consejo: d.consejo || '', h: fecha === hoy() ? new Date().toTimeString().slice(0, 5) : HORA_MOMENTO[momento] || '14:00' });
-    aprenderPlato(nombre, ing.filter(x => x.g && x.ahora).map(x => ({ n: x.nombre, g: Math.round(x.ahora) })), v('kcal'), fecha);
+    // Solo se aprende lo que él corrigió (gramos, ración o totales): si guarda tal cual, es la estimación de la IA, no una referencia suya.
+    if (ing.some(x => x.g && Math.round(x.ahora) !== x.g) || K.some((k, j) => v(R[j]) !== t0[k]))
+      aprenderPlato(nombre, ing.filter(x => x.g && x.ahora).map(x => ({ n: x.nombre, g: Math.round(x.ahora) })), v('kcal'), fecha);
     guardar(); toast(`${nombreMomento(momento)}${fecha !== hoy() ? ' del ' + DIAS[fdate(fecha).getDay()] : ''}: +${v('kcal')} kcal`); despues && despues();
   };
   res.querySelector('[data-r="no"]').onclick = () => { res.innerHTML = ''; };
@@ -95,19 +97,25 @@ function anadirComida(luego, momento, fecha) {
     <input type="file" accept="image/*" capture="environment" id="cf" hidden><input type="file" accept="image/*" multiple id="cg" hidden>
     <div id="cres"></div>`, luego, sh => {
     const res = $('#cres', sh), ok = $('#ctok', sh), txt = $('#ct', sh);
+    let analizando = false; // mientras analiza, el botón no vale (evita pagar dos veces la misma foto)
+    const puedeAnalizar = () => { ok.disabled = analizando || (!files.length && !txt.value.trim()); };
     const pintarFotos = () => {
       $('#fs', sh).innerHTML = files.map((f, i) => `<div class="fs-it"><img src="${f.url}" alt=""><button data-q="${i}" aria-label="Quitar foto">${ic('x', 14)}</button></div>`).join('')
         + `<button class="fs-add" id="fsCam">${ic('camara', 22)}<span>Cámara</span></button><button class="fs-add" id="fsGal">${ic('galeria', 22)}<span>${files.length ? 'Más fotos' : 'Galería'}</span></button>`;
       $$('[data-q]', sh).forEach(b => b.onclick = () => { URL.revokeObjectURL(files[+b.dataset.q].url); files.splice(+b.dataset.q, 1); pintarFotos(); });
       $('#fsCam', sh).onclick = () => $('#cf', sh).click(); $('#fsGal', sh).onclick = () => $('#cg', sh).click();
-      ok.disabled = !files.length && !txt.value.trim();
+      puedeAnalizar();
     };
     const meter = lista => { [...lista].slice(0, 6 - files.length).forEach(f => files.push({ file: f, url: URL.createObjectURL(f) })); pintarFotos(); };
     $('#cf', sh).onchange = e => { meter(e.target.files); e.target.value = ''; };
     $('#cg', sh).onchange = e => { meter(e.target.files); e.target.value = ''; };
-    txt.oninput = () => { ok.disabled = !files.length && !txt.value.trim(); };
+    txt.oninput = puedeAnalizar;
     $$('[data-m]', sh).forEach(b => b.onclick = () => { t = b.dataset.m; $$('[data-m]', sh).forEach(x => x.classList.toggle('on', x === b)); const g = res.querySelector('[data-r="ok"]'); if (g) g.textContent = textoGuardarEn(t, fecha); });
-    ok.onclick = () => analizarComida(res, files.map(f => f.file), txt.value.trim(), () => cerrarHoja(), () => t, fecha);
+    ok.onclick = async () => {
+      if (analizando) return;
+      analizando = true; puedeAnalizar();
+      try { await analizarComida(res, files.map(f => f.file), txt.value.trim(), () => cerrarHoja(), () => t, fecha); } finally { analizando = false; puedeAnalizar(); }
+    };
     pintarFotos();
   });
 }
