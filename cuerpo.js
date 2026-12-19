@@ -108,11 +108,11 @@ CORRECCIÓN. Ya analizaste esta comida y diste esto: ${JSON.stringify({ nombre: 
 ${corr.notas.map((n, i) => `${i + 1}. «${n}»`).join('\n')}
 Rehaz el análisis completo aplicando lo que dice: sobre qué comió, cuánto y qué no comió, su palabra manda sobre lo que ves. No cambies lo que no ha corregido. Si pide buscar algo en internet, rellena "buscar_marca".
 ` : ''}
-${marca ? `Busca en internet los valores nutricionales oficiales (web del fabricante o de la cadena, en España) de «${marca}», cada producto por separado, y úsalos por unidad o ración. Deja "buscar_marca" vacío.` : `"buscar_marca": si se ve, se menciona o sale en el ticket un producto de marca o de una cadena (McDonald's, Burger King, KFC, Telepizza, Starbucks…) cuya tabla nutricional NO se lee en las fotos, pon la marca y TODOS los productos a buscar (p. ej. "McDonald's España: Big Mac, patatas medianas, 6 McNuggets"); en platos caseros o si la etiqueta se lee, "".`}
+${marca ? `Busca en internet los valores nutricionales oficiales (web del fabricante o de la cadena, en España; si no salen, una base de datos como FatSecret u Open Food Facts) de «${marca}». Haz una búsqueda por cada producto y usa sus valores por unidad con el tamaño que diga el ticket o el texto (pequeño, mediano, grande): no estimes gramos de lo que tiene valor publicado. "confianza": alta si todos los productos salen de valores publicados; media solo si alguno has tenido que estimarlo, y di cuál en "supuestos". Deja "buscar_marca" vacío.` : `"buscar_marca": si se ve, se menciona o sale en el ticket un producto de marca o de una cadena (McDonald's, Burger King, KFC, Telepizza, Starbucks…) cuya tabla nutricional NO se lee en las fotos, pon la marca y TODOS los productos a buscar (p. ej. "McDonald's España: Big Mac, patatas medianas, 6 McNuggets"); en platos caseros o si la etiqueta se lee, "".`}
 "confianza": alta (etiqueta o cantidades claras), media (plato bien visible), baja (foto confusa, mezclas o cantidades ocultas). "supuestos": 1-3 notas muy cortas de lo que no se ve seguro (p. ej. "1 cda de aceite", "arroz blanco").
 Usuario: hombre, ${p.edad} años, ${kg(p.altura / 100)} m, ${kg(pesoActual())} kg; objetivo ${o.plan.nombre.toLowerCase()}: ${o.kcal} kcal y ${o.prot} g de proteína al día. ${pasado ? `Es una comida de un día pasado (${fbonita(fecha)}) que apunta tarde; ese día, sin contar esta, lleva ${s.kcal} kcal y ${s.p} g de proteína. En el consejo no le digas qué comer hoy: valora brevemente cómo quedó ese día.` : `Hoy, antes de esta comida, lleva ${s.kcal} kcal y ${s.p} g de proteína. Son las ${new Date().getHours()}:00.`}
 No le cambies la dieta: en "consejo" dile en UNA frase corta y práctica qué añadir o ajustar (por ejemplo, más proteína), teniendo en cuenta lo que le falta hoy.
-Responde SOLO con JSON válido, sin texto alrededor: {"nombre":"resumen corto del plato","ingredientes":[{"nombre":"Arroz blanco cocido","gramos":180,"kcal":0,"prot":0,"carb":0,"grasa":0}],"kcal":0,"prot":0,"carb":0,"grasa":0,"confianza":"media","supuestos":["..."],"buscar_marca":"","consejo":"..."}`;
+Responde SOLO con JSON válido, sin texto alrededor: {"nombre":"nombre corto, 40 caracteres como mucho (p. ej. Menú McDonald's con nuggets)","ingredientes":[{"nombre":"Arroz blanco cocido","gramos":180,"kcal":0,"prot":0,"carb":0,"grasa":0}],"kcal":0,"prot":0,"carb":0,"grasa":0,"confianza":"media","supuestos":["..."],"buscar_marca":"","consejo":"..."}`;
 }
 function extraerJSON(t) { const m = String(t).match(/\{[\s\S]*\}/); if (!m) throw new Error('La IA no devolvió datos'); try { return JSON.parse(m[0]); } catch (e) { throw new Error('La IA devolvió datos ilegibles; prueba otra vez'); } }
 // Normaliza el análisis de comida: números finitos y >= 0 con topes sensatos y textos de una línea de 80 caracteres como mucho
@@ -126,7 +126,8 @@ function validarComida(d) {
   const platos = (Array.isArray(d.ingredientes) ? d.ingredientes : []).filter(p => p && typeof p === 'object').slice(0, 20).map(p => ({ nombre: linea(p.nombre) || 'Plato',
     g: n(p.gramos, 3000), kcal: n(p.kcal, 5000), prot: n(p.prot, 400), carb: n(p.carb, 700), grasa: n(p.grasa, 400) }));
   platos.forEach(p => { if (!p.kcal) p.kcal = Math.min(4 * p.prot + 4 * p.carb + 9 * p.grasa, 5000); }); // sin kcal pero con macros
-  const r = { nombre: linea(d.nombre) || 'Comida', consejo: typeof d.consejo === 'string' ? d.consejo : '', platos,
+  const corto = (t, max) => t.length <= max ? t : t.slice(0, max).replace(/[\s,]+\S*$/, '') + '…'; // nunca cortado a media palabra
+  const r = { nombre: corto(linea(d.nombre, 200), 48) || 'Comida', consejo: typeof d.consejo === 'string' ? d.consejo : '', platos,
     confianza: ['alta', 'media', 'baja'].includes(d.confianza) ? d.confianza : '', supuestos: (Array.isArray(d.supuestos) ? d.supuestos : []).map(s => linea(s, 60)).filter(Boolean).slice(0, 3), buscarMarca: linea(d.buscar_marca, 200) };
   const suma = k => platos.reduce((a, p) => a + p[k], 0);
   Object.keys(MAX).forEach(k => { r[k] = n(d[k], MAX[k]) || Math.min(suma(k), MAX[k]); });
@@ -151,7 +152,7 @@ async function preguntarIA(prompt, imagen, buscar, op = {}) {
     // Salidas estructuradas solo sin búsqueda (la búsqueda trae citas, que no se combinan con el formato JSON).
     const pedir = async (conBusqueda, conEsquema = !!op.esquema && !conBusqueda) => {
       const body = { model: 'claude-sonnet-5-5', max_tokens: conBusqueda ? 12000 : op.max || 4000, output_config: { effort: op.esfuerzo || 'low' }, messages: [{ role: 'user', content }] };
-      if (conBusqueda) body.tools = [{ type: 'web_search_20260209', name: 'web_search', max_uses: 5 }];
+      if (conBusqueda) body.tools = [{ type: 'web_search_20260209', name: 'web_search', max_uses: 8 }];
       if (conEsquema) body.output_config.format = { type: 'json_schema', schema: op.esquema };
       const r = await conTiempo('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) }, conBusqueda ? 180000 : 150000);
       const j = await r.json(); const err = (j.error && j.error.message) || 'Error de Claude';
