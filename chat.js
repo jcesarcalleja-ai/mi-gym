@@ -224,6 +224,14 @@ function pintarChat(enCurso) {
   $$('[data-todos]', box).forEach(b => b.onclick = () => { const mi = +b.dataset.todos; S.chat[mi].cambios.forEach((c, ci) => { if (!(S.chat[mi].aplicados || []).includes(ci)) aplicarDeChat(mi, ci); }); guardar(); toast('Cambios aplicados'); pintarChat(); });
   box.scrollTop = box.scrollHeight;
 }
+// Mientras llega la respuesta solo cambia la última burbuja; baja solo si ya estabas abajo (si subiste a leer, no te mueve)
+function pintarTrozo(txt) {
+  const box = $('#chMsgs'), b = box && box.lastElementChild;
+  if (!b || !b.classList.contains('msg-ia')) return pintarChat(txt);
+  const abajo = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  b.innerHTML = txt ? md(txt) : '<span class="escribiendo"><i></i><i></i><i></i></span>';
+  if (abajo) box.scrollTop = box.scrollHeight;
+}
 function tarjetasCambios(m, mi) {
   const cs = m.cambios || []; if (!cs.length) return '';
   const ap = m.aplicados || [];
@@ -247,7 +255,7 @@ async function enviarChat(texto) {
   const inp = $('#chQ'); if (inp) { inp.value = ''; inp.style.height = 'auto'; }
   pintarChat('');
   try {
-    const total = await chatIA(t => pintarChat(textoVisible(t)));
+    const total = await chatIA(t => pintarTrozo(textoVisible(t)));
     const b = bloques(total);
     recordar(b.recordar);
     S.chat.push({ rol: 'ia', txt: textoVisible(total) || 'Hecho.', cambios: b.cambios.filter(validoCambio).filter(c => !yaAplicado(c)), aplicados: [] });

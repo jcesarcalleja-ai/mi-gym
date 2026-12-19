@@ -13,6 +13,11 @@
   /* compatibilidad con nombres antiguos */
   --lima:var(--acc); --lima-t:var(--acc-tint); --mut:var(--sec); --mut2:var(--ter); --rojo:var(--mal); --line:var(--sep); --foto:#ececef;
 }
+/* Poppins servida desde la app (latin; precargada en index.html y guardada por el SW) */
+@font-face{font-family:Poppins;font-style:normal;font-weight:400;font-display:swap;src:url(fuentes/poppins-400.woff2) format('woff2')}
+@font-face{font-family:Poppins;font-style:normal;font-weight:500;font-display:swap;src:url(fuentes/poppins-500.woff2) format('woff2')}
+@font-face{font-family:Poppins;font-style:normal;font-weight:600;font-display:swap;src:url(fuentes/poppins-600.woff2) format('woff2')}
+@font-face{font-family:Poppins;font-style:normal;font-weight:700;font-display:swap;src:url(fuentes/poppins-700.woff2) format('woff2')}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{background:var(--bg);color:var(--txt);font:15px/1.4 var(--fuente);-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
 body{padding:env(safe-area-inset-top) 0 calc(var(--tab) + 24px);overscroll-behavior-y:none}
@@ -510,3 +515,13 @@ button,input,textarea,.chk{touch-action:manipulation}
 .dia-com .d.sel span,.dia-com .d.sel b{color:var(--on-acc)!important}
 .aviso-dia{display:flex;align-items:center;gap:8px;background:var(--acc-tint);color:var(--acc);border-radius:var(--r-m);padding:10px 12px;margin-bottom:12px;font-size:14px}
 .aviso-dia span{color:var(--txt)}
+
+/* Franja fija bajo el reloj del iPhone: al hacer scroll el contenido no se ve pasar por debajo de la hora */
+body::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:rgba(11,11,12,.88);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);z-index:9;pointer-events:none}
+/* Fin del descanso: aviso solo visual (sin sonido a propósito) */
+.timer.fin{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc-tint),0 10px 40px rgba(0,0,0,.6);animation:latido 1s ease-in-out 3}
+.timer.fin #tl{color:var(--acc);font-weight:600}
+@keyframes latido{50%{transform:scale(1.03)}}
+/* Fundido corto al cambiar de pestaña (startViewTransition, donde exista) */
+::view-transition-old(root),::view-transition-new(root){animation-duration:.16s}
+@media (prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation:none}}

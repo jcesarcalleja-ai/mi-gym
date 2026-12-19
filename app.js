@@ -228,7 +228,12 @@ const PROGRESO = [['pesos', 'Fuerza'], ['cuerpo', 'Cuerpo']];
 let tab = 'inicio';
 const ICONO_TAB = { inicio: 'casa', hoy: 'pesa', comida: 'comida', cal: 'calendario', pesos: 'grafica', ajustes: 'ajustes' };
 function nav() { const t0 = tab === 'sesion' && vista ? vista.volver : tab, t = PROGRESO.some(([k]) => k === t0) ? 'pesos' : t0; $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${k === t ? 'on' : ''}" data-tab="${k}">${ic(ICONO_TAB[k], 22)}${n}</button>`).join(''); fab(); }
-document.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; render(); scrollTo(0, 0); } });
+// Cambio de pestaña con un fundido corto donde el navegador lo permita (Safari 18+, Chrome)
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  const ir = () => { tab = b.dataset.tab; render(); scrollTo(0, 0); };
+  if (document.startViewTransition && b.dataset.tab !== tab) document.startViewTransition(ir); else ir();
+});
 function render() {
   nav(); ({ inicio: vInicio, hoy: vHoy, comida: vComida, cal: vCal, pesos: vPesos, cuerpo: vCuerpo, ajustes: vAjustes, sesion: vSesion })[tab]();
   franjaEnCurso();
@@ -324,9 +329,9 @@ function vEntreno() {
   let h = `<div class="top"><div class="row"><div class="sp"><div class="eyebrow">En curso · <span class="crono" id="crono"></span></div><div class="titulo" style="font-size:22px;margin-top:2px">${esc(d.nombre)}</div></div><button class="mini" id="recortar" style="margin-right:6px">${ic('reloj', 14)}Recortar</button><button class="mini" id="cancel">Salir</button></div>
     <div class="prog" id="eProg"><i style="width:${tot ? hechas / tot * 100 : 0}%"></i></div><div class="xs mut" style="margin-top:6px" id="eCuenta">${hechas} de ${tot} series</div></div>`;
   // Orden fijo mientras entrenas (el orden real en que los haces se guarda igual en it.orden): así nada salta de sitio
-  a.items.forEach((it, i) => {
+  const tarjeta = (it, i) => {
     const e = ej(it.ej), sg = sugerencia(it, a.fecha), ok = it.sets.every(s => s.hecho);
-    h += `<div class="ej ${ok ? 'hecho' : ''}" data-ej="${i}"><div class="cab" data-info="${esc(it.ej)}">${foto(it.ej, 'g')}<div class="sp"><div class="t3">${esc(e.nombre)}</div>
+    return `<div class="ej ${ok ? 'hecho' : ''}" data-ej="${i}"><div class="cab" data-info="${esc(it.ej)}">${foto(it.ej, 'g')}<div class="sp"><div class="t3">${esc(e.nombre)}</div>
         <div class="mut sm" style="margin-top:2px">${it.sets.length} × ${it.r[1]} reps · ${tdesc(it.d + (sg.masDescanso || 0))} de descanso</div>${(S.ajustes[it.ej] || e.aj) ? `<div class="xs t-ter row" style="gap:4px;margin-top:4px">${ic('ajustes', 12)}<span class="sp" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(S.ajustes[it.ej] || e.aj)}</span></div>` : ''}</div></div>
       <div class="barra-acc">${e.video ? `<button data-video="${esc(it.ej)}">${ic('play', 16)}Vídeo</button>` : ''}<button data-ajuste="${esc(it.ej)}">${ic('ajustes', 16)}Ajustes</button><button data-nota="${i}" class="${it.nota ? 'on' : ''}">${ic('nota', 16)}Nota</button></div>
       ${it.nota ? `<div class="xs mut" style="margin-top:8px">«${esc(it.nota)}»</div>` : ''}
@@ -339,13 +344,13 @@ function vEntreno() {
         <button class="chk ${s.hecho ? 'on' : ''}" data-i="${i}" data-j="${j}">${SVG.check}</button>`).join('')}</div>
       <div class="aviso-serie" data-av="${i}">${it.aviso || ''}</div>
       <div class="acciones"><button class="mini" data-add="${i}">+ Serie</button>${it.sets.length > 1 ? `<button class="mini" data-del="${i}">− Serie</button>` : ''}<span class="sp"></span><button class="mini" data-swap="${i}">Cambiar máquina</button></div></div>`;
-  });
+  };
+  a.items.forEach((it, i) => { h += tarjeta(it, i); });
   h += `<button class="btn pri" id="fin">Terminar entreno</button><div style="height:100px"></div>`;
   const y = scrollY; $('#app').innerHTML = h; scrollTo(0, y);
 
   const tc = () => { const el = $('#crono'); if (!el || !S.activa) { clearInterval(crono); return; } const s = Math.floor((Date.now() - S.activa.inicio) / 1000); el.textContent = `${Math.floor(s / 60)}:${pad(s % 60)}`; };
   clearInterval(crono); tc(); crono = setInterval(tc, 1000);
-  $$('input[data-k]').forEach(inp => inp.oninput = () => { a.items[inp.dataset.i].sets[inp.dataset.j][inp.dataset.k] = leerNum(inp.value); guardarLuego(); });
   // Al marcar una serie solo se repinta lo que cambia (sin volver a dibujar toda la pantalla)
   const repintar = i => {
     const it = a.items[i], card = $(`.ej[data-ej="${i}"]`); if (!card) return vEntreno();
@@ -361,7 +366,10 @@ function vEntreno() {
     const tot = a.items.reduce((x, y) => x + y.sets.length, 0), he = a.items.reduce((x, y) => x + y.sets.filter(s => s.hecho).length, 0);
     $('#eProg i').style.width = `${tot ? he / tot * 100 : 0}%`; $('#eCuenta').textContent = `${he} de ${tot} series`;
   };
-  $$('.chk').forEach(b => b.onclick = () => {
+  // Cablea los controles de una tarjeta (o de toda la pantalla): así +Serie, Nota, Cambiar máquina… repintan solo su tarjeta
+  const cablear = R => {
+  $$('input[data-k]', R).forEach(inp => inp.oninput = () => { a.items[inp.dataset.i].sets[inp.dataset.j][inp.dataset.k] = leerNum(inp.value); guardarLuego(); });
+  $$('.chk', R).forEach(b => b.onclick = () => {
     const it = a.items[b.dataset.i], j = +b.dataset.j, s = it.sets[j];
     if (!s.hecho && s.reps === '') s.reps = String(s.ph);
     if (!s.hecho && (s.kg === '' || s.kg == null)) { toast('Pon el peso primero'); $(`input[data-i="${b.dataset.i}"][data-j="${j}"][data-k=kg]`).focus(); return; }
@@ -374,18 +382,18 @@ function vEntreno() {
       it.aviso = p && quedan ? `${ic('rayo', 14)}<span>Siguiente serie: ${p.txt}</span>` : '';
     } else it.aviso = '';
     guardar(); repintar(+b.dataset.i);
-    if (s.hecho) { if (navigator.vibrate) navigator.vibrate(30); audio(); iniciarTimer(it.d + (sugerencia(it, a.fecha).masDescanso || 0)); }
+    if (s.hecho) { if (navigator.vibrate) navigator.vibrate(30); iniciarTimer(it.d + (sugerencia(it, a.fecha).masDescanso || 0)); }
   });
-  $$('[data-add]').forEach(b => b.onclick = () => { const it = a.items[b.dataset.add], l = it.sets[it.sets.length - 1]; it.sets.push({ kg: l ? l.kg : '', reps: '', hecho: false, ant: '—', ph: it.r[1] }); guardar(); vEntreno(); });
-  $$('[data-del]').forEach(b => b.onclick = () => { a.items[b.dataset.del].sets.pop(); guardar(); vEntreno(); });
-  $$('[data-swap]').forEach(b => b.onclick = () => elegirEjercicio(id => {
+  $$('[data-add]', R).forEach(b => b.onclick = () => { const it = a.items[b.dataset.add], l = it.sets[it.sets.length - 1]; it.sets.push({ kg: l ? l.kg : '', reps: '', hecho: false, ant: '—', ph: it.r[1] }); guardar(); rehacer(+b.dataset.add); });
+  $$('[data-del]', R).forEach(b => b.onclick = () => { a.items[b.dataset.del].sets.pop(); guardar(); rehacer(+b.dataset.del); });
+  $$('[data-swap]', R).forEach(b => b.onclick = () => elegirEjercicio(id => {
     const it = a.items[b.dataset.swap]; it.ej = id; const sg = sugerencia(it, a.fecha), u = ultimo(id, a.fecha);
     it.sets.forEach((s, k) => { if (!s.hecho) { s.kg = sg.kg ?? ''; s.ant = u && u.sets[k] ? `${kg(u.sets[k].kg)}×${u.sets[k].reps}` : '—'; } });
-    guardar(); vEntreno();
+    guardar(); rehacer(+b.dataset.swap);
   }, ej(a.items[b.dataset.swap].ej).grupo));
-  $$('[data-info]').forEach(b => b.onclick = () => ficha(b.dataset.info));
-  $$('[data-ajuste]').forEach(b => b.onclick = () => editarAjuste(b.dataset.ajuste, vEntreno));
-  $$('[data-nota]').forEach(b => b.onclick = () => {
+  $$('[data-info]', R).forEach(b => b.onclick = () => ficha(b.dataset.info));
+  $$('[data-ajuste]', R).forEach(b => b.onclick = () => editarAjuste(b.dataset.ajuste, () => rehacer(+b.closest('.ej').dataset.ej)));
+  $$('[data-nota]', R).forEach(b => b.onclick = () => {
     const it = a.items[b.dataset.nota];
     hoja(`<div class="eyebrow">${esc(ej(it.ej).nombre)}</div><div class="t2" style="margin:6px 0 12px">¿Cómo ha ido?</div>
       <textarea class="campo" id="nt" rows="4" style="height:auto;padding:12px" placeholder="Ej.: la última serie me costó mucho, me molesta el hombro, la máquina estaba ocupada…">${esc(it.nota || '')}</textarea>
@@ -393,10 +401,13 @@ function vEntreno() {
       <button class="btn pri" id="ntok" style="margin-top:14px">Guardar</button>`, null, sh => {
       const t = $('#nt', sh); setTimeout(() => t.focus(), 250);
       $$('[data-p]', sh).forEach(x => x.onclick = () => { t.value = (t.value ? t.value.replace(/\s*$/, '. ') : '') + x.dataset.p; t.focus(); });
-      $('#ntok', sh).onclick = () => { it.nota = t.value.trim(); guardar(); cerrarHoja(); vEntreno(); };
+      $('#ntok', sh).onclick = () => { it.nota = t.value.trim(); guardar(); cerrarHoja(); rehacer(+b.dataset.nota); };
     });
   });
-  $$('[data-cal]').forEach(b => b.onclick = () => { const [i, c] = b.dataset.cal.split(':').map(Number), it = a.items[i]; it.cal = it.cal || []; it.cal[c] = !it.cal[c]; guardar(); b.classList.toggle('on', !!it.cal[c]); const ico = b.querySelector('svg:last-child'); if (ico) ico.outerHTML = ic(it.cal[c] ? 'checkC' : 'check', 18); });
+  $$('[data-cal]', R).forEach(b => b.onclick = () => { const [i, c] = b.dataset.cal.split(':').map(Number), it = a.items[i]; it.cal = it.cal || []; it.cal[c] = !it.cal[c]; guardar(); b.classList.toggle('on', !!it.cal[c]); const ico = b.querySelector('svg:last-child'); if (ico) ico.outerHTML = ic(it.cal[c] ? 'checkC' : 'check', 18); });
+  };
+  const rehacer = i => { const c = $(`.ej[data-ej="${i}"]`); if (!c) return vEntreno(); c.outerHTML = tarjeta(a.items[i], i); cablear($(`.ej[data-ej="${i}"]`)); repintar(i); };
+  cablear($('#app'));
   { const r = $('#recortar'); if (r) r.onclick = justoDeTiempo; }
   $('#cancel').onclick = () => hoja(`<div class="t2">¿Salir del entreno?</div><p class="mut" style="margin:8px 0 16px">Puedes guardar lo que llevas o descartarlo.</p>
     <button class="btn pri" id="sg">Guardar lo hecho y terminar</button><button class="btn" id="sd" style="color:var(--rojo)">Descartar entreno</button>`, null, sh => {
@@ -479,43 +490,20 @@ function iniciarTimer(seg) {
   tEnd = Date.now() + seg * 1000; if (tInt) clearInterval(tInt);
   let el = $('.timer'); if (!el) { el = document.createElement('div'); el.className = 'timer'; document.body.appendChild(el); }
   el.innerHTML = `<div class="sp"><div class="xs" id="tl">Descanso hasta la serie siguiente</div><div class="t"></div></div><button id="t30">+30 s</button><button id="tx">Saltar</button>`;
-  $('#t30').onclick = () => { tEnd += 30000; guardarFinDescanso(tEnd); programarPitido(); tick(); }; $('#tx').onclick = pararTimer;
-  guardarFinDescanso(tEnd); programarPitido();
+  $('#t30').onclick = () => { tEnd += 30000; guardarFinDescanso(tEnd); el.classList.remove('fin'); if (!tInt) tInt = setInterval(tick, 250); tick(); }; $('#tx').onclick = pararTimer;
+  el.classList.remove('fin'); guardarFinDescanso(tEnd);
   tick(); tInt = setInterval(tick, 250);
 }
 function guardarFinDescanso(fin) { if (S.activa) { if (fin) S.activa.descansoFin = fin; else delete S.activa.descansoFin; guardarLuego(); } }
-// iPhone: no hay vibración y el audio solo suena si se creó al tocar la pantalla. Un único AudioContext que se
-// desbloquea al marcar la serie y un pitido programado para el final del descanso (Saltar lo cancela, +30 s lo mueve).
-let actx = null, pitido = null;
-function audio() {
-  try {
-    if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); g.gain.value = 0; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.01); }
-    if (actx.state === 'suspended') actx.resume();
-  } catch (e) {}
-  return actx;
-}
-function programarPitido() {
-  cancelarPitido(); const falta = (tEnd - Date.now()) / 1000;
-  if (!actx || falta <= 0 || document.hidden) return;
-  try {
-    const t = actx.currentTime + falta, g = actx.createGain(); g.gain.value = 0.25; g.connect(actx.destination);
-    [0, 0.45].forEach(d => { const o = actx.createOscillator(); o.frequency.value = 880; o.connect(g); o.start(t + d); o.stop(t + d + 0.3); });
-    pitido = g;
-  } catch (e) {}
-}
-function cancelarPitido() { if (pitido) { try { pitido.disconnect(); } catch (e) {} pitido = null; } }
-// Con la app en segundo plano el reloj del audio se para: al volver se reprograma con el tiempo real
-document.addEventListener('visibilitychange', () => { if (!tInt) return; if (document.hidden) cancelarPitido(); else programarPitido(); });
-// Tras una recarga el audio está bloqueado hasta el primer toque
-document.addEventListener('pointerdown', () => { if (tInt && !actx) { audio(); programarPitido(); } }, true);
+// Sin sonido a propósito (el usuario no quiere que suene en el gym): el fin del descanso solo se avisa en pantalla.
 function tick() {
   const el = $('.timer'); if (!el) return;
   const r = Math.max(0, Math.ceil((tEnd - Date.now()) / 1000));
   $('.t', el).textContent = `${Math.floor(r / 60)}:${pad(r % 60)}`;
   const ec = $('#ecT'); if (ec) ec.textContent = r > 0 ? `Descanso ${Math.floor(r / 60)}:${pad(r % 60)}` : '¡Siguiente serie!';
-  if (r <= 0) { clearInterval(tInt); tInt = null; if (navigator.vibrate) navigator.vibrate([300, 150, 300]); $('#tl').textContent = '¡Siguiente serie!'; const fin = tEnd; setTimeout(() => { if (tEnd === fin && !tInt) pararTimer(); }, 3500); }
+  if (r <= 0) { clearInterval(tInt); tInt = null; if (navigator.vibrate) navigator.vibrate([300, 150, 300]); $('#tl').textContent = '¡Siguiente serie!'; el.classList.add('fin'); const fin = tEnd; setTimeout(() => { if (tEnd === fin && !tInt) pararTimer(); }, 3500); }
 }
-function pararTimer() { if (tInt) clearInterval(tInt); tInt = null; cancelarPitido(); if (S.activa && S.activa.descansoFin) guardarFinDescanso(0); const el = $('.timer'); if (el) el.remove(); }
+function pararTimer() { if (tInt) clearInterval(tInt); tInt = null; if (S.activa && S.activa.descansoFin) guardarFinDescanso(0); const el = $('.timer'); if (el) el.remove(); }
 
 // ================= Calendario =================
 let calMes = new Date(); calMes.setDate(1);
@@ -720,6 +708,13 @@ function hoja(html, onClose, wire) {
   sh.addEventListener('touchstart', e => { if (sh.scrollTop <= 0 || e.target.closest('.asa')) { y0 = e.touches[0].clientY; dy = 0; } else y0 = null; }, { passive: true });
   sh.addEventListener('touchmove', e => { if (y0 == null) return; dy = e.touches[0].clientY - y0; if (dy > 0 && (sh.scrollTop <= 0)) { sh.style.transition = 'none'; sh.style.transform = `translateY(${dy}px)`; } }, { passive: true });
   sh.addEventListener('touchend', () => { if (y0 == null) return; sh.style.transition = 'transform .2s'; if (dy > 110) { sh.style.transform = 'translateY(100%)'; setTimeout(cerrarHoja, 180); } else sh.style.transform = ''; y0 = null; });
+  // Teclado del iPhone: la hoja se queda en la parte visible (encima del teclado) y el campo activo se centra
+  const vv = window.visualViewport;
+  if (vv) {
+    const ajustar = () => { if (!bg.isConnected) { vv.removeEventListener('resize', ajustar); vv.removeEventListener('scroll', ajustar); return; } bg.style.top = vv.offsetTop + 'px'; bg.style.height = vv.height + 'px'; bg.style.bottom = 'auto'; sh.style.maxHeight = Math.round(vv.height * 0.92) + 'px'; const a = document.activeElement; if (a && sh.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) a.scrollIntoView({ block: 'center' }); };
+    vv.addEventListener('resize', ajustar); vv.addEventListener('scroll', ajustar);
+  }
+  sh.addEventListener('focusin', e => { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) setTimeout(() => e.target.isConnected && e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300); });
   if (wire) wire($('.sheet', bg));
 }
 function cerrarHoja() { const bg = $('.sheet-bg'); if (bg) bg.remove(); const f = alCerrar; alCerrar = null; if (f) f(); }
@@ -752,7 +747,12 @@ async function comprobarVersion() {
     if (n >= 2) return; // evita bucles si GitHub aún sirve la versión vieja
     sessionStorage.setItem(k, n + 1);
     const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
-    if (reg) await reg.update().catch(() => {});
+    if (reg) {
+      await reg.update().catch(() => {});
+      // Los estáticos salen de la caché de su versión: espera a que el SW nuevo termine de precargar antes de recargar
+      const w = reg.installing || reg.waiting;
+      if (w) await new Promise(ok => { const t = setTimeout(ok, 15000); w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') { clearTimeout(t); ok(); } }); });
+    }
     location.reload();
   } catch (e) {}
 }
