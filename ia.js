@@ -47,46 +47,77 @@ const existeEj = id => catalogo().some(e => e.id === id);
 // Item del entreno en curso por id de ejercicio (null si no hay entreno o no está)
 const itemActivo = id => S.activa ? S.activa.items.find(x => x.ej === id) : null;
 const pendientes = it => it.sets.filter(s => !s.hecho);
-function validoCambio(c) {
-  if (!c || !c.tipo) return false;
-  const fechaOk = f => /^\d{4}-\d{2}-\d{2}$/.test(f || '') && f >= hoy();
-  if (c.tipo === 'dias_gym') return Array.isArray(c.dias) && c.dias.length > 0 && c.dias.every(d => Number.isInteger(+d) && +d >= 0 && +d <= 6);
+// Rango numérico; opcional = puede faltar (se usa el valor por defecto al aplicar)
+const enRango = (v, min, max, opcional) => (opcional && v == null) || ((typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(+v) && +v >= min && +v <= max);
+const entero = (v, min, max, opcional) => enRango(v, min, max, opcional) && (v == null || Number.isInteger(+v));
+// Los ejercicios de tipo "Discos" solo valen si el último mensaje del usuario (antes de `hasta`) los pide: menciona discos
+// (no "sin discos") o el nombre o el id de ese ejercicio.
+const sinAcentos = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function pideDiscos(id, hasta) {
+  const m = (S.chat || []).slice(0, hasta).reverse().find(x => x.rol === 'yo'), t = sinAcentos(m && m.txt);
+  if (!t) return false;
+  if (/\b(sin|no|nada de|nunca|evita\w*)\b[^.!?\n]{0,25}\bdiscos?\b/.test(t)) return false;
+  const nombre = sinAcentos(ej(id).nombre).replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim();
+  return /\bdiscos?\b/.test(t) || (!!nombre && t.includes(nombre)) || t.split(/[^a-z0-9_]+/).includes(id.toLowerCase());
+}
+const sinDiscos = (id, hasta) => existeEj(id) && (ej(id).tipo !== 'Discos' || pideDiscos(id, hasta));
+const repsOk = (c, opcional) => entero(c.r0, 1, 30, opcional) && entero(c.r1, 1, 30, opcional) && (c.r0 == null || c.r1 == null || +c.r0 <= +c.r1);
+// hasta: nº de mensajes del chat que cuentan como "lo que pidió" (al aplicar, los anteriores a la propuesta).
+function validoCambio(c, hasta = (S.chat || []).length) {
+  if (!c || typeof c !== 'object' || typeof c.tipo !== 'string') return false;
+  if (c.ej != null && typeof c.ej !== 'string') return false;
+  const sd = id => sinDiscos(id, hasta);
+  // fecha real (ida y vuelta por Date: 2026-99-99 no vale), de hoy a un año como mucho
+  const fechaOk = f => { if (!/^\d{4}-\d{2}-\d{2}$/.test(f || '')) return false; const d = fdate(f); return fstr(d) === f && f >= hoy() && (d - fdate(hoy())) / 864e5 <= 365; };
+  if (c.tipo === 'dias_gym') return Array.isArray(c.dias) && c.dias.length > 0 && c.dias.every(d => entero(d, 0, 6));
   if (c.tipo === 'descansar' || c.tipo === 'entrenar') return fechaOk(c.fecha) && !(S.dias[c.fecha] && S.dias[c.fecha].estado === 'fui');
-  if (c.tipo === 'objetivo') return !!MODOS[c.modo] && (!c.kcal || (+c.kcal > 1200 && +c.kcal < 5000));
+  if (c.tipo === 'objetivo') return Object.keys(MODOS).includes(c.modo) && (!c.kcal || enRango(c.kcal, 1201, 4999));
   if (c.tipo.startsWith('ahora_')) {
     const it = itemActivo(c.ej); if (!it) return false;
-    if (c.tipo === 'ahora_peso') return +c.kg >= 0 && pendientes(it).length > 0;
-    if (c.tipo === 'ahora_series') return +c.s >= it.sets.filter(s => s.hecho).length;
-    if (c.tipo === 'ahora_cambiar') return existeEj(c.por) && !it.sets.some(s => s.hecho);
+    if (c.tipo === 'ahora_peso') return enRango(c.kg, 0, 400) && pendientes(it).length > 0;
+    if (c.tipo === 'ahora_series') return entero(c.s, 1, 8) && +c.s >= it.sets.filter(s => s.hecho).length;
+    if (c.tipo === 'ahora_cambiar') return sd(c.por) && !itemActivo(c.por) && !it.sets.some(s => s.hecho);
     if (c.tipo === 'ahora_quitar') return !it.sets.some(s => s.hecho);
     return false;
   }
-  if (c.tipo === 'peso') return existeEj(c.ej) && +c.kg >= 0;
+  if (c.tipo === 'peso') return existeEj(c.ej) && enRango(c.kg, 0, 400);
   const d = S.rutina.find(x => x.id === c.dia); if (!d) return false;
-  const tiene = d.ejercicios.some(x => x.ej === c.ej);
-  if (c.tipo === 'anadir') return existeEj(c.ej);
-  if (c.tipo === 'cambiar') return tiene && existeEj(c.por);
-  return tiene && ['series', 'descanso', 'quitar'].includes(c.tipo);
+  const tiene = id => d.ejercicios.some(x => x.ej === id);
+  if (c.tipo === 'anadir') return sd(c.ej) && !tiene(c.ej) && entero(c.s, 1, 8, true) && repsOk(c, true) && enRango(c.d, 30, 300, true) && entero(c.pos, 0, 50, true);
+  if (!tiene(c.ej)) return false;
+  if (c.tipo === 'cambiar') return sd(c.por) && !tiene(c.por);
+  if (c.tipo === 'series') return entero(c.s, 1, 8) && repsOk(c);
+  if (c.tipo === 'descanso') return enRango(c.d, 30, 300);
+  return c.tipo === 'quitar';
 }
+// Las propuestas caducan: las de "ahora" solo valen en el entreno en que se hicieron; el resto, 7 días.
+function vigente(m, c) {
+  if (c.tipo.startsWith('ahora_')) return !!S.activa && c.sesion === S.activa.inicio;
+  return !m.f || (fdate(hoy()) - fdate(m.f)) / 864e5 <= 7;
+}
+// Todo lo que viene de la IA se pinta escapado o convertido a número (puede traer HTML inyectado)
 function textoCambio(c) {
-  const n = id => esc(ej(id).nombre);
-  return ({
-    peso: () => `${n(c.ej)}: próxima vez <b>${kg(+c.kg)} kg</b>`,
-    series: () => `${esc(nombreDia(c.dia))} · ${n(c.ej)}: <b>${c.s} × ${c.r0}-${c.r1}</b>`,
-    descanso: () => `${esc(nombreDia(c.dia))} · ${n(c.ej)}: descanso <b>${tdesc(+c.d)}</b>`,
-    cambiar: () => `${esc(nombreDia(c.dia))}: ${n(c.ej)} → <b>${n(c.por)}</b>`,
-    anadir: () => `${esc(nombreDia(c.dia))}: añadir <b>${n(c.ej)}</b> ${c.s || 3} × ${c.r0 || 6}-${c.r1 || 8}`,
-    quitar: () => `${esc(nombreDia(c.dia))}: quitar <b>${n(c.ej)}</b>`,
-    dias_gym: () => `Tus días de gym: <b>${[...new Set(c.dias.map(Number))].sort().map(i => DIAS[(i + 1) % 7]).join(', ')}</b>`,
+  const n = id => esc(ej(id).nombre), dia = () => esc(nombreDia(c.dia)), num = v => esc(kg(+v || 0));
+  const f = ({
+    peso: () => `${n(c.ej)}: próxima vez <b>${num(c.kg)} kg</b>`,
+    series: () => `${dia()} · ${n(c.ej)}: <b>${num(c.s)} × ${num(c.r0)}-${num(c.r1)}</b>`,
+    descanso: () => `${dia()} · ${n(c.ej)}: descanso <b>${esc(tdesc(+c.d))}</b>`,
+    cambiar: () => `${dia()}: ${n(c.ej)} → <b>${n(c.por)}</b>`,
+    anadir: () => `${dia()}: añadir <b>${n(c.ej)}</b> ${num(c.s || 3)} × ${num(c.r0 || 6)}-${num(c.r1 || 8)}`,
+    quitar: () => `${dia()}: quitar <b>${n(c.ej)}</b>`,
+    dias_gym: () => `Tus días de gym: <b>${esc([...new Set((c.dias || []).map(Number))].sort().map(i => DIAS[(i + 1) % 7]).join(', '))}</b>`,
     descansar: () => `<b>${esc(fbonita(c.fecha))}</b>: descanso`,
     entrenar: () => `<b>${esc(fbonita(c.fecha))}</b>: toca entrenar`,
-    objetivo: () => `Objetivo de comida: <b>${MODOS[c.modo].nombre}</b>${c.kcal ? ` · ${c.kcal} kcal` : ''}`,
-    ahora_peso: () => `Ahora · ${n(c.ej)}: series que quedan a <b>${kg(+c.kg)} kg</b>`,
-    ahora_series: () => `Ahora · ${n(c.ej)}: <b>${c.s} series</b> en total`,
+    objetivo: () => `Objetivo de comida: <b>${esc((MODOS[c.modo] || {}).nombre)}</b>${c.kcal ? ` · ${num(c.kcal)} kcal` : ''}`,
+    ahora_peso: () => `Ahora · ${n(c.ej)}: series que quedan a <b>${num(c.kg)} kg</b>`,
+    ahora_series: () => `Ahora · ${n(c.ej)}: <b>${num(c.s)} series</b> en total`,
     ahora_cambiar: () => `Ahora · ${n(c.ej)} → <b>${n(c.por)}</b>`,
     ahora_quitar: () => `Ahora · quitar <b>${n(c.ej)}</b> de hoy`,
-  })[c.tipo]();
+  })[c.tipo];
+  return f ? f() : '';
 }
+// Lo mismo en texto plano (sin etiquetas ni entidades) para el historial y el prompt; esc() se aplica al pintarlo.
+const planoCambio = c => textoCambio(c).replace(/<[^>]+>/g, '').replace(/&(lt|gt|quot|#39|amp);/g, (m, e) => ({ lt: '<', gt: '>', quot: '"', '#39': "'", amp: '&' })[e]);
 function aplicarCambio(c) {
   if (c.tipo === 'peso') { S.proxPeso = S.proxPeso || {}; S.proxPeso[c.ej] = +c.kg; return; }
   if (c.tipo === 'dias_gym') { const d = [...new Set(c.dias.map(Number))].sort((a, b) => a - b); S.perfil = Object.assign(S.perfil || {}, { diasGym: d, objetivoSemanal: d.length }); refrescar(); return; }
@@ -123,7 +154,7 @@ function cablearIA() {
   const ok = $('#iaOk'); if (!ok) return;
   ok.onclick = () => { const v = $('#iaClave').value.trim(); if (!v) return; try { localStorage.setItem('migym.ia', v); } catch (e) {} toast('Clave guardada'); render(); };
   const bo = $('#iaBorra'); if (bo) bo.onclick = () => { if (confirm('¿Quitar la clave de este móvil?')) { try { localStorage.removeItem('migym.ia'); } catch (e) {} render(); } };
-  const te = $('#iaTest'); if (te) te.onclick = async () => { te.textContent = 'Probando…'; try { await preguntarIA('Responde solo con JSON: {"ok":true}', null, 50); toast('Funciona correctamente'); } catch (e) { toast('Error: ' + e.message.slice(0, 60)); } te.textContent = 'Probar'; };
+  const te = $('#iaTest'); if (te) te.onclick = async () => { te.textContent = 'Probando…'; try { const r = await preguntarIA('Responde solo con este JSON: {"ok":true}'); if (!r || r.ok !== true) throw new Error('respuesta rara'); toast('Funciona correctamente'); } catch (e) { toast('Error: ' + e.message.slice(0, 60)); } te.textContent = 'Probar'; };
 }
 
 // Lo que ya está hecho/pendiente, para que la IA no lo repita

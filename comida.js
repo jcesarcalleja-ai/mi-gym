@@ -23,33 +23,63 @@ function resumenMacros(s, o, tam = 124, pasado) {
     <div class="sp">${macro('Proteína', s.p, o.prot, 'var(--prot)')}${macro('Carbohidratos', s.c, o.carb, 'var(--carb)')}${macro('Grasa', s.g, o.grasa, 'var(--grasa)')}</div></div>`;
 }
 
-// Pide a la IA y pinta el resultado editable en `res`; al guardar llama a `despues`.
+// Pide a la IA y pinta el resultado editable en `res`; al guardar llama a `despues`. (Ojo: files.map(prepararFoto) pasaría el índice como
+// tamaño máximo y la foto saldría vacía: por eso la flecha.)
 // elegido: función que da el momento elegido AL GUARDAR (puede cambiarlo después de analizar).
+// Si la IA ve una marca sin etiqueta legible, segunda pasada con búsqueda en internet (solo con Claude).
 async function analizarComida(res, files, texto, despues, elegido, fecha) {
   files = files || []; fecha = fecha || hoy();
-  res.innerHTML = `<div class="card" style="margin-top:16px;text-align:center;padding:24px"><div class="t3">Analizando${files.length > 1 ? ` ${files.length} fotos` : ''}…</div><div class="mut sm" style="margin-top:4px">${files.length > 1 ? 'Leyendo etiquetas y buscando las marcas' : 'Calculando calorías y macros'}</div></div>`;
+  const cargando = (t, sub) => { res.innerHTML = `<div class="card" style="margin-top:16px;text-align:center;padding:24px"><div class="t3">${t}</div><div class="mut sm" style="margin-top:4px">${sub}</div></div>`; };
+  cargando(`Analizando${files.length > 1 ? ` ${files.length} fotos` : ''}…`, files.length > 1 ? 'Leyendo etiquetas y cantidades' : 'Midiendo la ración y los ingredientes');
   try {
-    const fotos = await Promise.all(files.map(f => prepararFoto(f))), f = fotos[0] || null;
-    const d = await preguntarIA(promptComida(texto, fecha), fotos.map(x => x.b64), 1200, !!files.length);
-    const n = v => Math.round(+v || 0);
-    res.innerHTML = `<div class="card" style="margin-top:16px">${f ? `<img src="${f.mini}" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:var(--r-m);margin-bottom:12px">` : ''}
-      <div class="t3">${esc(d.nombre || 'Comida')}</div>
-      <div class="lista" style="margin-top:4px">${(d.platos || []).map(p => `<div class="it" style="padding:8px 0"><span class="sp sm">${esc(p.nombre)} <span class="t-ter">${esc(p.cantidad || '')}</span></span><span class="mut xs">${n(p.kcal)} kcal</span></div>`).join('')}</div>
-      <div class="grid-ej" style="margin-top:12px"><label class="xs mut">Calorías<input class="campo" data-r="kcal" type="number" inputmode="numeric" value="${n(d.kcal)}"></label><label class="xs mut">Proteína (g)<input class="campo" data-r="p" type="number" inputmode="numeric" value="${n(d.prot)}"></label>
-      <label class="xs mut">Carbohidratos (g)<input class="campo" data-r="carb" type="number" inputmode="numeric" value="${n(d.carb)}"></label><label class="xs mut">Grasa (g)<input class="campo" data-r="grasa" type="number" inputmode="numeric" value="${n(d.grasa)}"></label></div>
-      ${d.consejo ? `<div class="consejo">${ic('idea', 16)}<span>${esc(d.consejo)}</span></div>` : ''}
-      <div class="row" style="margin-top:14px;gap:8px"><button class="btn sp" data-r="no">Descartar</button><button class="btn pri sp" data-r="ok" style="margin:0">${textoGuardarEn(elegido(), fecha)}</button></div></div>`;
-    const v = k => +res.querySelector(`[data-r="${k}"]`).value || 0;
-    res.querySelector('[data-r="ok"]').onclick = () => {
-      const momento = elegido();
-      S.comidas = S.comidas || {};
-      (S.comidas[fecha] = S.comidas[fecha] || []).push({ n: d.nombre || 'Comida', t: momento, kcal: v('kcal'), p: v('p'), carb: v('carb'), grasa: v('grasa'), foto: f && f.mini, consejo: d.consejo || '', h: fecha === hoy() ? new Date().toTimeString().slice(0, 5) : HORA_MOMENTO[momento] || '14:00' });
-      guardar(); toast(`${nombreMomento(momento)}${fecha !== hoy() ? ' del ' + DIAS[fdate(fecha).getDay()] : ''}: +${v('kcal')} kcal`); despues && despues();
-    };
-    res.querySelector('[data-r="no"]').onclick = () => { res.innerHTML = ''; };
+    const fotos = await Promise.all(files.map(x => prepararFoto(x))), f = fotos[0] || null, b64 = fotos.map(x => x.b64);
+    let d = validarComida(await preguntarIA(promptComida(texto, fecha), b64, false, OP_COMIDA));
+    if (d.buscarMarca && claveIA().startsWith('sk-ant-')) {
+      cargando('Buscando el producto…', esc(d.buscarMarca));
+      try { d = validarComida(await preguntarIA(promptComida(texto, fecha, d.buscarMarca), b64, true, OP_COMIDA)); } catch (e) {} // si falla, vale la primera estimación
+    }
+    pintarAnalisis(res, d, f, despues, elegido, fecha);
   } catch (e) {
     res.innerHTML = `<div class="card" style="margin-top:16px"><div class="t3" style="color:var(--mal)">No se pudo analizar</div><div class="mut sm" style="margin-top:4px">${esc(e.message === 'SIN_CLAVE' ? 'Falta la clave de la IA: ponla en Ajustes → Inteligencia artificial.' : e.message)}</div></div>`;
   }
+}
+// Resultado: ingredientes con gramos editables (recalculan kcal y macros en proporción), ración Menos/Normal/Más
+// (×0,75 / ×1 / ×1,25 sobre los gramos "normales") y totales editables a mano.
+function pintarAnalisis(res, d, f, despues, elegido, fecha) {
+  const K = ['kcal', 'prot', 'carb', 'grasa'], R = 'kcal p carb grasa'.split(' '), RACION = [['Menos', 0.75], ['Normal', 1], ['Más', 1.25]];
+  const ing = d.platos.map(x => ({ ...x, normal: x.g })); let fr = 1;
+  const resto = Object.fromEntries(K.map(k => [k, Math.max(0, d[k] - ing.reduce((a, x) => a + x[k], 0))])); // lo que la IA contó fuera de la lista
+  const actual = (x, k) => x.g ? x[k] * x.ahora / x.g : x[k] * fr; // con gramos: en proporción; sin ellos: según la ración
+  const totales = () => Object.fromEntries(K.map(k => [k, Math.round(resto[k] * fr + ing.reduce((a, x) => a + actual(x, k), 0))]));
+  ing.forEach(x => { x.ahora = x.g; });
+  const conf = { alta: ['var(--acc)', 'Precisión alta'], media: ['var(--carb)', 'Precisión media'], baja: ['var(--mal)', 'Precisión baja: corrige los gramos si los sabes'] }[d.confianza];
+  const notas = [conf ? `<span style="color:${conf[0]}">●</span> ${conf[1]}` : '', ...d.supuestos.map(esc)].filter(Boolean).join(' · ');
+  const t0 = totales();
+  res.innerHTML = `<div class="card" style="margin-top:16px">${f ? `<img src="${f.mini}" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:var(--r-m);margin-bottom:12px">` : ''}
+    <div class="t3">${esc(d.nombre || 'Comida')}</div>${notas ? `<div class="xs mut" style="margin-top:4px;line-height:1.4">${notas}</div>` : ''}
+    ${ing.length ? `<div class="tabs racion" style="margin:12px 0 4px">${RACION.map(([n, v]) => `<button data-fr="${v}" class="${v === 1 ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="lista">${ing.map((x, i) => `<div class="it ing"><span class="sp sm">${esc(x.nombre)}</span>${x.g ? `<label class="ing-g"><input class="campo" data-g="${i}" type="number" inputmode="numeric" min="0" value="${x.g}" aria-label="Gramos de ${esc(x.nombre)}"><span class="xs mut">g</span></label>` : ''}<span class="xs mut ing-k" data-k="${i}">${Math.round(x.kcal)} kcal</span></div>`).join('')}</div>` : ''}
+    <div class="grid-ej" style="margin-top:12px">${[['kcal', 'Calorías'], ['prot', 'Proteína (g)'], ['carb', 'Carbohidratos (g)'], ['grasa', 'Grasa (g)']].map(([k, n], j) => `<label class="xs mut">${n}<input class="campo" data-r="${R[j]}" type="number" inputmode="numeric" value="${t0[k]}"></label>`).join('')}</div>
+    ${d.aviso ? `<div class="ch-aviso">${esc(d.aviso)}</div>` : ''}
+    ${d.consejo ? `<div class="consejo">${ic('idea', 16)}<span>${esc(d.consejo)}</span></div>` : ''}
+    <div class="row" style="margin-top:14px;gap:8px"><button class="btn sp" data-r="no">Descartar</button><button class="btn pri sp" data-r="ok" style="margin:0">${textoGuardarEn(elegido(), fecha)}</button></div></div>`;
+  const campo = k => res.querySelector(`[data-r="${k}"]`), v = k => Math.max(0, Math.round(+campo(k).value || 0));
+  const repintar = () => { const t = totales(); K.forEach((k, j) => { campo(R[j]).value = t[k]; }); ing.forEach((x, i) => { res.querySelector(`[data-k="${i}"]`).textContent = `${Math.round(actual(x, 'kcal'))} kcal`; }); };
+  res.querySelectorAll('[data-g]').forEach(inp => inp.oninput = () => { const x = ing[+inp.dataset.g]; x.ahora = Math.max(0, +inp.value || 0); x.normal = x.ahora / fr; repintar(); });
+  res.querySelectorAll('[data-fr]').forEach(b => b.onclick = () => {
+    fr = +b.dataset.fr; res.querySelectorAll('[data-fr]').forEach(y => y.classList.toggle('on', y === b));
+    ing.forEach((x, i) => { if (x.g) { x.ahora = Math.round(x.normal * fr); res.querySelector(`[data-g="${i}"]`).value = x.ahora; } }); repintar();
+  });
+  res.querySelector('[data-r="ok"]').onclick = () => {
+    const momento = elegido(), nombre = d.nombre || 'Comida';
+    S.comidas = S.comidas || {};
+    (S.comidas[fecha] = S.comidas[fecha] || []).push({ n: nombre, t: momento, kcal: v('kcal'), p: v('p'), carb: v('carb'), grasa: v('grasa'), foto: f && f.mini, consejo: d.consejo || '', h: fecha === hoy() ? new Date().toTimeString().slice(0, 5) : HORA_MOMENTO[momento] || '14:00' });
+    // Solo se aprende lo que él corrigió (gramos, ración o totales): si guarda tal cual, es la estimación de la IA, no una referencia suya.
+    if (ing.some(x => x.g && Math.round(x.ahora) !== x.g) || K.some((k, j) => v(R[j]) !== t0[k]))
+      aprenderPlato(nombre, ing.filter(x => x.g && x.ahora).map(x => ({ n: x.nombre, g: Math.round(x.ahora) })), v('kcal'), fecha);
+    guardar(); toast(`${nombreMomento(momento)}${fecha !== hoy() ? ' del ' + DIAS[fdate(fecha).getDay()] : ''}: +${v('kcal')} kcal`); despues && despues();
+  };
+  res.querySelector('[data-r="no"]').onclick = () => { res.innerHTML = ''; };
 }
 
 // Hoja para añadir comida: varias fotos (plato + envases/etiquetas) y/o texto; se analiza al pulsar "Analizar".
@@ -67,19 +97,25 @@ function anadirComida(luego, momento, fecha) {
     <input type="file" accept="image/*" capture="environment" id="cf" hidden><input type="file" accept="image/*" multiple id="cg" hidden>
     <div id="cres"></div>`, luego, sh => {
     const res = $('#cres', sh), ok = $('#ctok', sh), txt = $('#ct', sh);
+    let analizando = false; // mientras analiza, el botón no vale (evita pagar dos veces la misma foto)
+    const puedeAnalizar = () => { ok.disabled = analizando || (!files.length && !txt.value.trim()); };
     const pintarFotos = () => {
       $('#fs', sh).innerHTML = files.map((f, i) => `<div class="fs-it"><img src="${f.url}" alt=""><button data-q="${i}" aria-label="Quitar foto">${ic('x', 14)}</button></div>`).join('')
         + `<button class="fs-add" id="fsCam">${ic('camara', 22)}<span>Cámara</span></button><button class="fs-add" id="fsGal">${ic('galeria', 22)}<span>${files.length ? 'Más fotos' : 'Galería'}</span></button>`;
       $$('[data-q]', sh).forEach(b => b.onclick = () => { URL.revokeObjectURL(files[+b.dataset.q].url); files.splice(+b.dataset.q, 1); pintarFotos(); });
       $('#fsCam', sh).onclick = () => $('#cf', sh).click(); $('#fsGal', sh).onclick = () => $('#cg', sh).click();
-      ok.disabled = !files.length && !txt.value.trim();
+      puedeAnalizar();
     };
     const meter = lista => { [...lista].slice(0, 6 - files.length).forEach(f => files.push({ file: f, url: URL.createObjectURL(f) })); pintarFotos(); };
     $('#cf', sh).onchange = e => { meter(e.target.files); e.target.value = ''; };
     $('#cg', sh).onchange = e => { meter(e.target.files); e.target.value = ''; };
-    txt.oninput = () => { ok.disabled = !files.length && !txt.value.trim(); };
+    txt.oninput = puedeAnalizar;
     $$('[data-m]', sh).forEach(b => b.onclick = () => { t = b.dataset.m; $$('[data-m]', sh).forEach(x => x.classList.toggle('on', x === b)); const g = res.querySelector('[data-r="ok"]'); if (g) g.textContent = textoGuardarEn(t, fecha); });
-    ok.onclick = () => analizarComida(res, files.map(f => f.file), txt.value.trim(), () => cerrarHoja(), () => t, fecha);
+    ok.onclick = async () => {
+      if (analizando) return;
+      analizando = true; puedeAnalizar();
+      try { await analizarComida(res, files.map(f => f.file), txt.value.trim(), () => cerrarHoja(), () => t, fecha); } finally { analizando = false; puedeAnalizar(); }
+    };
     pintarFotos();
   });
 }
