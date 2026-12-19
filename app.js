@@ -578,7 +578,7 @@ function detalleFuturo(f) {
 const e1rm = s => s.kg * (1 + s.reps / 30);
 function vPesos() {
   const ids = Object.keys(S.logs).filter(id => S.logs[id].length);
-  let h = cabecera('Tus pesos', 'Progreso');
+  let h = cabecera('Tus pesos', 'Progreso') + tarjetaFuerza();
   const rec = records();
   if (rec.length) h += `<div class="sec" style="margin-top:0"><span class="t2 row" style="gap:6px"><span class="lima">${ic('trofeo', 18)}</span>Tus récords</span></div><div class="card lista" style="padding:4px 14px">${rec.slice(0, 8).map(r => `<div class="it" data-info="${esc(r.id)}">${foto(r.id)}<div class="sp"><div class="t4">${esc(ej(r.id).nombre)}</div><div class="mut xs">${fcorta(r.fecha)} · máximo a 1 rep: ~${kg(Math.round(e1(r.s) * 2) / 2)} kg</div></div><div class="peso">${kg(r.s.kg)}<small>× ${r.s.reps}</small></div></div>`).join('')}</div>`;
   if (!ids.length) { $('#app').innerHTML = h + vacio('grafica', 'Aún no hay pesos', 'Termina tu primer entreno y aquí verás el peso de cada máquina y cómo vas subiendo.', 'Ir al entreno de hoy', 'vacEntreno'); $('#vacEntreno').onclick = () => { tab = 'hoy'; render(); scrollTo(0, 0); }; return; }
@@ -639,7 +639,7 @@ function vAjustes() {
     <div class="row"><button class="btn sp" id="exp">Exportar</button><button class="btn sp" id="imp" style="margin:0">Importar</button></div><input type="file" id="fimp" accept="application/json,.json" hidden></div>
     <div class="sec"><span class="t2">Objetivo de comida</span></div>
     <div class="card"><div class="tabs modos" style="margin:0 0 10px">${Object.entries(MODOS).map(([k, m]) => `<button class="${(S.perfil || {}).modo === k ? 'on' : ''}" data-modo="${k}">${m.nombre}</button>`).join('')}</div>
-    <div class="mut xs">${(() => { const o = objetivos(); return `${o.kcal} kcal y ${o.prot} g de proteína al día · gastas unas ${Math.round(o.tmb.v * 1.55)} kcal`; })()}</div></div>
+    <div class="mut xs">${(() => { const o = objetivos(); return `${o.kcal} kcal y ${o.prot} g de proteína al día · ${textoGasto(o.gasto || gastoReal())}`; })()}</div></div>
     <div class="sec"><span class="t2">Plan de entreno</span></div>
     <div class="card"><div class="row" style="margin-bottom:12px"><div class="sp"><div class="t3">Tus días de gym</div><div class="mut xs">Salen en el calendario con lo que te toca · objetivo: ${objetivoSemana()} por semana</div></div></div>
       <div class="dias-gym">${'LMXJVSD'.split('').map((l, i) => `<button class="${diasGym().includes(i) ? 'on' : ''}" data-dg="${i}" aria-label="${DIAS[(i + 1) % 7]}">${l}</button>`).join('')}</div></div>

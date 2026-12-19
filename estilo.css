@@ -12,7 +12,7 @@
   --acc:var(--lima-c); --acc-press:#bcd93a; --acc-tint:rgba(212,242,74,.14); --acc-borde:rgba(212,242,74,.45); --on-acc:var(--negro);
   /* Semánticos */
   --azul:#5ac8fa; --ambar:#ffb340; --rosa:#ff6fa8; --ambar-tint:rgba(255,179,64,.12);
-  --prot:var(--azul); --carb:var(--ambar); --grasa:var(--rosa); --ok:#30d158; --mal:#ff453a; --mal-tint:rgba(255,69,58,.14); --mal-suave:rgba(255,69,58,.5);
+  --prot:var(--azul); --carb:var(--ambar); --grasa:var(--rosa); --ok:#30d158; --ok-tint:rgba(48,209,88,.12); --mal:#ff453a; --mal-tint:rgba(255,69,58,.14); --mal-suave:rgba(255,69,58,.5);
   /* Forma */
   --r-s:12px; --r-m:16px; --r-l:22px; --r-xl:28px;
   --fuente:Poppins,-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;
@@ -110,14 +110,16 @@ button.chip{min-height:36px;padding:0 12px}
 .peso{font-size:var(--f2);line-height:1;text-align:right}
 .peso small{font-size:var(--f5);color:var(--sec);font-weight:500;margin-left:2px;font-family:var(--fuente)}
 .delta{display:inline-flex;align-items:center;gap:2px;font-size:var(--f5);font-weight:600;padding:2px 6px;border-radius:6px}
-.delta.ok,.sube{color:var(--ok)} .delta.ok{background:rgba(48,209,88,.12)}
+.delta.ok,.sube{color:var(--ok)} .delta.ok{background:var(--ok-tint)}
 .delta.mal,.baja{color:var(--mal)} .delta.mal{background:rgba(255,69,58,.12)}
 .sube,.baja{font-size:var(--f5);font-weight:600}
 .prog,.barra{height:6px;border-radius:99px;background:var(--s3);overflow:hidden}
 .prog i,.barra i{display:block;height:100%;border-radius:99px;background:var(--acc);transition:width .5s cubic-bezier(.2,.8,.2,1)}
 .punto{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:8px;vertical-align:1px}
 .macro+.macro{margin-top:12px}
-.macro-h{display:flex;justify-content:space-between;font-size:var(--f5);color:var(--sec);margin-bottom:6px}
+.macro-h{display:flex;justify-content:space-between;gap:8px;font-size:var(--f5);color:var(--sec);margin-bottom:6px;white-space:nowrap}
+.macro-h>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.macro-h .punto{margin-right:6px}
 .macro-h b{color:var(--txt);font-family:var(--num)}
 .anillo{position:relative;flex:none}
 .anillo svg{display:block}
@@ -328,6 +330,7 @@ body:has(.sheet-bg) #fab{display:none}
 .sheet .fotogrande img{width:100%;height:100%;object-fit:cover}
 .sheet .card,.sheet .btn{background:var(--s2)}
 .sheet .btn.pri{background:var(--acc)} .sheet .btn.sec2{background:transparent}
+.sheet .card .btn:not(.pri):not(.sec2){background:var(--s3)} .sheet .card .btn.sec2{border-color:var(--s3)}
 .sheet .ejr{background:var(--s2);border-radius:var(--r-m);padding:10px 12px;border:0}
 .sheet .ejs>*+*{border-top:0;margin-top:8px}
 .campo{width:100%;height:48px;border-radius:var(--r-m);border:0;background:var(--s2);padding:0 14px;outline:none;font-size:16px}
@@ -357,6 +360,8 @@ svg.chart{width:100%;height:140px;display:block;margin:6px 0 10px}
 .momento-h{display:flex;align-items:center;gap:12px;padding:14px 0}
 .momento-h .icono{background:var(--s2);color:var(--txt)}
 .plato{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--sep)}
+.plato[data-edc]{cursor:pointer}
+.plato[data-edc]:active{opacity:.7}
 .plato img,.plato .ph{width:52px;height:52px;border-radius:var(--r-m);object-fit:cover;flex:none;background:var(--s2);display:grid;place-items:center;color:var(--ter)}
 /* Varias fotos por comida */
 .fotos-sel{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
@@ -379,6 +384,59 @@ svg.chart{width:100%;height:140px;display:block;margin:6px 0 10px}
 .fp-hueco.lleno svg{display:none}
 .fp-comp{display:grid;gap:8px}
 .fp-comp img,.fp-comp span{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:var(--r-m);background:var(--s2);display:block}
+
+/* ---------- Progreso en definición (progreso.js) ---------- */
+/* Semáforo de ritmo */
+.ritmo{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:var(--r-s);background:var(--s2);font-size:var(--f5);line-height:1.35;color:var(--sec)}
+.ritmo b{display:block;font-size:var(--f4);font-weight:600;color:var(--txt)}
+.ritmo b small{font-size:var(--f5);font-weight:500;color:var(--sec)}
+.ritmo .sem{flex:none;width:10px;height:10px;margin-top:5px;border-radius:99px;background:var(--ter)}
+.ritmo.verde{background:var(--ok-tint)} .ritmo.verde .sem{background:var(--ok);box-shadow:0 0 0 3px var(--ok-tint)}
+.ritmo.ambar{background:var(--ambar-tint)} .ritmo.ambar .sem{background:var(--ambar);box-shadow:0 0 0 3px var(--ambar-tint)}
+.ritmo.rojo{background:var(--mal-tint)} .ritmo.rojo .sem{background:var(--mal);box-shadow:0 0 0 3px var(--mal-tint)}
+/* ¿Mantienes la fuerza? */
+.fz{margin-bottom:20px}
+.fz-ic{flex:none;width:36px;height:36px;border-radius:99px;display:grid;place-items:center;background:var(--acc-tint);color:var(--acc)}
+.fz.ambar .fz-ic{background:var(--ambar-tint);color:var(--ambar)}
+.fz.rojo .fz-ic{background:var(--mal-tint);color:var(--mal)}
+.fz-pct{font-family:var(--num);font-size:var(--f5);font-weight:600;color:var(--sec);margin-left:4px}
+.fz-l{margin-top:12px;border-top:1px solid var(--sep)}
+.fz-it{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 0;font-size:var(--f5)}
+.fz-it+.fz-it{border-top:1px solid var(--sep)}
+.fz-it .sp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fz-it b{color:var(--txt);font-family:var(--num)}
+.fz-d{flex:none;display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;min-width:60px;padding:3px 8px;border-radius:8px;font-size:var(--f5);font-weight:600;font-family:var(--num)}
+.fz-d.ok{color:var(--ok);background:var(--ok-tint)}
+.fz-d.mal{color:var(--mal);background:var(--mal-tint)}
+.fz-d.igual{color:var(--sec);background:var(--s2)}
+/* Gasto real */
+.gasto .g-n{font-family:var(--num);font-size:var(--f1);font-weight:700;line-height:1.1;margin-top:4px;color:var(--acc)}
+.gasto .g-o{font-family:var(--num);font-size:var(--f2);font-weight:600;line-height:1.1;margin-top:4px}
+.gasto small{font-family:var(--fuente);font-size:var(--f5);font-weight:500;color:var(--sec)}
+.g-det{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.g-det span{font-size:var(--f5);color:var(--sec);background:var(--s2);border-radius:99px;padding:4px 10px}
+.g-det b{color:var(--txt);font-weight:600}
+.g-linea{width:100%;display:block;margin-top:12px;overflow:visible}
+/* "Lo de siempre": comidas habituales de un toque (sin IA) */
+.hab{margin:0 0 14px}
+.hab-fila{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px 2px;scroll-padding:0 16px;scroll-snap-type:x proximity}
+.hab-fila::-webkit-scrollbar{display:none}
+.hab-chip{flex:none;display:flex;align-items:center;gap:8px;width:172px;min-height:52px;padding:8px 10px 8px 8px;border-radius:14px;background:var(--s2);border:1px solid var(--sep);text-align:left;scroll-snap-align:start}
+.hab-chip.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.hab-chip img,.hab-chip .ph{width:36px;height:36px;flex:none;border-radius:10px;object-fit:cover;background:var(--s3);display:grid;place-items:center;color:var(--acc)}
+.hab-chip b{display:block;font-size:var(--f5);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hab-chip .sp>span{display:block;font-size:var(--f6);color:var(--sec);margin-top:1px}
+.hab-panel{margin-top:10px;padding:14px;border-radius:var(--r-l);background:var(--s2);border:1px solid var(--sep)}
+.hab-panel .tabs button{border-color:var(--sep)}
+/* Interruptor "Guardar como habitual" */
+.hab-check{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 12px;border-radius:var(--r-m);background:var(--s2);font-size:var(--f4);font-weight:500;color:var(--txt);cursor:pointer;position:relative}
+.sheet .card .hab-check{background:var(--s3)}
+.hab-check input{position:absolute;opacity:0;pointer-events:none}
+.hab-sw{flex:none;position:relative;width:44px;height:26px;border-radius:99px;background:rgba(255,255,255,.16);transition:background .15s}
+.hab-sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:99px;background:var(--blanco);transition:transform .15s}
+.hab-check input:checked+.hab-sw{background:var(--acc)}
+.hab-check input:checked+.hab-sw::after{transform:translateX(18px);background:var(--on-acc)}
+.hab-check input:focus-visible+.hab-sw{outline:2px solid var(--acc);outline-offset:2px}
 
 /* ---------- Chat a pantalla completa ---------- */
 #chatp{position:fixed;top:0;left:0;right:0;height:100dvh;z-index:15;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;animation:fd .2s}
