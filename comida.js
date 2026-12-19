@@ -29,7 +29,7 @@ async function analizarComida(res, files, texto, despues, elegido, fecha) {
   files = files || []; fecha = fecha || hoy();
   res.innerHTML = `<div class="card" style="margin-top:16px;text-align:center;padding:24px"><div class="t3">Analizando${files.length > 1 ? ` ${files.length} fotos` : ''}…</div><div class="mut sm" style="margin-top:4px">${files.length > 1 ? 'Leyendo etiquetas y buscando las marcas' : 'Calculando calorías y macros'}</div></div>`;
   try {
-    const fotos = await Promise.all(files.map(prepararFoto)), f = fotos[0] || null;
+    const fotos = await Promise.all(files.map(f => prepararFoto(f))), f = fotos[0] || null;
     const d = await preguntarIA(promptComida(texto, fecha), fotos.map(x => x.b64), 1200, !!files.length);
     const n = v => Math.round(+v || 0);
     res.innerHTML = `<div class="card" style="margin-top:16px">${f ? `<img src="${f.mini}" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:var(--r-m);margin-bottom:12px">` : ''}
