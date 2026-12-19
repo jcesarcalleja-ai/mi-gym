@@ -218,7 +218,7 @@ function vCuerpo() {
   $('#cuPeso').onclick = () => apuntarPeso(vCuerpo);
   $('#cuCint').onclick = () => apuntarCintura(vCuerpo);
   cablearFotos(vCuerpo);
-  $$('[data-delp]').forEach(b => b.onclick = () => { if (confirm('¿Borrar esta prueba?')) { S.cuerpo.splice(+b.dataset.delp, 1); guardar(); vCuerpo(); } });
+  $$('[data-delp]').forEach(b => b.onclick = async () => { if (await confirmar('¿Borrar esta prueba?')) { S.cuerpo.splice(+b.dataset.delp, 1); guardar(); vCuerpo(); } });
   [['pa', 'altura'], ['pe', 'edad'], ['pc', 'cadaSemanas']].forEach(([i, k]) => $('#' + i).onchange = e => { S.perfil = Object.assign(S.perfil || {}, { [k]: +e.target.value || PERFIL_BASE[k] }); guardar(); vCuerpo(); });
 }
 function nuevaPrueba(luego) {

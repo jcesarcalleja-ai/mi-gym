@@ -14,12 +14,17 @@
   --azul:#5ac8fa; --ambar:#ffb340; --rosa:#ff6fa8; --ambar-tint:rgba(255,179,64,.12);
   --prot:var(--azul); --carb:var(--ambar); --grasa:var(--rosa); --ok:#30d158; --ok-tint:rgba(48,209,88,.12); --mal:#ff453a; --mal-tint:rgba(255,69,58,.14); --mal-suave:rgba(255,69,58,.5);
   /* Forma */
-  --r-s:12px; --r-m:16px; --r-l:22px; --r-xl:28px;
+  --r-s:12px; --r-m:16px; --r-l:24px; --r-xl:32px;
   --fuente:Poppins,-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;
   --num:Poppins,-apple-system,BlinkMacSystemFont,sans-serif;
   --tab:calc(64px + env(safe-area-inset-bottom));
   /* Escala tipográfica (única): título grande, título, titular, cuerpo, nota, pie. Nada por debajo de 11 px */
   --f1:34px; --f2:22px; --f3:17px; --f4:15px; --f5:13px; --f6:11px;
+  /* Movimiento: duraciones (pulsación, fundido, hoja/pantalla, datos que se llenan, celebración) y curvas */
+  --d-1:120ms; --d-2:200ms; --d-3:320ms; --d-4:600ms; --d-5:900ms;
+  --e-out:cubic-bezier(.2,.8,.2,1); --e-in:cubic-bezier(.4,0,1,1); --e-std:cubic-bezier(.4,0,.2,1); --e-spring:cubic-bezier(.34,1.56,.64,1);
+  /* Baldosas de color de Ajustes (estilo iOS) */
+  --violeta:#bf5af2; --naranja:#ff9f0a; --rojo-ios:#ff375f;
 }
 /* Poppins servida desde la app (latin; precargada en index.html y guardada por el SW) */
 @font-face{font-family:Poppins;font-style:normal;font-weight:400;font-display:swap;src:url(fuentes/poppins-400.woff2) format('woff2')}
@@ -27,7 +32,8 @@
 @font-face{font-family:Poppins;font-style:normal;font-weight:600;font-display:swap;src:url(fuentes/poppins-600.woff2) format('woff2')}
 @font-face{font-family:Poppins;font-style:normal;font-weight:700;font-display:swap;src:url(fuentes/poppins-700.woff2) format('woff2')}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-html,body{background:var(--bg);color:var(--txt);font:var(--f4)/1.4 var(--fuente);-webkit-font-smoothing:antialiased;letter-spacing:0}
+html,body{background:var(--bg);color:var(--txt);font:var(--f4)/1.4 var(--fuente);-webkit-font-smoothing:antialiased;letter-spacing:0;font-feature-settings:"tnum" 1}
+p{font-feature-settings:"tnum" 0}
 body{padding:env(safe-area-inset-top) 0 calc(var(--tab) + 24px);overscroll-behavior-y:none}
 /* Franja fija bajo el reloj del iPhone: al hacer scroll el contenido no se ve pasar por debajo de la hora */
 body::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:rgba(11,11,12,.88);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);z-index:9;pointer-events:none}
@@ -36,7 +42,9 @@ main{max-width:560px;margin:0 auto;padding:8px 16px 0}
 main::after{content:"";display:block;height:72px}
 img{display:block}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;text-align:inherit}
-button:active{opacity:.7}
+/* Pulsación física (iOS): el botón se encoge un poco, nunca se vuelve medio transparente */
+button{transition:transform var(--d-1) var(--e-std),background-color var(--d-1),opacity var(--d-1),color var(--d-1)}
+button:active{transform:scale(.97)}
 input,select,textarea{font:inherit;color:var(--txt)}
 /* Toques sin retraso ni zoom */
 button,input,textarea,.chk{touch-action:manipulation}
@@ -47,15 +55,20 @@ button,input,textarea,.chk{touch-action:manipulation}
 .ch-adj .adj button::after{content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
 
 /* ---------- Tipografía ---------- */
-.titulo{font-size:var(--f1);line-height:1.12;font-weight:600;letter-spacing:-.02em}
-.t2{font-size:var(--f2);line-height:1.25;font-weight:600}
-.t3{font-size:var(--f3);line-height:1.3;font-weight:500}
-.t4{font-size:var(--f4);line-height:1.3;font-weight:500}
-.eyebrow{font-size:var(--f5);line-height:1.3;font-weight:400;color:var(--sec)}
+/* Display 34/700 · Título 22/600 · Titular 17/600 · Cuerpo 15/400 · Cuerpo fuerte 15/600 · Nota 13/500 · Pie 11/600 */
+.titulo{font-size:var(--f1);line-height:1.12;font-weight:700;letter-spacing:-.03em}
+.t2{font-size:var(--f2);line-height:1.25;font-weight:600;letter-spacing:-.01em}
+.t3{font-size:var(--f3);line-height:1.3;font-weight:600}
+.t4{font-size:var(--f4);line-height:1.3;font-weight:600}
+.eyebrow{font-size:var(--f5);line-height:1.3;font-weight:500;color:var(--sec);min-height:1.3em}
+.pie{font-size:var(--f6);font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--ter)}
 .mut{color:var(--sec)} .t-ter{color:var(--ter)}
 .sm,.xs{font-size:var(--f5)}
+.xs{font-weight:500}
 .lima{color:var(--acc)}
 .peso,.stat b,.meta b,.anillo-c b{font-family:var(--num);font-variant-numeric:tabular-nums;font-weight:600}
+/* Cifras grandes: más apretadas */
+.kc-n,.n-xl,.stat b,.meta b,.anillo-c b,.titulo{letter-spacing:-.03em}
 .row{display:flex;align-items:center;gap:12px}
 .sp{flex:1;min-width:0}
 
@@ -65,7 +78,8 @@ button,input,textarea,.chk{touch-action:manipulation}
 .head .titulo{margin-top:2px}
 .sec{display:flex;align-items:center;justify-content:space-between;margin:28px 0 10px}
 .sec .mut{font-size:var(--f5)}
-.card{background:var(--card);border:1px solid var(--sep);border-radius:var(--r-l);padding:16px}
+.card{background:var(--card);border:1px solid var(--sep);border-radius:var(--r-l);padding:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+button.card:active{transform:scale(.98)}
 .card+.card{margin-top:12px}
 .lista>*+*{border-top:1px solid var(--sep)}
 .it{display:flex;align-items:center;gap:12px;padding:12px 0}
@@ -74,11 +88,38 @@ button,input,textarea,.chk{touch-action:manipulation}
 .vacio-ic{width:64px;height:64px;border-radius:99px;display:grid;place-items:center;background:var(--acc-tint);color:var(--acc);margin-bottom:8px}
 .vacio .t2{color:var(--txt)}
 .vacio .btn{width:auto;padding:0 24px;margin-top:12px}
+/* Lista agrupada de iOS (Ajustes): título de grupo pequeño y filas de 52 px con baldosa de color, valor y › */
+.grupo-t{margin:26px 16px 8px;font-size:var(--f5);font-weight:500;letter-spacing:.04em;text-transform:uppercase;color:var(--sec)}
+.head+.grupo-t{margin-top:4px}
+.grupo{background:var(--s1);border-radius:var(--r-m);overflow:hidden}
+.aj-fila{display:flex;align-items:center;gap:12px;width:100%;padding:0 0 0 14px;text-align:left;color:var(--txt)}
+.aj-fila:active{transform:none;background:var(--s2)}
+.aj-ic{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#fff}
+.aj-r{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:52px;padding-right:12px}
+.aj-fila+.aj-fila .aj-r{box-shadow:inset 0 .5px 0 rgba(255,255,255,.1)}
+.aj-t{flex:1;min-width:0;font-size:var(--f4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aj-v{flex:none;max-width:52%;font-size:var(--f4);color:var(--sec);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aj-r>svg{flex:none;color:var(--ter)}
+.aj-fila.peligro .aj-t{color:var(--mal)}
+.aj-ok{color:var(--ok)}
+/* Opciones con ✓ dentro de una hoja (Objetivo) */
+.opc{background:var(--s2);border-radius:var(--r-m);overflow:hidden}
+.opc button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 14px;text-align:left}
+.opc button+button{box-shadow:inset 0 .5px 0 rgba(255,255,255,.1)}
+.opc button:active{transform:none;background:var(--s3)}
+.opc button>svg{flex:none;color:var(--acc);opacity:0;transform:scale(.6);transition:opacity var(--d-2),transform var(--d-2) var(--e-spring)}
+.opc button.on>svg{opacity:1;transform:none}
+.hoja-t{margin:0 0 14px}
+.hoja-t+.hoja-x{margin-top:-8px}
+.hoja-x{margin:0 0 16px;color:var(--sec);font-size:var(--f4);line-height:1.4}
 
 /* ---------- Botones ---------- */
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;border-radius:99px;font-weight:500;font-size:var(--f4);background:var(--s2);color:var(--txt)}
 .btn.pri{background:var(--acc);color:var(--on-acc);box-shadow:0 6px 20px rgba(212,242,74,.18)}
-.btn.pri:active{background:var(--acc-press);opacity:1}
+.btn.pri:active{background:var(--acc-press)}
+.btn:active,.foco-btn:active{transform:scale(.98)}
+.chk:active,.icono:active{transform:scale(.9)}
+.btn.peligro{background:var(--mal-tint);color:var(--mal)}
 .btn.sec2{background:transparent;color:var(--sec);border:1px solid var(--sep)}
 .btn+.btn{margin-top:10px}
 .btn:disabled{opacity:.35}
@@ -88,12 +129,12 @@ button,input,textarea,.chk{touch-action:manipulation}
 .chip{display:inline-flex;align-items:center;gap:4px;font-size:var(--f5);font-weight:500;padding:5px 10px;border-radius:99px;background:transparent;border:1px solid var(--s3);color:var(--sec)}
 .chip.l{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
 button.chip{min-height:36px;padding:0 12px}
-.enlace{color:var(--acc);font-weight:500;font-size:var(--f5);display:inline-flex;align-items:center;gap:2px;padding:4px 10px;border-radius:99px;background:var(--acc-tint)}
+.enlace{color:var(--sec);font-weight:600;font-size:var(--f5);display:inline-flex;align-items:center;gap:2px;padding:4px 8px 4px 10px;border-radius:99px;background:var(--s2)}
 
 /* Selector segmentado en pastillas */
 .tabs{display:flex;gap:8px;margin:0 0 16px}
-.tabs button{flex:1;height:36px;border-radius:99px;border:1px solid var(--s3);font-weight:500;font-size:var(--f5);color:var(--sec);text-align:center}
-.tabs button.on{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
+.tabs button{flex:1;height:36px;border-radius:99px;border:1px solid var(--s3);font-weight:600;font-size:var(--f5);color:var(--sec);text-align:center}
+.tabs button.on{background:var(--blanco);color:var(--negro);border-color:var(--blanco)}
 .sheet .tabs{overflow-x:auto;scrollbar-width:none;padding:4px 0;margin-top:-4px}
 .sheet .tabs button{flex:none;padding:0 12px}
 .tabs.modos{gap:6px} .tabs.modos button{flex:1 1 0;min-width:0;white-space:nowrap;padding:0 4px;font-size:var(--f5)}
@@ -114,7 +155,7 @@ button.chip{min-height:36px;padding:0 12px}
 .delta.mal,.baja{color:var(--mal)} .delta.mal{background:rgba(255,69,58,.12)}
 .sube,.baja{font-size:var(--f5);font-weight:600}
 .prog,.barra{height:6px;border-radius:99px;background:var(--s3);overflow:hidden}
-.prog i,.barra i{display:block;height:100%;border-radius:99px;background:var(--acc);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.prog i,.barra i{display:block;height:100%;border-radius:99px;background:var(--acc);transition:width var(--d-4) var(--e-out);transform-origin:left}
 .punto{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:8px;vertical-align:1px}
 .macro+.macro{margin-top:12px}
 .macro-h{display:flex;justify-content:space-between;gap:8px;font-size:var(--f5);color:var(--sec);margin-bottom:6px;white-space:nowrap}
@@ -150,10 +191,12 @@ button.chip{min-height:36px;padding:0 12px}
 .card .semana .d{background:var(--s2)}
 .semana .d span{font-size:var(--f6);font-weight:400;color:var(--sec)}
 .semana .d b{display:grid;place-items:center;font-family:var(--num);font-size:var(--f4);font-weight:600;color:var(--txt)}
-.semana .d.hoy{border-color:var(--acc)}
+.semana .d.hoy{border-color:var(--blanco)}
 .semana .d.hoy span{color:var(--txt)}
-.semana .d.fui,.card .semana .d.fui{background:var(--acc);border-color:var(--acc)}
-.semana .d.fui span,.semana .d.fui b{color:var(--on-acc)}
+.semana .d.fui,.card .semana .d.fui{background:var(--acc-tint);border-color:transparent}
+.semana .d.fui b{color:var(--acc)}
+.semana .d.fui span{color:var(--sec)}
+.semana .d.hoy.fui{border-color:var(--acc-borde)}
 .semana .d.no b{color:var(--ter);text-decoration:line-through}
 .dia-com .d:not(.con) b{color:var(--ter)}
 .dia-com .d.sel{background:var(--acc);border-color:var(--acc)}
@@ -172,13 +215,21 @@ button.chip{min-height:36px;padding:0 12px}
 .kc-n{font-size:var(--f1);font-weight:700;line-height:1;color:var(--negro);font-family:var(--num)}
 .kc-n small{font-size:var(--f4);font-weight:500;color:var(--sec)}
 .kc-t{font-size:var(--f5);color:var(--sec);margin-top:4px}
+/* Al lado del anillo: lo comido y lo siguiente que toca */
+.kc-com{font-size:var(--f4);font-weight:600;line-height:1.3}
+.kc-com b{font-size:var(--f2);font-weight:700;letter-spacing:-.02em;font-family:var(--num)}
+.kc-sig{display:flex;align-items:flex-start;gap:6px;margin-top:8px;font-size:var(--f5);font-weight:500;line-height:1.35;color:var(--sec)}
+.kc-sig svg{flex:none;margin-top:1px;color:var(--negro)}
+.kc-sig b{color:var(--negro);font-weight:600}
+.lima-card .anillo-c b{font-size:var(--f1);font-weight:700}
+.lima-card .anillo-c span{font-size:var(--f6);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--sec);margin-top:4px}
 .macros-osc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
 .mo{background:var(--negro-2);border-radius:16px;padding:10px 12px 12px}
 .mo-n{font-size:var(--f6);font-weight:600;letter-spacing:.02em}
 .mo-v{font-size:var(--f3);font-weight:700;color:var(--blanco);margin-top:2px;font-family:var(--num)}
 .mo-v small{font-size:var(--f6);font-weight:500;color:var(--gris-2);margin-left:1px}
 .mo-b{height:5px;border-radius:99px;background:var(--gris-3);margin-top:8px;overflow:hidden}
-.mo-b i{display:block;height:100%;border-radius:99px}
+.mo-b i{display:block;height:100%;border-radius:99px;transform-origin:left}
 /* Momentos de comida en la tarjeta lima: registrado = negro relleno con ✓; pendiente = borde de puntos con + */
 .momentos-ini{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px}
 .mi{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 2px 9px;border-radius:16px;border:1.5px dashed rgba(11,11,12,.3);color:rgba(11,11,12,.7)}
@@ -189,21 +240,45 @@ button.chip{min-height:36px;padding:0 12px}
 .mi.hecho .mi-ic{background:var(--lima-c);color:var(--negro)}
 .mi.hecho .mi-n{color:var(--blanco)}
 
+/* Inicio: entreno en curso (anillo de series + descanso en directo) */
+.ini-curso{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border-color:var(--acc-borde)}
+.ini-curso .anillo-c b{font-size:var(--f4)}
+.ini-curso .desc{font-family:var(--num);font-weight:600;color:var(--acc)}
+/* Inicio vacío: bienvenida con el primer paso y 3 pasos que se tachan */
+.hola{position:relative;overflow:hidden;background:radial-gradient(120% 80% at 100% 0%,rgba(212,242,74,.14),transparent 60%),var(--card)}
+.hola .t2{margin:4px 0 6px}
+.hola .btn{margin-top:16px}
+.pasos-ini{margin-top:16px;border-top:1px solid var(--sep)}
+.pi{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;text-align:left;font-size:var(--f4);font-weight:500}
+.pi+.pi{border-top:1px solid var(--sep)}
+.pi-c{flex:none;width:24px;height:24px;border-radius:99px;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px var(--s3);color:transparent;transition:background-color var(--d-2),box-shadow var(--d-2),color var(--d-2)}
+.pi-t{position:relative;transition:color var(--d-3)}
+.pi-t::after{content:'';position:absolute;left:0;right:0;top:55%;height:1.5px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform var(--d-3) var(--e-out)}
+.pi.ok .pi-c{background:var(--acc);box-shadow:none;color:var(--on-acc)}
+.pi.ok .pi-t{color:var(--ter)}
+.pi.ok .pi-t::after{transform:scaleX(1)}
+.pi.nuevo .pi-c{animation:pop 280ms var(--e-spring) 400ms backwards}
+.pi.nuevo .pi-t::after{animation:tacha var(--d-3) var(--e-out) 520ms backwards}
+@keyframes tacha{from{transform:scaleX(0)}}
+.racha{display:inline-flex;align-items:center;gap:4px;font-size:var(--f5);font-weight:600;color:var(--ambar)}
+.racha.cero{color:var(--ter);font-weight:500}
+
 /* Tarjeta del entreno de hoy: texto a la izquierda, foto a la derecha */
 .foco{position:relative;display:flex;min-height:172px;border-radius:var(--r-xl);overflow:hidden;background:linear-gradient(135deg,#1e1e22,#141416);border:1px solid var(--sep)}
 .foco-txt{position:relative;z-index:1;flex:1.5;min-width:0;padding:18px 12px 18px 18px;display:flex;flex-direction:column;align-items:flex-start}
-.foco-tag{display:inline-flex;align-items:center;gap:6px;font-size:var(--f6);font-weight:500;padding:4px 10px;border-radius:99px;background:var(--s2);border:1px solid var(--sep);color:var(--txt)}
+.foco-tag{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;max-width:100%;font-size:var(--f6);font-weight:600;padding:4px 10px;border-radius:99px;background:var(--s2);border:1px solid var(--sep);color:var(--txt)}
 .foco-tag i{width:6px;height:6px;border-radius:99px;background:var(--acc)}
 .foco-t{font-size:var(--f2);font-weight:600;line-height:1.2;margin:12px 0 8px}
 .foco-meta{display:flex;gap:12px;font-size:var(--f5);color:var(--sec);white-space:nowrap}
 .foco-meta span{display:inline-flex;align-items:center;gap:4px}
-.foco-meta svg{color:var(--acc)}
+.foco-meta svg{color:var(--sec)}
 .foco-btn{margin-top:auto;display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 18px;border-radius:99px;background:var(--acc);color:var(--on-acc);font-weight:600;font-size:var(--f4)}
-.foco-img{flex:1;position:relative;margin:10px 10px 10px 0;border-radius:var(--r-l);overflow:hidden;background:var(--s2)}
+.foco-img{flex:1;position:relative;margin:0;overflow:hidden;background:var(--s2);-webkit-mask-image:linear-gradient(90deg,transparent,#000 35%);mask-image:linear-gradient(90deg,transparent,#000 35%)}
 .foco-img img{width:100%;height:100%;object-fit:cover}
 
 /* Pendiente */
 .pend{padding:4px 12px}
+.sec:has(+.pend)>.mut{min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--s3);display:grid;place-items:center;font-size:var(--f6);font-weight:600;color:var(--txt);font-family:var(--num)}
 .pend-it{display:flex;align-items:center;gap:8px;padding:10px 0}
 .pend-it>button.row{min-height:44px}
 .pend-it+.pend-it{border-top:1px solid var(--sep)}
@@ -211,9 +286,11 @@ button.chip{min-height:36px;padding:0 12px}
 /* Pasos de la semana (Actividad) */
 .pasos-sem{display:flex;gap:8px;height:74px;margin-top:16px;padding-top:14px;border-top:1px solid var(--sep)}
 .ps-d{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
-.ps-d i{display:block;width:100%;max-width:26px;border-radius:6px;background:var(--s3)}
+.ps-d i{display:block;width:100%;max-width:26px;border-radius:6px 6px 3px 3px;background:var(--s3);transform-origin:bottom}
 .ps-d.ok i{background:var(--acc)}
-.ps-d.hoy i{outline:2px solid var(--acc);outline-offset:-2px}
+.ps-d.hoy i{outline:2px solid var(--blanco);outline-offset:-2px}
+.ps-d.fut i{background:transparent;box-shadow:inset 0 0 0 1px var(--s3)}
+.ps-d.fut span{opacity:.5}
 .ps-d span{font-size:var(--f6);color:var(--ter);font-weight:600}
 .ps-d.hoy span{color:var(--txt)}
 
@@ -494,54 +571,86 @@ body.con-fin{overflow:hidden}
 @keyframes finGiro{from{opacity:0;transform:perspective(600px) rotateX(-40deg) translateY(10px)}}
 
 /* ---------- Barra de pestañas ---------- */
-nav{position:fixed;left:0;right:0;bottom:0;height:var(--tab);padding-bottom:env(safe-area-inset-bottom);background:rgba(17,17,19,.92);backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);border-top:1px solid var(--sep);display:flex;z-index:5}
+nav{position:fixed;left:0;right:0;bottom:0;height:var(--tab);padding-bottom:env(safe-area-inset-bottom);background:rgba(14,14,16,.82);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);box-shadow:inset 0 .5px 0 rgba(255,255,255,.08);display:flex;z-index:5}
 nav button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:var(--f6);font-weight:500;letter-spacing:-.02em;color:var(--ter);white-space:nowrap}
 nav button svg{width:22px;height:22px}
 nav button.on{color:var(--acc)}
+nav button:active{transform:scale(.92)}
+/* Al activarse, el icono hace un pop con muelle (solo al cambiar de pestaña) */
+nav button.pop svg{animation:pop-tab 220ms var(--e-spring)}
+@keyframes pop-tab{from{transform:scale(.85)}to{transform:scale(1)}}
 
 /* Botón flotante IA: siempre visible, abajo a la derecha */
-#fab{position:fixed;right:16px;bottom:calc(var(--tab) + 16px);width:58px;height:58px;border-radius:99px;background:var(--acc);color:var(--on-acc);display:grid;place-items:center;z-index:7;box-shadow:0 0 0 4px var(--bg),0 10px 26px rgba(212,242,74,.28);transition:transform .2s,bottom .25s}
-#fab:active{transform:scale(.92);opacity:1}
+#fab{position:fixed;right:16px;bottom:calc(var(--tab) + 16px);width:58px;height:58px;border-radius:99px;background:var(--acc);color:var(--on-acc);display:grid;place-items:center;z-index:7;box-shadow:0 0 0 4px var(--bg),0 8px 24px rgba(212,242,74,.22);transition:transform var(--d-2) var(--e-out),opacity var(--d-2),bottom .25s}
+#fab:active{transform:scale(.9)}
 body:has(.timer) #fab{bottom:calc(var(--tab) + 92px)}
 body:has(#encurso) #fab{bottom:calc(var(--tab) + 84px)}
-body:has(.sheet-bg) #fab{display:none}
+body:has(.sheet-bg:not(.sale)) #fab,body:has(.dlg-bg) #fab{opacity:0;transform:scale(.6);pointer-events:none}
+/* En Inicio con un entreno en marcha, la tarjeta de Inicio ya enseña el entreno y el descanso: sobra la franja */
+body:has(#app .ini-curso) #encurso{display:none}
+body:has(#app .ini-curso) #fab{bottom:calc(var(--tab) + 16px)}
+body:has(#app .ini-curso) main::after{height:72px}
 
 /* ---------- Calendario ---------- */
+/* Dieta de lima: entrenado = disco tenue con la cifra en lima; toca = subrayado; hoy = anillo blanco; lima relleno solo el día elegido */
 .mes{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}
 .mes .t2{text-transform:capitalize;font-size:var(--f3)}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;touch-action:pan-y}
 .cal .dw{font-size:var(--f6);font-weight:600;color:var(--ter);text-align:center;padding-bottom:6px}
-.cal .d{position:relative;aspect-ratio:1;border-radius:99px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--num);font-weight:500;font-size:var(--f4);color:var(--sec);text-align:center}
-.cal .d small{font-family:var(--fuente);font-size:var(--f6);font-weight:600;line-height:1.1;margin-top:1px}
-.cal .d.fui,.cal .d.fui.hoy{background:var(--acc);color:var(--on-acc)}
-.cal .d.fui small{color:var(--on-acc)}
-.cal .d.fui.hoy{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--acc)}
-.cal .d.no{background:var(--mal-tint);color:var(--mal)}
-.cal .d.hoy{color:var(--txt)}
-.cal .d.hoy:not(.fui){box-shadow:inset 0 0 0 1.5px var(--acc)}
+.cal .d{position:relative;aspect-ratio:1;border-radius:99px;display:flex;align-items:center;justify-content:center;font-family:var(--num);font-weight:500;font-size:var(--f4);color:var(--sec);text-align:center}
+.cal .d.fui{background:var(--acc-tint);color:var(--acc);font-weight:600}
+.cal .d.no{color:var(--ter);text-decoration:line-through;text-decoration-thickness:1.5px}
+.cal .d.hoy{color:var(--txt);font-weight:600;box-shadow:inset 0 0 0 2px var(--blanco)}
 .cal .d.fut{color:var(--ter)}
-/* Lo que te toca cada día */
-.cal .d.plan{opacity:1;color:var(--txt);box-shadow:inset 0 0 0 1.5px var(--acc-borde)}
-.cal .d.plan small{color:var(--acc);opacity:1}
-.cal .d.plan.hoy{box-shadow:inset 0 0 0 2px var(--acc)}
-/* Punto de comida */
-.cal .d .pc{position:absolute;bottom:3px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:99px;box-shadow:0 0 0 1.5px var(--bg)}
-.cal .d.fui .pc{box-shadow:0 0 0 1.5px var(--acc)}
+.cal .d.plan{color:var(--txt);text-decoration:underline 2px var(--acc-borde);text-underline-offset:5px}
+.cal .d.sel{background:var(--acc);color:var(--on-acc);box-shadow:none;text-decoration-color:transparent}
+/* Punto de comida: abajo, separado de la cifra */
+.cal .d .pc{position:absolute;bottom:6px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:99px}
+.cal .d.sel .pc{box-shadow:0 0 0 1.5px var(--acc)}
 .pc-l{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:6px}
-.leyenda{display:flex;gap:16px;margin-top:14px;font-size:var(--f6);color:var(--sec)}
+.leyenda{display:flex;gap:16px;margin-top:14px;font-size:var(--f6);font-weight:600;color:var(--sec)}
 .leyenda i{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:6px}
-.leyenda .pl-l{background:transparent;box-shadow:inset 0 0 0 1.5px var(--acc)}
+.leyenda .fui-l{background:var(--acc-tint);box-shadow:inset 0 0 0 1px var(--acc-borde)}
+.leyenda .pl-l{width:10px;height:2px;border-radius:2px;background:var(--acc-borde);vertical-align:3px}
 .dias-gym{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
-.dias-gym button{aspect-ratio:1;display:flex;align-items:center;justify-content:center;padding:0;width:100%;border-radius:99px;background:var(--s2);color:var(--sec);font-weight:600;font-size:var(--f4)}
+.dias-gym button{aspect-ratio:1;display:flex;align-items:center;justify-content:center;padding:0;width:100%;border-radius:99px;background:var(--s3);color:var(--sec);font-weight:600;font-size:var(--f4)}
 .dias-gym button.on{background:var(--acc);color:var(--on-acc)}
+/* Cifras del mes: un cero nunca va en color de éxito */
+.stats.dos{grid-template-columns:repeat(2,1fr)}
+.stat b.cero{color:var(--ter)}
 
 /* ---------- Hojas ---------- */
-.sheet-bg{position:fixed;inset:0;background:var(--velo);z-index:10;display:flex;align-items:flex-end;animation:fd .2s}
-.sheet{background:var(--s1);border-radius:var(--r-xl) var(--r-xl) 0 0;width:100%;max-width:560px;margin:0 auto;max-height:92vh;overflow:auto;padding:0 16px calc(20px + env(safe-area-inset-bottom));animation:up .28s cubic-bezier(.2,.8,.2,1)}
+/* Entran desde abajo (320 ms) y salen al revés (220 ms, en app.js); el velo desenfoca y la pantalla de detrás se aleja un poco.
+   Se cierran con el asa, deslizando hacia abajo o tocando fuera: sin botón "Cerrar". */
+.sheet-bg{position:fixed;inset:0;z-index:10;display:flex;align-items:flex-end}
+.velo{position:absolute;inset:0;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:fd var(--d-3) var(--e-out)}
+.sheet{position:relative;background:var(--s1);border-radius:var(--r-xl) var(--r-xl) 0 0;width:100%;max-width:560px;margin:0 auto;max-height:92vh;overflow:auto;overscroll-behavior:contain;padding:0 16px calc(20px + env(safe-area-inset-bottom));animation:up var(--d-3) var(--e-out);box-shadow:0 -1px 0 rgba(255,255,255,.06),0 -12px 40px rgba(0,0,0,.4)}
+.sheet-bg.cambia .velo,.sheet-bg.cambia .sheet{animation:none}
 /* Asa: siempre visible arriba; tocarla cierra */
-.asa{position:sticky;top:0;z-index:3;display:flex;justify-content:center;width:calc(100% + 32px);margin:0 -16px;padding:12px 0 27px;background:var(--s1);border-radius:var(--r-xl) var(--r-xl) 0 0}
-.asa .bar{display:block;width:40px;height:5px;border-radius:9px;background:var(--s3)}
+.asa{position:sticky;top:0;z-index:3;display:flex;justify-content:center;width:calc(100% + 32px);margin:0 -16px;padding:8px 0 16px;background:var(--s1);border-radius:var(--r-xl) var(--r-xl) 0 0}
+.asa:active{transform:none}
+/* Zona táctil de 44 px: se alarga hacia arriba (sobre el velo, que también cierra) */
+.asa::after{content:'';position:absolute;left:0;right:0;bottom:0;height:44px}
+.asa .bar{display:block;width:36px;height:5px;border-radius:9px;background:var(--s3);transition:background-color var(--d-1)}
 .asa:active .bar{background:var(--sec)}
+/* La pantalla de detrás se aleja (hoja de iOS que "empuja") */
+#app{transition:transform var(--d-3) var(--e-out),opacity var(--d-3) var(--e-out)}
+body.con-hoja #app{transform:scale(.96);opacity:.7}
+/* Diálogo propio (sustituye a confirm/prompt): tarjeta centrada encima de todo, también de las hojas */
+.dlg-bg{position:fixed;inset:0;z-index:16;display:grid;place-items:center;padding:24px}
+.dlg-bg .velo{animation-duration:var(--d-2)}
+.dlg{position:relative;width:min(100%,320px);background:var(--s1);border:1px solid var(--sep);border-radius:var(--r-l);padding:22px 18px 18px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.6);animation:dlg-in var(--d-3) var(--e-spring)}
+.dlg-t{font-size:var(--f3);font-weight:600;line-height:1.3}
+.dlg-x{margin-top:6px;font-size:var(--f4);line-height:1.4;color:var(--sec)}
+.dlg-c{margin-top:14px;font-size:16px;font-family:var(--num);word-break:break-all;text-align:left}
+.dlg-b{display:flex;gap:8px;margin-top:20px}
+.dlg-b .btn{flex:1;margin:0;height:48px;font-weight:600;background:var(--s2)}
+.dlg-b .btn.pri{background:var(--acc)}
+.dlg-b .btn.peligro{background:var(--mal-tint)}
+.dlg-bg.sale .velo{animation:fd-out 160ms var(--e-in) forwards}
+.dlg-bg.sale .dlg{animation:dlg-out 160ms var(--e-in) forwards}
+@keyframes dlg-in{from{opacity:0;transform:scale(.9)}}
+@keyframes dlg-out{to{opacity:0;transform:scale(.96)}}
 .sheet .fotogrande{background:var(--s2);border-radius:var(--r-l);aspect-ratio:4/3;overflow:hidden;margin-bottom:16px}
 .sheet .fotogrande img{width:100%;height:100%;object-fit:cover}
 .sheet .card,.sheet .btn{background:var(--s2)}
@@ -717,14 +826,45 @@ html.chat-abierto,html.chat-abierto body{overflow:hidden;height:100%;background:
 html.chat-abierto main,html.chat-abierto nav,html.chat-abierto #encurso,html.chat-abierto .timer{visibility:hidden}
 
 /* ---------- Avisos y movimiento ---------- */
-.toast{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--s2);border:1px solid var(--sep);color:var(--txt);font-weight:600;padding:10px 16px;border-radius:99px;z-index:20;font-size:var(--f4);animation:fd .2s;width:max-content;max-width:calc(100vw - 32px);text-align:center;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+/* Aviso: pastilla de 44 px con icono; entra desde arriba con muelle y sale hacia arriba */
+.toast{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;min-height:44px;background:rgba(34,34,38,.92);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border:1px solid rgba(255,255,255,.08);color:var(--txt);font-weight:600;padding:8px 16px 8px 10px;border-radius:22px;z-index:20;font-size:var(--f5);width:max-content;max-width:calc(100vw - 32px);text-align:left;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:toast-in var(--d-3) var(--e-spring)}
+.toast>span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.toast-ic{flex:none;width:26px;height:26px;border-radius:99px;display:grid;place-items:center;background:var(--ok-tint);color:var(--ok)}
+.toast.aviso .toast-ic{background:var(--ambar-tint);color:var(--ambar)}
+.toast.record .toast-ic{background:var(--acc);color:var(--on-acc)}
+.toast.sale{animation:toast-out var(--d-2) var(--e-in) forwards}
+@keyframes toast-in{from{transform:translate(-50%,-120%);opacity:0}}
+@keyframes toast-out{to{transform:translate(-50%,-120%);opacity:0}}
 @keyframes up{from{transform:translateY(100%)}}
 @keyframes fd{from{opacity:0}}
-/* Fundido corto al cambiar de pestaña (startViewTransition, donde exista) */
-::view-transition-old(root),::view-transition-new(root){animation-duration:.16s}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}::view-transition-old(root),::view-transition-new(root){animation:none}}
+@keyframes fd-out{to{opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
-/* Fundido al cambiar de pestaña */
+/* Fundido al cambiar de pestaña (el resto lo hace la cascada de .cae) */
 @keyframes entra{from{opacity:0}to{opacity:1}}
-#app.entra{animation:entra .18s ease-out}
-@media (prefers-reduced-motion:reduce){#app.entra{animation:none}}
+#app.entra{animation:entra var(--d-2) var(--e-out)}
+
+/* ---------- Movimiento ----------
+   Reglas: solo transform y opacity; las salidas duran el 70 % de las entradas; nada bloquea el toque.
+   Helpers en ui.js: entrada(raíz) [cascada + datos que se llenan], contar(el, hasta), pop(el), barraTitulo(). */
+/* Cascada al entrar en una pantalla: 40 ms entre bloques, máximo 8 (ui.js pone --i y .cae) */
+.cae{animation:cae var(--d-3) var(--e-out) backwards;animation-delay:calc(var(--i,0) * 40ms)}
+@keyframes cae{from{opacity:0;transform:translateY(8px)}}
+/* Clase reutilizable para listas que entran en cascada: <div class="cascada"> (hasta 8 hijos con retardo) */
+.cascada>*{animation:cae var(--d-3) var(--e-out) backwards}
+.cascada>:nth-child(2){animation-delay:40ms} .cascada>:nth-child(3){animation-delay:80ms} .cascada>:nth-child(4){animation-delay:120ms}
+.cascada>:nth-child(5){animation-delay:160ms} .cascada>:nth-child(6){animation-delay:200ms} .cascada>:nth-child(7){animation-delay:240ms} .cascada>:nth-child(8){animation-delay:280ms}
+/* Pop con muelle (✓, iconos, insignias) y giro de número (la cifra vieja sube, la nueva entra desde abajo) */
+@keyframes pop{0%{transform:scale(.85)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+.pop{animation:pop 280ms var(--e-spring)}
+@keyframes gira-in{from{transform:translateY(40%);opacity:0}}
+.gira{display:inline-block;animation:gira-in var(--d-2) var(--e-out)}
+/* Parpadeo de la llama cuando sube la racha */
+@keyframes llama{0%,100%{transform:scale(1)}30%{transform:scale(1.25)}60%{transform:scale(.95)}}
+.llama-on{display:inline-flex;animation:llama 1.2s var(--e-spring)}
+/* Barra de título que aparece al plegarse el título grande (patrón de iOS) */
+#btit{position:fixed;top:0;left:0;right:0;z-index:8;height:calc(44px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 56px 0;display:flex;align-items:center;justify-content:center;font-size:var(--f3);font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(14,14,16,.82);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);box-shadow:inset 0 -.5px 0 rgba(255,255,255,.08);opacity:0;pointer-events:none;transition:opacity 160ms var(--e-std)}
+#btit.on{opacity:1;pointer-events:auto}
+#btit span{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;transition:transform 160ms var(--e-out)}
+#btit:not(.on) span{transform:translateY(6px)}
+body.con-hoja #btit,html.chat-abierto #btit{opacity:0}
