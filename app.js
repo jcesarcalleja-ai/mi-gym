@@ -554,7 +554,7 @@ function vCal(dir = 0) {
   const stat = (n, txt, extra = '') => `<div class="stat"><b class="${n ? '' : 'cero'}"${n ? ' data-cuenta' : ''}>${n}</b>${extra}<span>${txt}</span></div>`;
   h += `</div><div class="leyenda"><span><i class="fui-l"></i>Entrenado</span><span><i class="pl-l"></i>Toca</span><span><i class="pc-l" style="background:var(--ok)"></i>Comida OK</span></div>
     <div class="sec"><span class="t2">Este mes</span></div><div class="stats ${ra ? '' : 'dos'}">${stat(fui, fui === 1 ? 'entreno' : 'entrenos')}${conComida.length
-      ? `<div class="stat"><b class="${cumplidos ? '' : 'cero'}">${cumplidos}<small class="mut xs">/${conComida.length}</small></b><span>días de comida en objetivo</span></div>`
+      ? `<div class="stat"><b class="${cumplidos ? '' : 'cero'}">${cumplidos}<small class="mut xs">/${conComida.length}</small></b><span>comida en objetivo</span></div>`
       : '<div class="stat"><b class="cero">—</b><span>comida: aún sin días cerrados</span></div>'}${ra ? stat(ra, ra === 1 ? 'semana seguida' : 'semanas seguidas') : ''}</div>`;
   $('#app').innerHTML = h;
   const cambiar = d => { calMes.setMonth(calMes.getMonth() + d); vCal(d); };
