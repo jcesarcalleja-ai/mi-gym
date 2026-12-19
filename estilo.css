@@ -414,6 +414,8 @@ body:has(#app .ini-curso) main::after{height:72px}
 /* Asa: siempre visible arriba; tocarla cierra */
 .asa{position:sticky;top:0;z-index:3;display:flex;justify-content:center;width:calc(100% + 32px);margin:0 -16px;padding:8px 0 16px;background:var(--s1);border-radius:var(--r-xl) var(--r-xl) 0 0}
 .asa:active{transform:none}
+/* Zona táctil de 44 px: se alarga hacia arriba (sobre el velo, que también cierra) */
+.asa::after{content:'';position:absolute;left:0;right:0;bottom:0;height:44px}
 .asa .bar{display:block;width:36px;height:5px;border-radius:9px;background:var(--s3);transition:background-color var(--d-1)}
 .asa:active .bar{background:var(--sec)}
 /* La pantalla de detrás se aleja (hoja de iOS que "empuja") */

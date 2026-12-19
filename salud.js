@@ -65,7 +65,7 @@ function contextoSalud() {
 function seccionSalud() {
   const c = confCopia(), x = saludHoy();
   let h = `<div class="sec"><span class="t2">Salud del iPhone</span></div><div class="card">`;
-  if (!c) return h + `<div class="mut sm">Primero activa la copia en Google Drive (más abajo): los pasos llegan por la misma conexión.</div></div>`;
+  if (!c) return h + `<div class="mut sm">Primero activa la copia en Drive: los pasos llegan por esa misma conexión.</div><button class="btn" id="slIrCopia" style="margin-top:12px">${ic('nube', 18)}Activar la copia en Drive</button></div>`;
   h += x ? `<div class="row"><span style="color:var(--ok)">${ic('checkC', 20)}</span><div class="sp"><div class="t3">Conectada</div><div class="mut xs">Último dato: ${x.viejo ? fcorta(x.f) : 'hoy'}${x.t ? ` a las ${x.t}` : ''} · ${miles(x.pasos)} pasos</div></div></div>`
     : `<div class="t3">Sin datos todavía</div><div class="mut xs" style="margin-top:4px">Crea el atajo en tu iPhone (2 minutos) y los pasos aparecerán en Inicio.</div>`;
   h += `<div class="row" style="margin-top:12px;gap:8px"><button class="btn sp" id="slComo">${x ? 'Instrucciones' : 'Cómo conectarlo'}</button><button class="btn sp" id="slAhora" style="margin:0">Actualizar</button></div>
@@ -76,6 +76,7 @@ function seccionSalud() {
 function cablearSalud() {
   const a = $('#slAhora'); if (a) a.onclick = () => leerSalud(true);
   const b = $('#slComo'); if (b) b.onclick = comoConectarSalud;
+  const ir = $('#slIrCopia'); if (ir) ir.onclick = () => hojaAjuste('copia');
   $$('[data-meta]').forEach(m => m.onclick = () => { S.perfil = Object.assign(S.perfil || {}, { metaPasos: +m.dataset.meta }); guardar(); render(); });
 }
 function urlAtajo() {
