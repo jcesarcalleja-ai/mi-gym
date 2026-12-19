@@ -1167,8 +1167,6 @@ async function comprobarVersion() {
       // Los estáticos salen de la caché de su versión: espera a que el SW nuevo termine de precargar antes de recargar
       const w = reg.installing || reg.waiting;
       if (w) await new Promise(ok => { const t = setTimeout(ok, 15000); w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') { clearTimeout(t); ok(); } }); });
-      // Segundo intento y el service worker sigue sin renovarse: se quita junto con su caché y la recarga lo baja todo de la red
-      else if (n >= 1) { await reg.unregister().catch(() => {}); if (window.caches) await caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))).catch(() => {}); }
     }
     location.reload();
   } catch (e) {}
