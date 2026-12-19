@@ -419,3 +419,8 @@ html.chat-abierto main,html.chat-abierto nav,html.chat-abierto #encurso,html.cha
 /* Fundido corto al cambiar de pestaña (startViewTransition, donde exista) */
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.16s}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}::view-transition-old(root),::view-transition-new(root){animation:none}}
+
+/* Fundido al cambiar de pestaña */
+@keyframes entra{from{opacity:0}to{opacity:1}}
+#app.entra{animation:entra .18s ease-out}
+@media (prefers-reduced-motion:reduce){#app.entra{animation:none}}

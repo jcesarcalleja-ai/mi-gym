@@ -232,7 +232,9 @@ function nav() { const t0 = tab === 'sesion' && vista ? vista.volver : tab, t = 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   const ir = () => { tab = b.dataset.tab; render(); scrollTo(0, 0); };
-  if (document.startViewTransition && b.dataset.tab !== tab) document.startViewTransition(ir); else ir();
+  // Fundido solo con CSS (startViewTransition colgaba WebKit al cambiar de pestaña)
+  const cambia = b.dataset.tab !== tab; ir();
+  if (cambia) { const a = $('#app'); a.classList.remove('entra'); void a.offsetWidth; a.classList.add('entra'); }
 });
 function render() {
   nav(); ({ inicio: vInicio, hoy: vHoy, comida: vComida, cal: vCal, pesos: vPesos, cuerpo: vCuerpo, ajustes: vAjustes, sesion: vSesion })[tab]();
