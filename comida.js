@@ -30,13 +30,14 @@ async function analizarComida(res, files, texto, despues, elegido, fecha) {
   res.innerHTML = `<div class="card" style="margin-top:16px;text-align:center;padding:24px"><div class="t3">Analizando${files.length > 1 ? ` ${files.length} fotos` : ''}…</div><div class="mut sm" style="margin-top:4px">${files.length > 1 ? 'Leyendo etiquetas y buscando las marcas' : 'Calculando calorías y macros'}</div></div>`;
   try {
     const fotos = await Promise.all(files.map(prepararFoto)), f = fotos[0] || null;
-    const d = await preguntarIA(promptComida(texto, fecha), fotos.map(x => x.b64), 1200, !!files.length);
+    const d = validarComida(await preguntarIA(promptComida(texto, fecha), fotos.map(x => x.b64), !!files.length));
     const n = v => Math.round(+v || 0);
     res.innerHTML = `<div class="card" style="margin-top:16px">${f ? `<img src="${f.mini}" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:var(--r-m);margin-bottom:12px">` : ''}
       <div class="t3">${esc(d.nombre || 'Comida')}</div>
       <div class="lista" style="margin-top:4px">${(d.platos || []).map(p => `<div class="it" style="padding:8px 0"><span class="sp sm">${esc(p.nombre)} <span class="t-ter">${esc(p.cantidad || '')}</span></span><span class="mut xs">${n(p.kcal)} kcal</span></div>`).join('')}</div>
       <div class="grid-ej" style="margin-top:12px"><label class="xs mut">Calorías<input class="campo" data-r="kcal" type="number" inputmode="numeric" value="${n(d.kcal)}"></label><label class="xs mut">Proteína (g)<input class="campo" data-r="p" type="number" inputmode="numeric" value="${n(d.prot)}"></label>
       <label class="xs mut">Carbohidratos (g)<input class="campo" data-r="carb" type="number" inputmode="numeric" value="${n(d.carb)}"></label><label class="xs mut">Grasa (g)<input class="campo" data-r="grasa" type="number" inputmode="numeric" value="${n(d.grasa)}"></label></div>
+      ${d.aviso ? `<div class="ch-aviso">${esc(d.aviso)}</div>` : ''}
       ${d.consejo ? `<div class="consejo">${ic('idea', 16)}<span>${esc(d.consejo)}</span></div>` : ''}
       <div class="row" style="margin-top:14px;gap:8px"><button class="btn sp" data-r="no">Descartar</button><button class="btn pri sp" data-r="ok" style="margin:0">${textoGuardarEn(elegido(), fecha)}</button></div></div>`;
     const v = k => +res.querySelector(`[data-r="${k}"]`).value || 0;

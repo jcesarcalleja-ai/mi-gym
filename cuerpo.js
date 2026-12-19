@@ -57,26 +57,43 @@ const claveIA = () => { try { return localStorage.getItem('migym.ia') || ''; } c
 const GEMINI = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3-flash-preview', 'gemini-flash-latest', 'gemini-3.5-flash-lite'];
 
 function promptComida(texto, fecha) {
-  const pasado = fecha && fecha !== hoy(), o = objetivos(), s = sumar((S.comidas || {})[fecha || hoy()] || []);
+  const pasado = fecha && fecha !== hoy(), o = objetivos(), s = sumar((S.comidas || {})[fecha || hoy()] || []), p = perfil();
   return `Eres nutricionista deportivo. Analiza la comida ${texto ? `descrita así: "${texto}"` : 'de las fotos'}${texto ? ' (y las fotos si las hay)' : ''}. Puede haber varias fotos: el plato y también envases, ingredientes o etiquetas.
 Si alguna foto muestra la TABLA NUTRICIONAL de un envase, usa esos valores reales y calcula según la cantidad que se ve o se indica. Si se ve la MARCA y el producto pero no la tabla, búscalo (si puedes buscar en internet) para usar sus valores exactos. Si no, estima cantidades realistas (raciones de España).
-Usuario: hombre, 22 años, 1,88 m, ${kg(pesoActual())} kg; objetivo ${o.plan.nombre.toLowerCase()}: ${o.kcal} kcal y ${o.prot} g de proteína al día. ${pasado ? `Es una comida de un día pasado (${fbonita(fecha)}) que apunta tarde; ese día, sin contar esta, lleva ${s.kcal} kcal y ${s.p} g de proteína. En el consejo no le digas qué comer hoy: valora brevemente cómo quedó ese día.` : `Hoy, antes de esta comida, lleva ${s.kcal} kcal y ${s.p} g de proteína. Son las ${new Date().getHours()}:00.`}
+Usuario: hombre, ${p.edad} años, ${kg(p.altura / 100)} m, ${kg(pesoActual())} kg; objetivo ${o.plan.nombre.toLowerCase()}: ${o.kcal} kcal y ${o.prot} g de proteína al día. ${pasado ? `Es una comida de un día pasado (${fbonita(fecha)}) que apunta tarde; ese día, sin contar esta, lleva ${s.kcal} kcal y ${s.p} g de proteína. En el consejo no le digas qué comer hoy: valora brevemente cómo quedó ese día.` : `Hoy, antes de esta comida, lleva ${s.kcal} kcal y ${s.p} g de proteína. Son las ${new Date().getHours()}:00.`}
 No le cambies la dieta: en "consejo" dile en UNA frase corta y práctica qué añadir o ajustar (por ejemplo, más proteína), teniendo en cuenta lo que le falta hoy.
 Responde SOLO con JSON válido, sin texto alrededor: {"nombre":"resumen corto del plato","platos":[{"nombre":"...","cantidad":"150 g","kcal":0,"prot":0,"carb":0,"grasa":0}],"kcal":0,"prot":0,"carb":0,"grasa":0,"consejo":"..."}`;
 }
-function extraerJSON(t) { const m = String(t).match(/\{[\s\S]*\}/); if (!m) throw new Error('La IA no devolvió datos'); return JSON.parse(m[0]); }
+function extraerJSON(t) { const m = String(t).match(/\{[\s\S]*\}/); if (!m) throw new Error('La IA no devolvió datos'); try { return JSON.parse(m[0]); } catch (e) { throw new Error('La IA devolvió datos ilegibles; prueba otra vez'); } }
+// Normaliza el análisis de comida: números finitos y >= 0 con topes sensatos; si el total falta, suma los platos;
+// si las kcal no cuadran con los macros (4P + 4C + 9G, más de un 15 % de diferencia), se recalculan y se avisa.
+function validarComida(d) {
+  if (!d || typeof d !== 'object') throw new Error('La IA no devolvió datos');
+  const n = (v, max) => { const x = +v; return Number.isFinite(x) && x > 0 ? Math.min(Math.round(x), max) : 0; };
+  const MAX = { kcal: 5000, prot: 400, carb: 700, grasa: 400 };
+  const platos = (Array.isArray(d.platos) ? d.platos : []).filter(p => p && typeof p === 'object').map(p => ({ nombre: String(p.nombre || 'Plato'), cantidad: String(p.cantidad || ''), kcal: n(p.kcal, 5000), prot: n(p.prot, 400), carb: n(p.carb, 700), grasa: n(p.grasa, 400) }));
+  const r = { nombre: String(d.nombre || 'Comida'), consejo: typeof d.consejo === 'string' ? d.consejo : '', platos };
+  Object.keys(MAX).forEach(k => { r[k] = n(d[k], MAX[k]) || Math.min(platos.reduce((a, p) => a + p[k], 0), MAX[k]); });
+  const calc = Math.round(4 * r.prot + 4 * r.carb + 9 * r.grasa);
+  if (calc && Math.abs(r.kcal - calc) > calc * 0.15) { r.aviso = `Ajusté las calorías a los macros (${r.kcal || 0} → ${calc} kcal).`; r.kcal = Math.min(calc, MAX.kcal); }
+  if (!r.kcal) throw new Error('La IA no ha sabido calcularlo; añade más detalle');
+  return r;
+}
 const conTiempo = (url, op, ms = 60000) => { const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms); return fetch(url, { ...op, signal: ac.signal }).catch(e => { throw new Error(e.name === 'AbortError' ? 'La IA ha tardado demasiado; revisa la cobertura' : 'Sin conexión'); }).finally(() => clearTimeout(t)); };
 // imagen: una foto en base64 o una lista de fotos. buscar: deja a Claude buscar en internet (marcas de productos).
-async function preguntarIA(prompt, imagen, maxTokens, buscar) {
+// Esfuerzo bajo (respuesta rápida); el pensamiento cuenta dentro de max_tokens, así que se deja margen.
+async function preguntarIA(prompt, imagen, buscar) {
   const imgs = (Array.isArray(imagen) ? imagen : imagen ? [imagen] : []).filter(Boolean);
   const k = claveIA(); if (!k) throw new Error('SIN_CLAVE');
   if (k.startsWith('sk-ant-')) { // Claude (API de Anthropic), llamada directa desde el navegador
     const content = imgs.map(d => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: d } })); content.push({ type: 'text', text: prompt });
     const pedir = async conBusqueda => {
-      const body = { model: 'claude-sonnet-5-5', max_tokens: (maxTokens || 1024) + (conBusqueda ? 2000 : 0), messages: [{ role: 'user', content }] };
-      if (conBusqueda) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }];
+      const body = { model: 'claude-sonnet-5-5', max_tokens: conBusqueda ? 8000 : 4000, output_config: { effort: 'low' }, messages: [{ role: 'user', content }] };
+      if (conBusqueda) body.tools = [{ type: 'web_search_20260209', name: 'web_search', max_uses: 3 }];
       const r = await conTiempo('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) }, conBusqueda ? 90000 : 60000);
       const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message) || 'Error de Claude');
+      if (j.stop_reason === 'refusal') throw new Error('La IA no ha querido analizar esto');
+      if (j.stop_reason === 'max_tokens') throw new Error('Respuesta cortada; prueba otra vez');
       // con búsqueda la respuesta trae varios bloques; el JSON va en el último texto
       const textos = j.content.filter(x => x.type === 'text').map(x => x.text);
       return extraerJSON(textos.slice().reverse().find(t => /\{[\s\S]*\}/.test(t)) || textos.join(''));
