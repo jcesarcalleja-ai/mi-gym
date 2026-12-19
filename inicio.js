@@ -8,7 +8,7 @@ function siguienteComida(l, s, o) {
   const h = new Date().getHours(), tiene = k => l.some(c => momentoDe(c) === k);
   const orden = [['desayuno', 'desayunar', 'sol'], ['comida', 'comer', 'comida'], ['cena', 'cenar', 'luna']];
   const toca = orden.slice(h < 11 ? 0 : h < 16 ? 1 : 2).find(([k]) => !tiene(k));
-  const fp = Math.round(o.prot - s.p), prot = fp > 0 ? `faltan <b>${fp} g</b> de proteína` : '<b>proteína cumplida</b>';
+  const fp = Math.round(o.prot - s.p), prot = fp > 0 ? `faltan <b>${fp}&nbsp;g</b> de proteína` : '<b>proteína cumplida</b>';
   return { ic: toca ? toca[2] : 'check', txt: toca ? `Te toca <b>${toca[1]}</b> · ${prot}` : `Día cerrado · ${prot}` };
 }
 // Cambio de peso de la semana: media de los últimos 7 días frente a la de los 7 anteriores (una sola fuente para toda la app)
