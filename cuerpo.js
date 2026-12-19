@@ -151,7 +151,7 @@ function nuevaPrueba(luego) {
     <button class="btn pri" id="pok" style="margin-top:14px">Guardar prueba</button>`, luego, sh => {
     $('#pok', sh).onclick = () => {
       const x = { fecha: $('#pf', sh).value || hoy() };
-      $$('[data-k]', sh).forEach(i => { if (i.value !== '') x[i.dataset.k] = +i.value.replace(',', '.'); });
+      $$('[data-k]', sh).forEach(i => { const v = +i.value.replace(',', '.'); if (i.value !== '' && isFinite(v)) x[i.dataset.k] = v; });
       if (Object.keys(x).length < 2) { toast('Rellena al menos un dato'); return; }
       S.cuerpo = (S.cuerpo || []).concat(x).sort((a, b) => a.fecha < b.fecha ? -1 : 1); guardar(); cerrarHoja(); toast('Prueba guardada');
     };

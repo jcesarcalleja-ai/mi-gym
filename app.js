@@ -173,7 +173,7 @@ function verToast() {
   setTimeout(() => { t.remove(); colaToast.shift(); verToast(); }, Math.min(4500, 1800 + m.length * 35));
 }
 // Números con coma (teclado del iPhone en España): se guardan con punto y se enseñan con coma
-const leerNum = v => String(v ?? '').trim().replace(',', '.');
+const leerNum = v => { const n = String(v ?? '').trim().replace(',', '.'); return n === '' || isFinite(+n) ? n : ''; }; // texto que no es un número no se guarda
 const verNum = v => String(v ?? '').replace('.', ',');
 
 // ================= Progresión =================
@@ -414,7 +414,7 @@ function vEntreno() {
   $('#cancel').onclick = () => hoja(`<div class="t2">¿Salir del entreno?</div><p class="mut" style="margin:8px 0 16px">Puedes guardar lo que llevas o descartarlo.</p>
     <button class="btn pri" id="sg">Guardar lo hecho y terminar</button><button class="btn" id="sd" style="color:var(--mal)">Descartar entreno</button>`, null, sh => {
     $('#sg', sh).onclick = () => { cerrarHoja(); terminar(); };
-    $('#sd', sh).onclick = () => { S.activa = null; guardar(); pararTimer(); cerrarHoja(); render(); };
+    $('#sd', sh).onclick = () => { S.activa = null; guardar(); pararTimer(); cerrarHoja(); render(); setTimeout(comprobarVersion, 1000); };
   });
   $('#fin').onclick = () => {
     const quedan = a.items.reduce((x, it) => x + it.sets.filter(s => !s.hecho).length, 0);
@@ -460,12 +460,13 @@ function terminar(silencioso) {
 // Entreno que se quedó "en curso" de otro día (se olvidó de terminarlo): al abrir la app pregunta qué hacer
 function entrenoOlvidado() {
   const a = S.activa; if (!a || a.fecha >= hoy()) return;
+  if (Date.now() - (a.inicio || 0) < 6 * 3600e3) return; // entreno que cruza la medianoche: sigue en curso
   if (!a.items.some(it => it.sets.some(s => s.hecho))) { S.activa = null; guardar(); render(); return; }
   const dif = Math.round((fdate(hoy()) - fdate(a.fecha)) / 864e5), cuando = dif === 1 ? 'de ayer' : `del ${DIAS[fdate(a.fecha).getDay()]} ${fdate(a.fecha).getDate()}`;
   hoja(`<div class="t2">¿Guardar el entreno ${cuando}?</div><p class="mut" style="margin:8px 0 16px">${esc(nombreDia(a.rutina))}: se quedó sin terminar. Se guarda en su día con las series que marcaste.</p>
     <button class="btn pri" id="eoG">Guardar lo hecho</button><button class="btn" id="eoD" style="color:var(--mal)">Descartarlo</button>`, null, sh => {
     $('#eoG', sh).onclick = () => { cerrarHoja(); terminar(true); };
-    $('#eoD', sh).onclick = () => { S.activa = null; guardar(); pararTimer(); cerrarHoja(); render(); };
+    $('#eoD', sh).onclick = () => { S.activa = null; guardar(); pararTimer(); cerrarHoja(); render(); setTimeout(comprobarVersion, 1000); };
   });
 }
 
