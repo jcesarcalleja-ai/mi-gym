@@ -457,6 +457,7 @@ svg.chart{width:100%;height:140px;display:block;margin:6px 0 10px}
 .ch-rec{display:flex;align-items:center;gap:10px;margin-top:10px;padding:6px 6px 6px 12px;background:var(--acc-tint);border-radius:var(--r-m);font-size:var(--f5);line-height:1.35;color:var(--txt)}
 .ch-rec .mini{flex:none}
 .ch-aviso{margin-top:10px;padding:8px 12px;border-radius:var(--r-m);background:var(--ambar-tint);color:var(--carb);font-size:var(--f5);line-height:1.35}
+.ch-nota{margin-top:8px;font-size:var(--f6);color:var(--ter)}
 .ch-pie{flex:none;display:flex;align-items:flex-end;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--sep);background:var(--s1);max-width:640px;width:100%;margin:0 auto}
 .ch-pie textarea{flex:1;resize:none;border:0;outline:none;background:var(--s2);border-radius:22px;padding:11px 16px;font-size:16px;line-height:1.35;max-height:120px;color:var(--txt);font-family:var(--fuente)}
 .ch-pie button{width:44px;height:44px;border-radius:99px;background:var(--acc);color:var(--on-acc);display:grid;place-items:center;flex:none}
@@ -468,12 +469,32 @@ svg.chart{width:100%;height:140px;display:block;margin:6px 0 10px}
 .ch-adj .adj img{width:100%;height:100%;object-fit:cover;border-radius:12px}
 .ch-adj .adj button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:99px;background:var(--txt);color:var(--bg);display:grid;place-items:center}
 .ch-vacio{margin:auto 0;text-align:center;padding:20px 8px}
-.ch-sug{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-.ch-sug button{min-height:44px;padding:9px 16px;border-radius:99px;background:var(--s2);font-size:var(--f4);font-weight:500;color:var(--txt)}
+/* Preguntas rápidas: lista de filas con el chat vacío; fila de píldoras bajo la última respuesta */
+.ch-sug{display:flex;flex-direction:column;gap:8px;text-align:left}
+.ch-sug button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:10px 14px 10px 16px;border-radius:var(--r-m);background:var(--s2);font-size:var(--f4);font-weight:500;color:var(--txt)}
+.ch-sug button .ic{color:var(--sec)}
+.ch-sug.fila{flex:none;flex-direction:row;align-self:stretch;gap:8px;margin:0 -16px;padding:2px 16px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.ch-sug.fila::-webkit-scrollbar{display:none}
+.ch-sug.fila button{flex:none;min-height:44px;padding:9px 16px;border-radius:99px;font-size:var(--f5)}
+.ch-vacio .msg-err{text-align:left;margin-bottom:12px}
 .escribiendo{display:inline-flex;gap:4px;padding:4px 0}
 .escribiendo i{width:7px;height:7px;border-radius:99px;background:var(--sec);animation:bote 1.2s infinite}
 .escribiendo i:nth-child(2){animation-delay:.15s} .escribiendo i:nth-child(3){animation-delay:.3s}
 @keyframes bote{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-4px);opacity:1}}
+/* Pensando: puntos que botan + texto que respira; al llegar texto, cursor lima parpadeando al final */
+.pensando{display:inline-flex;align-items:center;gap:10px;color:var(--sec);font-size:var(--f5)}
+.pensando-t{animation:respira 1.6s ease-in-out infinite}
+@keyframes respira{50%{opacity:.45}}
+.msg-ia.vivo>p:last-child::after,.msg-ia.vivo>ul:last-child>li:last-child::after{content:'';display:inline-block;width:2px;height:16px;margin-left:3px;background:var(--acc);vertical-align:-3px;animation:cursor 1s steps(2,jump-none) infinite}
+@keyframes cursor{50%{opacity:0}}
+/* Enviar se convierte en Parar mientras responde */
+.ch-pie .parar svg rect{fill:currentColor}
+/* Tras aplicar un cambio: aviso con Deshacer encima del campo de texto */
+.ch-deshacer{display:none;align-items:center;gap:10px;padding:8px 12px 8px 16px;background:var(--s1);border-top:1px solid var(--sep);max-width:640px;width:100%;margin:0 auto;flex:none;font-size:var(--f5);font-weight:500}
+.ch-deshacer.on{display:flex;animation:fd .2s}
+.ch-deshacer.on+.ch-adj{border-top:0}
+.cambio .acc{display:flex;flex-direction:column;align-items:flex-end;gap:0;flex:none}
+.cambio .acc .mini{height:28px;padding:0 2px;background:none;border:0;color:var(--sec);text-decoration:underline;text-underline-offset:3px}
 body:has(#chatp) #fab,body:has(#chatp) #encurso{display:none}
 body:has(#chatp) .toast{top:calc(74px + env(safe-area-inset-top))}
 /* Con el chat abierto no se ve nada de la app por detrás (ni por el hueco del teclado) */
