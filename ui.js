@@ -48,7 +48,7 @@ function anillo(v, max, tam = 132, grosor = 12, color = 'var(--acc)', centro = '
 }
 // Fila de macro con barra fina
 function macro(nombre, v, max, color) {
-  return `<div class="macro"><div class="macro-h"><span><i class="punto" style="background:${color}"></i>${nombre}</span><span><b>${Math.round(v)}</b><span class="t-ter"> / ${max} g</span></span></div><div class="barra"><i style="width:${Math.min(100, max ? v / max * 100 : 0)}%;background:${color}"></i></div></div>`;
+  return `<div class="macro"><div class="macro-h"><span><i class="punto" style="background:${color}"></i>${nombre}</span><span><b>${Math.round(v)}</b><span class="t-ter">/${max} g</span></span></div><div class="barra"><i style="width:${Math.min(100, max ? v / max * 100 : 0)}%;background:${color}"></i></div></div>`;
 }
 // Chip de variación (+/-) con semántica de bueno/malo
 function delta(d, ud, menosEsMejor) {

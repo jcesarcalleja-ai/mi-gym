@@ -205,6 +205,7 @@ button.chip{min-height:36px;padding:0 12px}
 /* Pendiente */
 .pend{padding:4px 12px}
 .pend-it{display:flex;align-items:center;gap:8px;padding:10px 0}
+.pend-it>button.row{min-height:44px}
 .pend-it+.pend-it{border-top:1px solid var(--sep)}
 
 /* Pasos de la semana (Actividad) */

@@ -19,7 +19,7 @@ const textoGuardarEn = (m, fecha) => `Guardar en ${nombreMomento(m).toLowerCase(
 function resumenMacros(s, o, tam = 124, pasado) {
   const quedan = Math.max(0, o.kcal - s.kcal);
   const centro = pasado ? `<b>${s.kcal}</b><span>de ${o.kcal} kcal</span>` : `<b>${quedan}</b><span>kcal quedan</span>`;
-  return `<div class="row" style="gap:20px;align-items:center">${anillo(s.kcal, o.kcal, tam, 11, 'var(--acc)', centro)}
+  return `<div class="row" style="gap:16px;align-items:center">${anillo(s.kcal, o.kcal, tam, 11, 'var(--acc)', centro)}
     <div class="sp">${macro('Proteína', s.p, o.prot, 'var(--prot)')}${macro('Carbohidratos', s.c, o.carb, 'var(--carb)')}${macro('Grasa', s.g, o.grasa, 'var(--grasa)')}</div></div>`;
 }
 
@@ -133,7 +133,7 @@ function vComida() {
   if (!esHoy) h += `<div class="aviso-dia">${ic('calendario', 16)}<span class="sp">Estás apuntando el <b>${esc(fbonita(fc))}</b></span><button class="enlace" data-dc="${hoy()}">Volver a hoy</button></div>`;
   // Un solo consejo para el día: el de la última comida analizada (ya cuenta todo lo comido); si no hay, el cálculo de lo que falta
   const ultimo = l.slice().sort((a, b) => (a.h || '') < (b.h || '') ? -1 : 1).reverse().find(c => c.consejo);
-  h += `<div class="card">${resumenMacros(s, o, 124, !esHoy)}</div>
+  h += `<div class="card">${resumenMacros(s, o, 112, !esHoy)}</div>
     <div class="card" style="margin-top:12px"><div class="row" style="gap:8px;margin-bottom:6px"><span class="lima">${ic('idea', 18)}</span><span class="t3">${esHoy ? 'Para hoy' : 'Ese día'}</span>${ultimo ? `<span class="mut xs sp" style="text-align:right">tras ${esc(nombreMomento(momentoDe(ultimo)).toLowerCase())}</span>` : ''}</div>
     <div class="sm" style="color:var(--sec);line-height:1.5">${ultimo ? esc(ultimo.consejo) : esHoy ? consejoComida(s, o) : (l.length ? `${s.kcal} de ${o.kcal} kcal y ${s.p} de ${o.prot} g de proteína.` : 'No apuntaste nada este día. Añádelo abajo.')}</div></div>`;
   MOMENTOS.forEach(([k, n, icono]) => {
