@@ -1112,6 +1112,13 @@ svg.chart{width:100%;height:140px;display:block;margin:6px 0 10px}
 .ficha-kpi .n-xl small{margin-left:2px;font:500 var(--f3)/1 var(--fuente);letter-spacing:0;color:var(--sec)}
 .ficha-kpi .delta{margin-left:10px;vertical-align:middle;letter-spacing:0;font-family:var(--fuente)}
 .sheet .ficha-foto img{object-fit:contain}
+/* Ficha con vídeo: la foto es el botón de play; al tocarla el vídeo se reproduce en su sitio */
+button.ficha-foto{display:block;width:100%}
+.ficha-play{position:absolute;left:50%;top:44%;z-index:1;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:99px;display:grid;place-items:center;background:var(--acc-grad);color:var(--on-acc);box-shadow:var(--acc-luz)}
+.ficha-play svg{margin-left:3px}
+.ficha-play-t{position:absolute;top:12px;right:12px;z-index:1;padding:6px 12px;border-radius:99px;background:rgba(0,0,0,.55);font-size:var(--f5);font-weight:600;color:var(--txt)}
+#fichaVid .video{margin-bottom:0}
+#fichaVid:has(.video)+.ficha-cab{margin-top:16px}
 .ficha-sec{text-align:right}
 .ficha-sec b{display:block;font:600 var(--f3)/1.2 var(--num)}
 .ficha-sec span{font-size:var(--f5);color:var(--sec)}

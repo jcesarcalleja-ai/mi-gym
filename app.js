@@ -156,12 +156,11 @@ function editarAjuste(id, luego) {
     $('#ajok', sh).onclick = () => { const v = i.value.trim(); if (v) S.ajustes[id] = v; else delete S.ajustes[id]; guardar(); cerrarHoja(); luego && luego(); };
   });
 }
-function videoBtn(id) { return ej(id).video ? `<button class="vbtn" data-video="${esc(id)}">${ic('play', 12)}<span>Cómo se hace</span></button>` : ''; }
+const videoHTML = e => `<div class="video ${e.vv ? 'vert' : ''}"><iframe src="https://www.youtube-nocookie.com/embed/${e.video}?autoplay=1&mute=1&playsinline=1&rel=0&loop=1&playlist=${e.video}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
+    <a class="btn sec2" style="margin-top:12px;text-decoration:none" href="https://www.youtube.com/watch?v=${e.video}" target="_blank" rel="noopener">Abrir en YouTube</a>`;
 function verVideo(id) {
-  const e = ej(id), v = e.video;
-  hoja(`<div class="eyebrow">${esc(e.grupo)}</div><div class="t2" style="margin:6px 0 12px">${esc(e.nombre)}</div>
-    <div class="video ${e.vv ? 'vert' : ''}"><iframe src="https://www.youtube-nocookie.com/embed/${v}?autoplay=1&mute=1&playsinline=1&rel=0&loop=1&playlist=${v}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
-    <a class="btn sec2" style="margin-top:12px;text-decoration:none" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener">Abrir en YouTube</a>`);
+  const e = ej(id);
+  hoja(`<div class="eyebrow">${esc(e.grupo)}</div><div class="t2" style="margin:6px 0 12px">${esc(e.nombre)}</div>${videoHTML(e)}`);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-video]'); if (b) { e.stopPropagation(); verVideo(b.dataset.video); } }, true);
 // Avisos en cola: uno detrás de otro (nunca dos encima), más tiempo cuanto más largos
@@ -977,8 +976,9 @@ function ficha(id) {
   const pts = l.map(x => { const kgs = x.sets.map(s => +s.kg || 0), top = Math.max(...kgs); return { f: x.fecha, v: top, reps: Math.max(...x.sets.filter(s => (+s.kg || 0) === top).map(s => +s.reps || 0)), n: x.sets.length }; });
   const best = l.flatMap(x => x.sets).reduce((a, s) => Math.max(a, e1rm(s)), 0), mx = pts.length ? Math.max(...pts.map(p => p.v)) : 0, d0 = pts.length ? mx - pts[0].v : 0;
   const falta = 3 - pts.length;
-  hoja(`<div class="fotogrande ficha-foto">${e.img ? `<img src="fotos/${e.img}" alt="">` : ''}</div>
-    <div class="ficha-cab"><div class="eyebrow">${esc(e.grupo)} · ${esc(e.tipo)}</div><div class="t2">${esc(e.nombre)}</div></div><div class="row" style="margin:0 0 16px;gap:8px;flex-wrap:wrap">${videoBtn(id)}${ajusteHTML(id)}</div>
+  hoja(`<div id="fichaVid">${e.video ? `<button class="fotogrande ficha-foto con-video" aria-label="Ver el vídeo de cómo se hace">${e.img ? `<img src="fotos/${e.img}" alt="">` : ''}<span class="ficha-play">${ic('play', 26)}</span><span class="ficha-play-t">Ver cómo se hace</span></button>`
+      : `<div class="fotogrande ficha-foto">${e.img ? `<img src="fotos/${e.img}" alt="">` : ''}</div>`}</div>
+    <div class="ficha-cab"><div class="eyebrow">${esc(e.grupo)} · ${esc(e.tipo)}</div><div class="t2">${esc(e.nombre)}</div></div><div class="row" style="margin:0 0 16px;gap:8px;flex-wrap:wrap">${ajusteHTML(id)}</div>
     ${l.length ? `<div class="ficha-kpi"><div class="sp"><div class="n-xl">${kg(mx)}<small> kg</small>${d0 > 0 && pts.length > 1 ? `<span class="delta ok" title="Desde el ${fcorta(pts[0].f)}">${ic('sube', 11)}${kg(d0)} kg</span>` : ''}</div><div class="mut sm">Tu máximo${d0 > 0 && pts.length > 1 ? ` · desde el ${fcorta(pts[0].f)}` : ''}</div></div>
       <div class="ficha-sec"><b>~${kg(Math.round(best * 2) / 2)}</b><span>a 1 rep</span></div><div class="ficha-sec"><b>${l.length}</b><span>${l.length === 1 ? 'sesión' : 'sesiones'}</span></div></div>
       ${falta > 0 ? gfVacio('grafica', `Haz ${falta === 1 ? '1 sesión más' : `${falta} sesiones más`} para ver tu curva`, 'Con 3 sesiones ya se dibuja tu progreso.', 132)
@@ -987,6 +987,7 @@ function ficha(id) {
       <div class="lista">${l.slice().reverse().map(x => `<div class="it"><span class="mut sm" style="width:52px">${fcorta(x.fecha)}</span><span class="sp sm">${x.sets.map(s => `<b>${kg(s.kg)}</b>×${s.reps}`).join(' · ')}${x.nota ? `<br><span class="mut">«${esc(x.nota)}»</span>` : ''}</span></div>`).join('')}</div>`
       : `<p class="mut">Todavía no lo has hecho.${e.ori ? ` Peso orientativo para empezar: <b class="lima">${kg(e.ori)} kg</b>${porLado(e, e.ori)}.` : ''}</p>`}`, null, sh => {
     cablearGraficas(sh);
+    const fv = $('#fichaVid .con-video', sh); if (fv) fv.onclick = () => { $('#fichaVid', sh).innerHTML = videoHTML(e); };
     $$('[data-ajuste]', sh).forEach(b => b.onclick = () => editarAjuste(id, () => ficha(id)));
   });
 }
