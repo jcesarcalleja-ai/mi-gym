@@ -68,7 +68,7 @@ function tarjetaActividad() {
   // Tocar el widget abre el detalle por días (hojaActividad); si hoy aún no han llegado, se pueden mandar ya
   const pie = `<span>Hoy</span><b>${kg(x.km)} km · ${x.est ? '~' : ''}${x.kcal} kcal</b>`;
   return `<section class="card ini-w peq ini-pasos" data-actividad="${x.f}" role="button" aria-label="Ver la actividad por días"><div class="ini-et lila">${ic('pasos', 16)}Pasos</div>
-    <div class="ini-big ini-big-s">${media ? `<span data-cuenta>${miles(media)}</span>` : '–'}</div><div class="ini-sub">Media diaria · semana</div>
+    <div class="ini-big">${media ? `<span data-cuenta>${miles(media)}</span>` : '–'}</div><div class="ini-sub">Media diaria · semana</div>
     <div class="pasos-sem" style="--meta:${Math.round(meta / max * H)}px">${dias.map(bar).join('')}</div>${x.viejo ? `<button class="ini-mandar" id="iniMandar" aria-label="Mandar mis pasos ahora">${ic('reinicio', 14)}Mandar mis pasos</button>` : `<div class="ini-pie">${pie}</div>`}</section>`;
 }
 

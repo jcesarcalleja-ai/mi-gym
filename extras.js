@@ -264,7 +264,7 @@ function tarjetaPendientes() {
   const l = pendientesHoy(); if (!l.length) return '';
   const fila = p => `<button class="pend-it" data-pend="${p.id}"><span class="pend-ic">${ic(p.icono, 17)}</span><span class="sp"><b>${p.txt}</b><span>${p.sub}</span></span></button>`;
   return `<section class="card ini-w peq ini-pend"><div class="ini-et"><button class="ini-ver" id="pendTodo" aria-label="Ver todo lo pendiente">Pendiente<span class="pend-n">${l.length}</span>${ic('der', 14)}</button></div>
-    ${l.slice(0, 2).map(fila).join('')}${l.length > 2 ? `<button class="pend-mas" id="pendMas">Ver ${l.length - 2} más</button>` : ''}</section>`;
+    ${l.slice(0, 2).map(fila).join('')}${l.length > 2 ? `<button class="pend-mas" id="pendMas">Ver ${l.length - 2} más</button>` : l.length === 1 ? `<span class="pend-ok">${ic('checkC', 14)}Lo demás, al día</span>` : ''}</section>`;
 }
 function hojaPendientes() {
   const l = pendientesHoy(); if (!l.length) { cerrarHoja(); return; }
