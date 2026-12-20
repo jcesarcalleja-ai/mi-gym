@@ -46,19 +46,18 @@ function saludHoy() {
 }
 const miles = n => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
-// Tarjeta de Inicio: solo si ya ha llegado algún dato
+// Widget de Inicio: media de pasos de la semana y barras L-D; sin datos, invita a conectar Salud
 function tarjetaActividad() {
-  const x = saludHoy(); if (!x) return '';
-  // La semana de lunes a domingo, igual que la tira de la semana (L M X J V S D)
-  const meta = META_PASOS(), dias = [], f0 = fdate(hoy()), l0 = fdate(lunes(hoy()));
-  for (let i = 0; i < 7; i++) { const d = new Date(l0); d.setDate(l0.getDate() + i); const f = fstr(d); dias.push({ f, i, p: ((S.salud || {})[f] || {}).pasos || 0, fut: d > f0 }); }
-  const max = Math.max(meta, ...dias.map(d => d.p));
-  const cuando = x.viejo ? (Math.round((f0 - fdate(x.f)) / 864e5) === 1 ? 'Ayer' : fcorta(x.f)) : 'Hoy' + (x.t ? ` · a las ${x.t}` : '');
-  return `<div class="sec"><span class="t2">Actividad</span><span class="mut xs">${cuando}</span></div>
-    <div class="card"><div class="row" style="gap:16px;align-items:center">${anillo(x.pasos, meta, 92, 9, 'var(--acc)', `<b>${Math.min(999, Math.round(x.pasos / meta * 100))}%</b><span>de ${miles(meta / 1000)}k</span>`)}
-      <div class="sp"><div class="kc-n" style="color:var(--txt)" data-cuenta>${miles(x.pasos)}</div><div class="mut xs" style="margin-bottom:10px">pasos</div>
-        <div class="row" style="gap:18px"><div><div class="t3">${x.kcal}<small class="mut xs"> kcal</small></div><div class="mut xs">${x.est ? 'aprox.' : 'activas'}</div></div><div><div class="t3">${String(x.km).replace('.', ',')}<small class="mut xs"> km</small></div><div class="mut xs">andados</div></div></div></div></div>
-      <div class="pasos-sem">${dias.map(d => `<div class="ps-d${d.f === hoy() ? ' hoy' : ''}${d.p >= meta ? ' ok' : ''}${d.fut ? ' fut' : ''}"><i style="height:${d.fut ? 4 : Math.max(4, Math.round(d.p / max * 44))}px"></i><span>${'LMXJVSD'[d.i]}</span></div>`).join('')}</div></div>`;
+  const x = saludHoy(), meta = META_PASOS(), f0 = hoy(), l0 = fdate(lunes(f0));
+  const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(l0); d.setDate(l0.getDate() + i); const f = fstr(d); return { f, i, p: x ? ((S.salud || {})[f] || {}).pasos || 0 : 0, fut: f > f0 }; });
+  const max = Math.max(meta, ...dias.map(d => d.p)), H = 40, bar = d => `<div class="ps-d${d.f === f0 ? ' hoy' : ''}${d.p >= meta ? ' ok' : ''}${d.fut || !d.p ? ' fut' : ''}"><i style="height:${d.fut || !d.p ? 4 : Math.max(4, Math.round(d.p / max * H))}px"></i><span>${'LMXJVSD'[d.i]}</span></div>`;
+  if (!x) return `<button class="card ini-w peq ini-pasos sin" id="iniSalud"><div class="ini-et lila">${ic('pasos', 16)}Pasos</div><div class="ini-sub">Conecta Salud del iPhone y verás aquí tus pasos.</div>
+    <span class="ini-conectar">Conectar ${ic('der', 14)}</span><div class="pasos-sem">${dias.map(bar).join('')}</div></button>`;
+  const con = dias.filter(d => !d.fut && d.p), media = con.length ? Math.round(con.reduce((a, d) => a + d.p, 0) / con.length) : 0;
+  const pie = x.viejo ? `<span>Último dato</span><b>${Math.round((fdate(f0) - fdate(x.f)) / 864e5) === 1 ? 'ayer' : fcorta(x.f)}</b>` : `<span>Hoy</span><b>${kg(x.km)} km · ${x.est ? '~' : ''}${x.kcal} kcal</b>`;
+  return `<section class="card ini-w peq ini-pasos"><div class="ini-et lila">${ic('pasos', 16)}Pasos</div>
+    <div class="ini-big ini-big-s">${media ? `<span data-cuenta>${miles(media)}</span>` : '–'}</div><div class="ini-sub">Media diaria · semana</div>
+    <div class="pasos-sem" style="--meta:${Math.round(meta / max * H)}px">${dias.map(bar).join('')}</div><div class="ini-pie">${pie}</div></section>`;
 }
 
 // Para el entrenador IA

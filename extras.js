@@ -259,12 +259,22 @@ function pendientesHoy() {
   if (confCopia() && Date.now() - ultimaCopia() > 3 * 864e5) add('copia', 'aviso', 'Copia de seguridad', 'Hace más de 3 días de la última copia en Drive', async () => { await hacerCopia(true); render(); });
   return l;
 }
+// Widget de Inicio: los 2 primeros avisos a la vista; la cabecera abre la hoja con todos (y su "Hoy no")
 function tarjetaPendientes() {
   const l = pendientesHoy(); if (!l.length) return '';
-  return `<div class="sec"><span class="t2">Pendiente</span><span class="pend-n">${l.length}</span></div><div class="card pend">${l.map(p => `<div class="pend-it"><button class="row sp" data-pend="${p.id}" style="text-align:left"><span class="icono" style="background:var(--acc-tint);color:var(--acc)">${ic(p.icono, 17)}</span><div class="sp"><div class="t4">${p.txt}</div><div class="mut xs">${p.sub}</div></div></button><button class="icono" data-pendx="${p.id}" aria-label="Hoy no" title="Ocultar hoy" style="width:30px;height:30px">${ic('x', 14)}</button></div>`).join('')}</div>`;
+  const fila = p => `<button class="pend-it" data-pend="${p.id}"><span class="pend-ic">${ic(p.icono, 17)}</span><span class="sp"><b>${p.txt}</b><span>${p.sub}</span></span></button>`;
+  return `<section class="card ini-w peq ini-pend"><div class="ini-et"><button class="ini-ver" id="pendTodo" aria-label="Ver todo lo pendiente">Pendiente<span class="pend-n">${l.length}</span>${ic('der', 14)}</button></div>
+    ${l.slice(0, 2).map(fila).join('')}${l.length > 2 ? `<button class="pend-mas" id="pendMas">Ver ${l.length - 2} más</button>` : ''}</section>`;
 }
-function cablearPendientes() {
-  const l = pendientesHoy();
-  $$('[data-pend]').forEach(b => b.onclick = () => { const p = l.find(x => x.id === b.dataset.pend); if (p) p.accion(); });
-  $$('[data-pendx]').forEach(b => b.onclick = () => { const f = hoy(); S.avisosOcultos = { [f]: [...((S.avisosOcultos || {})[f] || []), b.dataset.pendx] }; guardar(); render(); });
+function hojaPendientes() {
+  const l = pendientesHoy(); if (!l.length) { cerrarHoja(); return; }
+  hoja(`<div class="t2 hoja-t">Pendiente</div><div class="pend-l">${l.map(p => `<div class="pend-h"><button class="pend-it" data-pend="${p.id}"><span class="pend-ic">${ic(p.icono, 17)}</span><span class="sp"><b>${p.txt}</b><span>${p.sub}</span></span></button><button class="icono" data-pendx="${p.id}" aria-label="Hoy no: ${p.txt}" title="Ocultar hoy">${ic('x', 14)}</button></div>`).join('')}</div>
+    <p class="mut xs" style="margin-top:12px">Con la ✕ lo quitas solo por hoy.</p>`, null, sh => cablearPendientes(sh));
+}
+function cablearPendientes(raiz) {
+  const l = pendientesHoy(), r = raiz || $('#app');
+  // Desde la hoja: la acción abre su propia hoja en el sitio; si no abre ninguna (copia), la de Pendiente se cierra
+  $$('[data-pend]', r).forEach(b => b.onclick = () => { const p = l.find(x => x.id === b.dataset.pend); if (!p) return; const antes = hojaAbierta(); p.accion(); if (raiz && hojaAbierta() === antes) cerrarHoja(); });
+  $$('[data-pendx]', r).forEach(b => b.onclick = () => { const f = hoy(); S.avisosOcultos = { [f]: [...((S.avisosOcultos || {})[f] || []), b.dataset.pendx] }; guardar(); render(); if (raiz) hojaPendientes(); });
+  [$('#pendTodo'), $('#pendMas')].forEach(b => { if (b && !raiz) b.onclick = hojaPendientes; });
 }

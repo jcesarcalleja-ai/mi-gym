@@ -36,6 +36,8 @@ const IC = {
   archivo: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9.5 14.5L12 17l2.5-2.5"/>',
   reinicio: '<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/>',
   diana: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>',
+  pasos: '<path d="M7.5 3.5c1.7 0 2.6 2 2.6 4.3S9.3 13 7.5 13 4.8 10.2 4.8 7.8 5.8 3.5 7.5 3.5zM5.3 15.5h4.4v1.3a2.2 2.2 0 0 1-4.4 0zM16.5 7.5c1.7 0 2.7 2.4 2.7 4.7s-.9 4.8-2.7 4.8-2.6-2.4-2.6-4.8.9-4.7 2.6-4.7zM14.3 19h4.4v.3a2.2 2.2 0 0 1-4.4 0z"/>',
+  bascula: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M8.3 9.5a5.2 5.2 0 0 1 7.4 0L13.3 12"/>',
 };
 const ic = (n, s = 20, extra = '') => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${IC[n] || ''}</svg>`;
 
@@ -118,19 +120,20 @@ function pop(el, retardo = 0) {
 const retardoDe = el => { const c = el.closest('.cae'); return c ? (+c.style.getPropertyValue('--i') || 0) * 40 + 120 : 120; };
 // Datos que se llenan: anillos desde 0, barras desde la izquierda (60 ms entre ellas), pasos desde abajo, cifras que cuentan
 // y los iconos marcados con data-pop hacen pop. Sirve para cualquier raíz (una pantalla, una hoja, una tarjeta).
+// Un anillo o una cifra pueden pedir su duración (data-ms) y un retardo extra (data-d), p. ej. los anillos de Inicio.
 function llenar(root) {
   if (!root || reducido() || !root.animate) return;
   $$('.anillo circle[stroke-dasharray]', root).forEach(c => {
     const C = +c.getAttribute('stroke-dasharray'), v = +c.getAttribute('stroke-dashoffset');
     if (!(C > 0) || v >= C) return;
-    c.animate([{ strokeDashoffset: C + 'px' }, { strokeDashoffset: v + 'px' }], { duration: 600, delay: retardoDe(c), easing: E_OUT, fill: 'backwards' });
+    c.animate([{ strokeDashoffset: C + 'px' }, { strokeDashoffset: v + 'px' }], { duration: +c.dataset.ms || 600, delay: retardoDe(c) + (+c.dataset.d || 0), easing: E_OUT, fill: 'backwards' });
   });
   let k = 0;
   $$('.barra i, .prog i, .mo-b i', root).forEach(b => {
     b.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 600, delay: retardoDe(b) + Math.min(k++, 8) * 60, easing: E_OUT, fill: 'backwards' });
   });
   $$('.ps-d i', root).forEach((b, i) => b.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 600, delay: retardoDe(b) + i * 40, easing: E_OUT, fill: 'backwards' }));
-  $$('[data-cuenta]', root).forEach(el => contar(el, null, 600, retardoDe(el)));
+  $$('[data-cuenta]', root).forEach(el => contar(el, null, +el.dataset.ms || 600, retardoDe(el)));
   $$('[data-pop]', root).forEach((el, i) => pop(el, retardoDe(el) + 200 + i * 60));
 }
 // Entrada de una pantalla: fundido de #app y sus bloques en cascada (40 ms; del 9.º en adelante sin animar), y luego llenar().
