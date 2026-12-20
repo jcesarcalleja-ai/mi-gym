@@ -1457,3 +1457,32 @@ body.con-hoja #btit,html.chat-abierto #btit{opacity:0}
 .fpc-fechas .campo{height:44px;padding:0 32px 0 14px;font-size:var(--f5);font-weight:500;-webkit-appearance:none;appearance:none}
 .fpc-fechas i{position:absolute;right:12px;bottom:15px;display:grid;color:var(--sec);transform:rotate(90deg);pointer-events:none}
 .tabs.seg.fpc-pos button{height:44px}
+/* N4 · Voz en el chat: micro en el sitio de Enviar con el campo vacío, barra de escucha con onda y modo conversación */
+.ch-pie #chMic,.ch-pie #chX{display:none}
+.ch-pie:not(.con-texto) #chEnviar,.ch-pie.voz #chEnviar,.ch-pie.voz #chFoto{display:none}
+.ch-pie:not(.con-texto) #chMic,.ch-pie.voz #chMic,.ch-pie.voz #chX{display:grid}
+.ch-pie .ch-mic{--nivel:0;position:relative;width:48px;height:48px}
+.ch-mic::before{content:'';position:absolute;inset:-4px;border-radius:99px;border:2px solid var(--acc);opacity:0;transform:scale(calc(1 + var(--nivel) * .12));transition:transform 90ms linear,opacity var(--d-2)}
+.ch-mic.on::before{opacity:.6}
+.ch-mic.on{animation:mic-luz 1.6s ease-in-out infinite}
+@keyframes mic-luz{50%{box-shadow:0 0 0 10px rgba(212,242,74,.1),var(--acc-luz)}}
+.ch-pie textarea.previa{color:var(--sec)}
+.ch-voz{--nivel:0;display:none;position:relative;overflow:hidden;align-items:center;gap:12px;min-height:56px;padding:8px 12px 8px 16px;background:rgba(8,8,10,.92);border-top:1px solid var(--sep);max-width:640px;width:100%;margin:0 auto;flex:none;touch-action:pan-y}
+.ch-voz.on{display:flex;animation:fd .2s}
+.ch-voz.on+.ch-deshacer{border-top:0}
+.ch-voz-t{display:block;font-size:var(--f4);font-weight:600;line-height:1.3}
+.ch-voz-s{display:block;margin-top:1px;font-size:var(--f5);line-height:1.35;color:var(--sec)}
+.ch-voz-ic{flex:none;width:32px;height:32px;border-radius:99px;display:grid;place-items:center;background:var(--acc-tint);color:var(--acc)}
+.ch-voz .mini{flex:none;min-height:44px}
+.onda{flex:none;display:flex;align-items:center;justify-content:center;gap:3px;width:32px;height:32px}
+.onda i{width:3px;height:24px;border-radius:2px;background:var(--acc);transform:scaleY(calc(.18 + var(--nivel) * var(--k)));transition:transform 80ms linear}
+.onda i:nth-child(1){--k:.45} .onda i:nth-child(2){--k:.8} .onda i:nth-child(3){--k:1} .onda i:nth-child(4){--k:.7} .onda i:nth-child(5){--k:.4}
+.ch-voz.sinnivel .onda i{animation:onda 1.1s ease-in-out infinite}
+.ch-voz.sinnivel .onda i:nth-child(2),.ch-voz.sinnivel .onda i:nth-child(4){animation-delay:.18s}
+.ch-voz.sinnivel .onda i:nth-child(3){animation-delay:.36s}
+@keyframes onda{50%{transform:scaleY(.75)}}
+.ch-voz-barra{position:absolute;left:0;bottom:0;width:100%;height:2px;background:var(--acc);transform-origin:left;animation:voz-barra linear forwards}
+@keyframes voz-barra{from{transform:scaleX(0)}}
+#chConv.on{background:var(--acc-grad);box-shadow:var(--acc-luz);color:var(--on-acc)}
+#fab{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.voz-aj{margin-top:16px;padding-top:14px;border-top:1px solid var(--sep)}

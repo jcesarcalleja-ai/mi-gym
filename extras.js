@@ -294,7 +294,8 @@ function activarCodigo(txt) {
   if (!m) { toast('Ese código no parece correcto'); return false; }
   try {
     const conf = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((m[1].length + 3) % 4)));
-    if (!conf.u || !conf.k) throw 0;
+    if (conf.g) localStorage.setItem('migym.voz', conf.g); // el código también puede traer la clave de voz (Gemini)
+    if (!conf.u || !conf.k) { if (conf.g) { toast('Voz activada'); render(); return true; } throw 0; }
     localStorage.setItem('migym.copia', JSON.stringify(conf)); toast('Copia en Drive activada'); hacerCopia(true).then(() => render()); return true;
   } catch (e) { toast('Ese código no parece correcto'); return false; }
 }
