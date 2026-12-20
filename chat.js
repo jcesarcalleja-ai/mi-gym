@@ -556,7 +556,7 @@ async function escuchar() {
   if (voz || enviando || !qVoz()) return;
   callar();
   if (!lsVoz('migym.voz.ok')) { // la primera vez, qué va a pasar y por qué pedirá permiso
-    if (!await confirmar('Habla con tu entrenador', 'Toca el micro, habla y se manda solo cuando te callas. El iPhone te pedirá permiso para usar el micrófono: dale a Permitir. Solo escucha mientras ves la onda.', 'Activar micrófono', false)) return;
+    if (!await confirmar('Habla con tu entrenador', 'Toca el micro y habla tranquilo, puedes pararte a pensar: no se manda hasta que tocas Enviar. El iPhone te pedirá permiso para usar el micrófono: dale a Permitir. Solo escucha mientras ves la onda.', 'Activar micrófono', false)) return;
     lsVoz('migym.voz.ok', '1');
     if (voz || !qVoz()) return;
   }
@@ -592,12 +592,8 @@ async function abrirMicro(v) {
 function vigilar(v) {
   if (voz !== v || v.fase !== 'escucha') return;
   const ahora = Date.now();
-  if (ahora - v.inicio > 60000) return terminarVoz();
-  if (!(v.gem && v.an && v.ctx.state === 'running')) { // sin detección propia: manda el silencio de Web Speech
-    if (v.srTxt && ahora - v.ultSR > 1500) return terminarVoz();
-    if (!v.srTxt && !v.gem && ahora - v.inicio > 8000) return terminarVoz();
-    v.t0 = ahora; return;
-  }
+  if (ahora - v.inicio > 300000) return terminarVoz(); // 5 min como mucho por mensaje
+  if (!(v.gem && v.an && v.ctx.state === 'running')) { v.t0 = ahora; return; } // sin detección propia: solo espera a que toque Enviar
   v.vad = true;
   const b = v.buf || (v.buf = new Float32Array(v.an.fftSize)); v.an.getFloatTimeDomainData(b);
   let s = 0; for (let i = 0; i < b.length; i++) s += b[i] * b[i];
@@ -613,8 +609,7 @@ function vigilar(v) {
   const hablaAhora = v.hablo && ahora - v.ultVoz < 400;
   v.puerta.gain.setTargetAtTime(hablaAhora ? 1 : 0.25, v.ctx.currentTime, 0.08); // puerta suave: baja la música entre frases
   if (!reducido()) { const n = Math.min(1, Math.max(0, (rms - v.ruido) / (umbral * 1.5))).toFixed(2), bar = $('#chVoz'), mic = $('#chMic'); if (bar) bar.style.setProperty('--nivel', n); if (mic) mic.style.setProperty('--nivel', n); }
-  if (v.hablo && ahora - v.ultVoz > 1200) return terminarVoz();
-  if (!v.hablo && !v.srTxt && t > 8000) return terminarVoz();
+  // Nunca se manda solo: las pausas para pensar no cortan. Se manda al tocar Enviar.
 }
 function iniciarSR(v) {
   let r; try { r = new (SRVoz())(); } catch (e) { return; }
@@ -629,10 +624,11 @@ function iniciarSR(v) {
     if (voz !== v) return; v.rec = null;
     if (v.gem) return; // la grabación sigue: transcribe Gemini
     if (e.error === 'not-allowed') { cerrarVoz(true); micBloqueado(); }
-    else if (e.error === 'no-speech' || e.error === 'aborted') terminarVoz();
+    else if (e.error === 'no-speech' || e.error === 'aborted') return; // silencio: sigue escuchando (onend lo vuelve a arrancar)
     else { cerrarVoz(true); dictado('El reconocimiento de voz no está disponible aquí'); } // service-not-allowed, network, audio-capture
   };
-  r.onend = () => { if (voz === v && !v.gem && v.fase === 'escucha') terminarVoz(); };
+  // El iPhone corta el reconocimiento tras un silencio: se vuelve a arrancar y se conserva lo ya dicho
+  r.onend = () => { if (voz !== v || v.fase !== 'escucha') return; v.base = [v.base, v.srTxt].filter(Boolean).join(' '); v.srTxt = ''; v.rec = null; iniciarSR(v); };
   try { r.start(); v.rec = r; } catch (e) {}
 }
 const pararGrabacion = v => new Promise(ok => {
@@ -668,8 +664,8 @@ async function terminarVoz() {
   if (!txt) { ponerTexto(v.base); avisoVoz('No te he oído. Toca el micro y habla más cerca.'); return; }
   ponerTexto([v.base, txt].filter(Boolean).join(' '));
   if (v.editar) return cerrarVoz(); // tocó el texto: se queda para corregirlo
-  v.fase = 'envio'; v.nota = nota; v.dur = nota ? 2500 : 1500; pintarVoz();
-  v.tEnvio = setTimeout(() => mandarVoz(v), v.dur);
+  if (nota) toast(nota);
+  mandarVoz(v); // ha tocado Enviar: se manda ya
 }
 function mandarVoz(v) { if (voz !== v) return; const t = qVoz().value; cerrarVoz(); porVozPend = true; enviarChat(t); }
 function cerrarVoz(restaurar) {
@@ -703,10 +699,10 @@ function pintarVoz() {
   mic.setAttribute('aria-label', f === 'escucha' ? 'Terminar y enviar' : f === 'envio' ? 'Enviar ya' : 'Hablar');
   const onda = '<span class="onda" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>', ico = n => `<span class="ch-voz-ic">${ic(n, 18)}</span>`;
   const linea = (i, t, sub, extra = '') => `${i}<span class="sp"><span class="ch-voz-t">${t}</span>${sub ? `<span class="ch-voz-s">${sub}</span>` : ''}</span>${extra}`;
-  b.innerHTML = !f ? '' : f === 'escucha' ? linea(onda, 'Te escucho…', 'Cuando te calles, se manda solo')
+  b.innerHTML = !f ? '' : f === 'escucha' ? linea(onda, 'Te escucho…', 'Tómate tu tiempo. Toca Enviar cuando acabes')
     : f === 'texto' ? linea(onda, 'Pasando a texto…', '')
     : f === 'envio' ? linea(ico('enviar'), 'Enviando…', esc(v.nota ? v.nota : 'Toca el texto para corregirlo'), `<i class="ch-voz-barra" style="animation-duration:${v.dur}ms"></i>`)
-    : f === 'dictado' ? linea(ico('mic'), 'Toca el micrófono del teclado para dictar', esc((v.nota ? v.nota + '. ' : '') + 'Se manda solo al cerrar el teclado'))
+    : f === 'dictado' ? linea(ico('mic'), 'Toca el micrófono del teclado para dictar', esc((v.nota ? v.nota + '. ' : '') + 'Luego toca Enviar'))
     : f === 'aviso' ? linea(ico('mic'), esc(v.txt), '')
     : linea(ico('altavoz'), 'Leyendo la respuesta', '', '<button class="mini" id="chCallar">Parar</button>');
   const c = $('#chCallar', b); if (c) c.onclick = callar;
@@ -769,11 +765,7 @@ function montarVoz(p) {
   // Tocar el texto: deja de escuchar (o no manda) y se queda para corregirlo
   q.addEventListener('focus', () => { const v = voz; if (!v || v.fase === 'dictado' || v.fase === 'aviso') return; if (v.fase === 'envio') return cerrarVoz(); v.editar = true; if (v.fase === 'escucha') terminarVoz(); });
   q.addEventListener('input', () => { if (voz && voz.fase === 'dictado') voz.tCambio = Date.now(); q.classList.remove('previa'); actualizarMic(); });
-  q.addEventListener('blur', () => { // dictado: al cerrar el teclado, tras 1,5 s sin cambios, se manda
-    const v = voz; if (!v || v.fase !== 'dictado') return;
-    if (!q.value.trim() || q.value === v.base) return cerrarVoz();
-    setTimeout(() => { if (voz !== v || document.activeElement === q) return; v.fase = 'envio'; v.dur = 1500; pintarVoz(); v.tEnvio = setTimeout(() => mandarVoz(v), v.dur); }, Math.max(0, 1500 - (Date.now() - v.tCambio)));
-  });
+  q.addEventListener('blur', () => { const v = voz; if (v && v.fase === 'dictado') cerrarVoz(); }); // dictado: el texto se queda; se manda con Enviar
   // Deslizar a la izquierda sobre la barra cancela
   const bar = $('#chVoz', p); let x0 = null;
   bar.addEventListener('pointerdown', e => { x0 = e.clientX; });
