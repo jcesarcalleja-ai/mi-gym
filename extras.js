@@ -152,19 +152,23 @@ function seccionFotos() {
   const fs = fechasFotos();
   return `<div class="card fp-w" id="fpLista">${etiquetaWidget('var(--txt)', 'camara', 'Fotos de progreso', `<button class="mini${fs.length ? '' : ' toca'}" id="fpAdd">${ic('camara', 14)}Añadir</button>`)}
     ${fs.length ? `${fs.slice(0, 6).map(f => `<div class="fp-dia"><div class="row xs mut" style="margin-bottom:6px"><span class="sp">${fcorta(f)}</span><button class="enlace" data-fpver="${f}">Ver</button></div><div class="fp-fila">${TIPOS_FOTO.map(([t]) => { const x = (S.fotosProgreso || []).find(y => y.f === f && y.t === t); return x ? `<img data-fpid="${x.id}" alt="">` : '<span></span>'; }).join('')}</div></div>`).join('')}
-      ${fs.length > 1 ? `<button class="btn" id="fpComp" style="margin-top:12px">Comparar primera y última</button>` : ''}`
-      : `<div class="fp-fila fp-vacia">${TIPOS_FOTO.map(([, n]) => `<span>${ic('camara', 18)}${n}</span>`).join('')}</div><div class="ws" style="margin-top:10px">Cada 4 semanas, junto a la prueba de composición. Se quedan solo en tu móvil.</div>`}</div>`;
+      ${fs.length > 1 ? `<button class="btn" id="fpComp" style="margin-top:12px">${ic('galeria', 18)}Comparar antes y después</button>` : ''}`
+      : `<div class="fp-fila fp-vacia">${TIPOS_FOTO.map(([, n]) => `<span>${ic('camara', 18)}${n}</span>`).join('')}</div><div class="ws" style="margin-top:10px">Una vez al mes: Inicio te avisa cuando toque. Se quedan solo en tu móvil.</div>`}</div>`;
 }
 async function cargarMiniaturas(raiz) { for (const im of $$('img[data-fpid]', raiz || document)) { try { const v = await idb.get(im.dataset.fpid); if (v) im.src = v; } catch (e) {} } }
 function cablearFotos(luego) {
   const a = $('#fpAdd'); if (a) a.onclick = () => anadirFotos(luego);
-  $$('[data-fpver]').forEach(b => b.onclick = () => verFotos([b.dataset.fpver]));
-  const c = $('#fpComp'); if (c) c.onclick = () => { const fs = fechasFotos(); verFotos([fs[fs.length - 1], fs[0]]); };
+  $$('[data-fpver]').forEach(b => b.onclick = () => verFotos(b.dataset.fpver));
+  const c = $('#fpComp'); if (c) c.onclick = () => compararFotos();
   cargarMiniaturas();
 }
-function anadirFotos(luego) {
+// Cada cuántos días toca foto de progreso (aviso en Pendiente de Inicio)
+const DIAS_FOTO = 30;
+const CONSEJO_FOTO = 'Misma luz, mismo sitio y misma postura cada vez (mejor por la mañana, en ayunas): así se nota de verdad el cambio.';
+// abrir: abre a la vez la cámara para la de frente (viene de un toque, así que Safari lo deja)
+function anadirFotos(luego, abrir) {
   const nuevas = {};
-  hoja(`<div class="t2" style="margin-bottom:4px">Fotos de progreso</div><p class="mut sm" style="margin-bottom:14px">Misma luz, mismo sitio y misma postura cada vez: así se nota de verdad el cambio.</p>
+  hoja(`<div class="t2" style="margin-bottom:4px">Fotos de progreso</div><p class="mut sm" style="margin-bottom:14px">${CONSEJO_FOTO}</p>
     <div class="fp-fila grande">${TIPOS_FOTO.map(([t, n]) => `<label class="fp-hueco" data-t="${t}">${ic('camara', 22)}<span>${n}</span><input type="file" accept="image/*" hidden></label>`).join('')}</div>
     <button class="btn pri" id="fpOk" style="margin-top:14px" disabled>Guardar fotos</button>`, luego, sh => {
     $$('.fp-hueco', sh).forEach(l => { const inp = $('input', l); inp.onchange = async () => { if (!inp.files[0]) return; const d = await fotoGrande(inp.files[0]); nuevas[l.dataset.t] = d; l.style.backgroundImage = `url(${d})`; l.classList.add('lleno'); $('#fpOk', sh).disabled = false; }; });
@@ -173,15 +177,74 @@ function anadirFotos(luego) {
       for (const [t, d] of Object.entries(nuevas)) { const id = 'fp' + Date.now() + t; await idb.put(id, d); S.fotosProgreso.push({ id, f: hoy(), t }); }
       guardar(); cerrarHoja(); toast('Fotos guardadas');
     };
+    if (abrir) $('.fp-hueco input', sh).click();
   });
 }
-function verFotos(fechas) {
-  hoja(`<div class="t2" style="margin-bottom:12px">${fechas.length > 1 ? 'Antes y ahora' : fcorta(fechas[0])}</div>
-    ${TIPOS_FOTO.map(([t, n]) => { const xs = fechas.map(f => (S.fotosProgreso || []).find(y => y.f === f && y.t === t)); if (!xs.some(Boolean)) return '';
-      return `<div class="xs mut" style="margin:10px 0 6px">${n}</div><div class="fp-comp" style="grid-template-columns:repeat(${fechas.length},1fr)">${xs.map((x, i) => `<div>${x ? `<img data-fpid="${x.id}" alt="">` : '<span></span>'}<div class="xs t-ter" style="text-align:center;margin-top:4px">${fcorta(fechas[i])}</div></div>`).join('')}</div>`; }).join('')}
-    ${fechas.length === 1 ? `<button class="btn sec2" id="fpBorra" style="margin-top:14px;color:var(--mal)">Borrar las fotos de este día</button>` : ''}`, () => render(), sh => {
+function verFotos(f) {
+  hoja(`<div class="t2" style="margin-bottom:12px">${fcorta(f)}</div>
+    ${TIPOS_FOTO.map(([t, n]) => { const x = (S.fotosProgreso || []).find(y => y.f === f && y.t === t); if (!x) return '';
+      return `<div class="xs mut" style="margin:10px 0 6px">${n}</div><div class="fp-comp"><img data-fpid="${x.id}" alt="${n}, ${fcorta(f)}"></div>`; }).join('')}
+    <button class="btn sec2" id="fpBorra" style="margin-top:14px;color:var(--mal)">Borrar las fotos de este día</button>`, () => render(), sh => {
     cargarMiniaturas(sh);
-    const b = $('#fpBorra', sh); if (b) b.onclick = async () => { if (!await confirmar('¿Borrar estas fotos?')) return; for (const x of (S.fotosProgreso || []).filter(y => y.f === fechas[0])) await idb.del(x.id).catch(() => {}); S.fotosProgreso = S.fotosProgreso.filter(y => y.f !== fechas[0]); guardar(); cerrarHoja(); };
+    $('#fpBorra', sh).onclick = async () => { if (!await confirmar('¿Borrar estas fotos?')) return; for (const x of (S.fotosProgreso || []).filter(y => y.f === f)) await idb.del(x.id).catch(() => {}); S.fotosProgreso = S.fotosProgreso.filter(y => y.f !== f); guardar(); cerrarHoja(); };
+  });
+}
+
+// ---------- Comparador antes / después ----------
+// Las dos fotos de la misma postura, una encima de otra: a la izquierda de la raya se ve "antes" y a la derecha "después".
+// La raya se arrastra con el dedo (pointer events, un repintado por fotograma) o con las flechas del teclado (role="slider").
+// El peso de cada lado es el pesaje de ese día o, si no hubo, el más cercano a 3 días como mucho.
+function pesoDelDia(f) {
+  const t = +fdate(f), cerca = pesosTodos().map(x => ({ ...x, d: Math.abs(+fdate(x.f) - t) / 864e5 })).filter(x => x.d <= 3).sort((a, b) => a.d - b.d)[0];
+  return cerca ? cerca.kg : null;
+}
+const rotuloFoto = f => { const p = pesoDelDia(f); return `${fcorta(f)}${p != null ? ` · ${kg(p)} kg` : ''}`; };
+function compararFotos() {
+  const fs = fechasFotos().slice().reverse(); if (fs.length < 2) return;
+  const fp = S.fotosProgreso || [], foto = (f, t) => fp.find(y => y.f === f && y.t === t);
+  let antes = fs[0], despues = fs[fs.length - 1], pos = 50;
+  // Postura: la primera que tienen las dos fechas (si no, la primera que tenga alguna)
+  const posturaDe = () => (TIPOS_FOTO.find(([t]) => foto(antes, t) && foto(despues, t)) || TIPOS_FOTO.find(([t]) => foto(antes, t) || foto(despues, t)) || TIPOS_FOTO[0])[0];
+  let t = posturaDe();
+  const opciones = sel => fs.map(f => `<option value="${f}"${f === sel ? ' selected' : ''}>${DIAS[fdate(f).getDay()].slice(0, 3)} ${fcorta(f)}</option>`).join('');
+  const lado = (f, cls) => { const x = foto(f, t); return x ? `<img class="fpc-img ${cls}" data-fpid="${x.id}" alt="${cls === 'a' ? 'Antes' : 'Después'}: ${fbonita(f)}" draggable="false">`
+    : `<div class="fpc-img ${cls} fpc-falta"><span>${ic('camara', 22)}Sin foto de ${TIPOS_FOTO.find(z => z[0] === t)[1].toLowerCase()}<br>el ${fcorta(f)}</span></div>`; };
+  const resumen = () => { const d = Math.round((fdate(despues) - fdate(antes)) / 864e5), pa = pesoDelDia(antes), pd = pesoDelDia(despues), dk = pa != null && pd != null ? Math.round((pd - pa) * 10) / 10 : null;
+    return `${Math.abs(d)} ${Math.abs(d) === 1 ? 'día' : 'días'} entre las dos${dk != null ? ` · ${dk === 0 ? 'mismo peso' : `${dk > 0 ? '+' : '−'}${kg(Math.abs(dk))} kg`}` : ''}`; };
+  hoja(`<div class="eyebrow">Fotos de progreso</div><div class="t2 hoja-t" style="margin-top:2px">Antes y después</div>
+    <div class="tabs seg fpc-pos" role="group" aria-label="Postura"></div>
+    <div class="fpc" id="fpc"></div>
+    <div class="fpc-res mut xs" id="fpcRes" aria-live="polite"></div>
+    <div class="fpc-fechas"><label><span>Antes</span><select class="campo" id="fpcA" aria-label="Fecha de antes">${opciones(antes)}</select><i>${ic('der', 14)}</i></label>
+      <label><span>Después</span><select class="campo" id="fpcD" aria-label="Fecha de después">${opciones(despues)}</select><i>${ic('der', 14)}</i></label></div>`, () => render(), sh => {
+    sh.classList.add('fpc-hoja');
+    // Que el gesto de la raya no mueva la hoja (deslizar para cerrar) ni la página
+    ['touchstart', 'touchmove'].forEach(ev => $('#fpc', sh).addEventListener(ev, e => e.stopPropagation(), { passive: true }));
+    const pinta = () => {
+      $('.fpc-pos', sh).innerHTML = TIPOS_FOTO.map(([k, n]) => `<button class="${k === t ? 'on' : ''}" data-fpt="${k}" aria-pressed="${k === t}"${foto(antes, k) || foto(despues, k) ? '' : ' disabled'}>${n}</button>`).join('');
+      $('#fpc', sh).innerHTML = `${lado(antes, 'a')}<div class="fpc-arriba">${lado(despues, 'd')}</div>
+        <span class="fpc-et a">${rotuloFoto(antes)}</span><span class="fpc-et d">${rotuloFoto(despues)}</span>
+        <div class="fpc-raya"><span class="fpc-asa" role="slider" tabindex="0" aria-label="Deslizador antes y después" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pos)}" aria-valuetext="${Math.round(pos)} % de antes">${ic('izq', 16)}${ic('der', 16)}</span></div>`;
+      $('#fpcRes', sh).textContent = resumen();
+      $('#fpc', sh).style.setProperty('--x', pos + '%');
+      $$('[data-fpt]', sh).forEach(b => b.onclick = () => { t = b.dataset.fpt; pinta(); });
+      cargarMiniaturas(sh); cablearRaya();
+    };
+    // Arrastre: se guarda la última posición y se pinta una vez por fotograma
+    const cablearRaya = () => {
+      const caja = $('#fpc', sh), asa = $('.fpc-asa', sh); let pend = false, arrastra = false;
+      const poner = v => { pos = Math.max(0, Math.min(100, v)); asa.setAttribute('aria-valuenow', Math.round(pos)); asa.setAttribute('aria-valuetext', `${Math.round(pos)} % de antes`);
+        if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; caja.style.setProperty('--x', pos + '%'); }); };
+      const desdeX = x => { const r = caja.getBoundingClientRect(); poner((x - r.left) / r.width * 100); };
+      caja.onpointerdown = e => { arrastra = true; caja.setPointerCapture(e.pointerId); caja.classList.add('mueve'); desdeX(e.clientX); };
+      caja.onpointermove = e => { if (arrastra) desdeX(e.clientX); };
+      caja.onpointerup = caja.onpointercancel = () => { arrastra = false; caja.classList.remove('mueve'); };
+      asa.onkeydown = e => { const d = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -25, PageUp: 25 }[e.key];
+        if (d != null) poner(pos + d); else if (e.key === 'Home') poner(0); else if (e.key === 'End') poner(100); else return; e.preventDefault(); };
+    };
+    $('#fpcA', sh).onchange = e => { antes = e.target.value; if (!foto(antes, t) && !foto(despues, t)) t = posturaDe(); pinta(); };
+    $('#fpcD', sh).onchange = e => { despues = e.target.value; if (!foto(antes, t) && !foto(despues, t)) t = posturaDe(); pinta(); };
+    pinta();
   });
 }
 
@@ -248,7 +311,7 @@ function pendientesHoy() {
   const add = (id, icono, txt, sub, accion) => { if (!ocult.includes(id)) l.push({ id, icono, txt, sub, accion }); };
   if (tocaPrueba()) add('prueba', 'grafica', 'Prueba de composición', ultimaPrueba() ? `Toca repetirla (hace ${diasDesdePrueba()} días)` : 'Pídela en el gym: báscula de bioimpedancia', () => nuevaPrueba(render));
   const ff = fechasFotos()[0], dFotos = ff ? Math.floor((fdate(f) - fdate(ff)) / 864e5) : null;
-  if (dFotos === null || dFotos >= perfil().cadaSemanas * 7) add('fotos', 'camara', 'Fotos de progreso', dFotos === null ? 'Frente, perfil y espalda para ver tu cambio' : `Las últimas son de hace ${dFotos} días`, () => anadirFotos(render));
+  if (dFotos === null || dFotos >= DIAS_FOTO) add('fotos', 'camara', 'Toca foto de progreso', dFotos === null ? 'Misma luz y mismo sitio' : `Hace ${dFotos} días · misma luz y sitio`, () => anadirFotos(render, true));
   const ps = pesosTodos(), pu = ps[ps.length - 1], dPeso = pu ? Math.floor((fdate(f) - fdate(pu.f)) / 864e5) : null;
   const dCint = diasCintura(); if (dCint === null || dCint >= 7) add('cintura', 'regla', 'Medir la cintura', dCint === null ? 'Una vez por semana: la pista de la tripa' : `Última medida hace ${dCint} días`, () => apuntarCintura(render));
   if (dPeso === null || dPeso >= 3) add('peso', 'cuerpo', 'Pesarte', dPeso === null ? 'Apúntalo 2-3 veces por semana' : `Último pesaje hace ${dPeso} días`, () => apuntarPeso(render));

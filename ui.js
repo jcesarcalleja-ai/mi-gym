@@ -135,7 +135,7 @@ function llenar(root) {
   $$('.barra i, .prog i, .mo-b i', root).forEach(b => {
     b.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 600, delay: retardoDe(b) + Math.min(k++, 8) * 60, easing: E_OUT, fill: 'backwards' });
   });
-  $$('.ps-d i', root).forEach((b, i) => b.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 600, delay: retardoDe(b) + i * 40, easing: E_OUT, fill: 'backwards' }));
+  $$('.ps-d i, .sue-d i', root).forEach((b, i) => b.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 600, delay: retardoDe(b) + i * 40, easing: E_OUT, fill: 'backwards' }));
   $$('[data-cuenta]', root).forEach(el => contar(el, null, +el.dataset.ms || 600, retardoDe(el)));
   $$('[data-pop]', root).forEach((el, i) => pop(el, retardoDe(el) + 200 + i * 60));
 }
