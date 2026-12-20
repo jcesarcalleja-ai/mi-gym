@@ -1,6 +1,6 @@
 // Catálogo sacado del vídeo de la app del gimnasio: solo máquinas, poleas y multipower de torso.
 // Generado desde catalogo.tsv. inc = incremento de peso (kg). ori = peso orientativo para 8 reps (discos y multipower: total de discos SIN la barra), ajustado a 1,88 m y 83 kg. aj = ajuste sugerido de la máquina.
-// video = YouTube corto de técnica en español; vv = vertical (Short).
+// video = YouTube corto de técnica con la misma máquina, agarre y trayectoria que la del gimnasio (en español si lo hay; si no, otro idioma con el gesto claro); vv = vertical (Short).
 const VERSION_RUTINA = 14;
 const CATALOGO = [
 {
@@ -11,7 +11,7 @@ const CATALOGO = [
 "inc": 1.0,
 "img": "pecho_egym.jpg",
 "ori": 45.0,
-"video": "d-gwsl5BlMQ",
+"video": "a5WPG83JRKo",
 "vv": false,
 "aj": "Asiento: agarres a mitad del pecho"
 },
@@ -57,8 +57,8 @@ const CATALOGO = [
 "inc": 5,
 "img": "pecho_plate.jpg",
 "ori": 45.0,
-"video": "iOP8y1tsvdM",
-"vv": true
+"video": "Rdsw0fSpUxE",
+"vv": false
 },
 {
 "id": "pecho_cerrado",
@@ -68,8 +68,8 @@ const CATALOGO = [
 "inc": 5,
 "img": "pecho_cerrado.jpg",
 "ori": 32.5,
-"video": "02LN7Ccu6RU",
-"vv": true
+"video": "dVorG1bihHc",
+"vv": false
 },
 {
 "id": "pecho_alt",
@@ -79,8 +79,8 @@ const CATALOGO = [
 "inc": 5,
 "img": "pecho_alt.jpg",
 "ori": 45.0,
-"video": "Lbqu3Qt9-Kg",
-"vv": true
+"video": "kPi1grOKflU",
+"vv": false
 },
 {
 "id": "banca_mp",
@@ -102,8 +102,8 @@ const CATALOGO = [
 "inc": 5,
 "img": "inclinado_mp.jpg",
 "ori": 30,
-"video": "mUz3jOGyN_c",
-"vv": true,
+"video": "A5vMs_-XfHA",
+"vv": false,
 "aj": "Banco a 30° (2ª-3ª muesca desde plano)"
 },
 {
@@ -138,8 +138,8 @@ const CATALOGO = [
 "inc": 1.0,
 "img": "mariposa_egym.jpg",
 "ori": 37.5,
-"video": "ZQC6fsWBGcY",
-"vv": true
+"video": "le2MO-u6Kok",
+"vv": false
 },
 {
 "id": "cruce_alta",
@@ -227,8 +227,8 @@ const CATALOGO = [
 "inc": 1.0,
 "img": "jalon_egym.jpg",
 "ori": 50.0,
-"video": "W2x6zP9k7SM",
-"vv": true
+"video": "4HmLoc_PDtM",
+"vv": false
 },
 {
 "id": "jalon_uni",
@@ -249,8 +249,8 @@ const CATALOGO = [
 "inc": 2.5,
 "img": "jalon_uni_maq.jpg",
 "ori": 27.5,
-"video": "XiBlVI1Cm6s",
-"vv": true
+"video": "w0q_N4Tbw-U",
+"vv": false
 },
 {
 "id": "dominadas_asist",
@@ -360,7 +360,7 @@ const CATALOGO = [
 "inc": 1.0,
 "img": "remo_egym.jpg",
 "ori": 50.0,
-"video": "VWyhefUKTp4",
+"video": "OmvBs0jUSmk",
 "vv": false
 },
 {
@@ -404,8 +404,8 @@ const CATALOGO = [
 "inc": 1.0,
 "img": "hombro_egym.jpg",
 "ori": 32.5,
-"video": "3WJHE7FsVGc",
-"vv": true
+"video": "5Dmu9MNAIFE",
+"vv": false
 },
 {
 "id": "hombro_plate",
@@ -439,8 +439,8 @@ const CATALOGO = [
 "inc": 2.5,
 "img": "lateral_maq.jpg",
 "ori": 22.5,
-"video": "x86Ei__uhIo",
-"vv": true,
+"video": "aKDYtQbCKWY",
+"vv": false,
 "aj": "Asiento: hombros alineados con el eje de giro"
 },
 {
@@ -473,8 +473,8 @@ const CATALOGO = [
 "inc": 1.0,
 "img": "pajaro_egym.jpg",
 "ori": 27.5,
-"video": "fVsMvzjwUvg",
-"vv": true
+"video": "xDy82bLKG4g",
+"vv": false
 },
 {
 "id": "facepull",
@@ -517,8 +517,8 @@ const CATALOGO = [
 "inc": 5,
 "img": "menton_mp.jpg",
 "ori": 20,
-"video": "kFEahSr6yWc",
-"vv": true
+"video": "ElMFjjUslUI",
+"vv": false
 },
 {
 "id": "frontal_polea",
@@ -539,8 +539,8 @@ const CATALOGO = [
 "inc": 1.0,
 "img": "curl_egym.jpg",
 "ori": 22.5,
-"video": "rQBUFxeAVZI",
-"vv": true
+"video": "kzBKgFoc7G8",
+"vv": false
 },
 {
 "id": "curl_maq",
@@ -628,8 +628,8 @@ const CATALOGO = [
 "inc": 2.5,
 "img": "curl_freemo.jpg",
 "ori": 17.5,
-"video": "vDnOrc_bZKM",
-"vv": true
+"video": "KFiHTRWIvSY",
+"vv": false
 },
 {
 "id": "triceps_egym",
@@ -639,7 +639,7 @@ const CATALOGO = [
 "inc": 1.0,
 "img": "triceps_egym.jpg",
 "ori": 32.5,
-"video": "-tnYdPDikMw",
+"video": "kx7vFiZUaG8",
 "vv": false
 },
 {
@@ -650,8 +650,8 @@ const CATALOGO = [
 "inc": 2.5,
 "img": "triceps_maq.jpg",
 "ori": 32.5,
-"video": "4W31U8tTVAg",
-"vv": false,
+"video": "SfG5hJBMGLo",
+"vv": true,
 "aj": "Asiento: agarres a la altura de las costillas bajas"
 },
 {
@@ -673,8 +673,8 @@ const CATALOGO = [
 "inc": 2.5,
 "img": "frances_polea.jpg",
 "ori": 20.0,
-"video": "eFuMilqY3Kw",
-"vv": true
+"video": "cq4DX0WV0BQ",
+"vv": false
 },
 {
 "id": "triceps_uni",
@@ -684,8 +684,8 @@ const CATALOGO = [
 "inc": 1.25,
 "img": "triceps_uni.jpg",
 "ori": 7.5,
-"video": "me9suJxPrRY",
-"vv": true
+"video": "UZNYR5xUYQY",
+"vv": false
 },
 {
 "id": "frances_maq",
@@ -695,8 +695,8 @@ const CATALOGO = [
 "inc": 2.5,
 "img": "frances_maq.jpg",
 "ori": 27.5,
-"video": "SfG5hJBMGLo",
-"vv": true
+"video": "Bx8ga1BLHLE",
+"vv": false
 },
 {
 "id": "triceps_sentado",
@@ -706,8 +706,8 @@ const CATALOGO = [
 "inc": 2.5,
 "img": "triceps_sentado.jpg",
 "ori": 22.5,
-"video": "lc3x6Y0AVpQ",
-"vv": true
+"video": "um2qs_N_uT8",
+"vv": false
 },
 {
 "id": "abs_egym",
@@ -717,8 +717,8 @@ const CATALOGO = [
 "inc": 1.0,
 "img": "abs_egym.jpg",
 "ori": 32.5,
-"video": "l98-SYsMO0s",
-"vv": true
+"video": "ibW3x_8D-Ag",
+"vv": false
 },
 {
 "id": "abs_maq",
@@ -761,8 +761,8 @@ const CATALOGO = [
 "inc": 2.5,
 "img": "oblicuos_polea.jpg",
 "ori": 17.5,
-"video": "kx287weiot8",
-"vv": true
+"video": "6RGEGEq1WhY",
+"vv": false
 },
 {
 "id": "rotador_egym",
@@ -772,8 +772,8 @@ const CATALOGO = [
 "inc": 1.0,
 "img": "rotador_egym.jpg",
 "ori": 27.5,
-"video": "DBhhZ9oyb5A",
-"vv": true
+"video": "nInnBBBp4BE",
+"vv": false
 },
 {
 "id": "rotacion_polea",
@@ -783,8 +783,8 @@ const CATALOGO = [
 "inc": 2.5,
 "img": "rotacion_polea.jpg",
 "ori": 17.5,
-"video": "KHVk3mGld4g",
-"vv": true
+"video": "EnbdYUgSTHQ",
+"vv": false
 }
 ];
 // s = series, r = [mín, máx] reps, d = descanso (s). Todo a 6-8 reps (objetivo 8), petición del usuario.
