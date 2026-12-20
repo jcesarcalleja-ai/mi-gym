@@ -1390,3 +1390,11 @@ body.con-hoja #btit,html.chat-abierto #btit{opacity:0}
 .corr-ok{flex:none;width:44px;height:44px;border-radius:50%;background:var(--acc-grad);color:var(--on-acc);display:grid;place-items:center;box-shadow:var(--acc-luz);transition:opacity var(--d-2) var(--e-out),transform var(--d-1) var(--e-out)}
 .corr-ok:disabled{opacity:.35;box-shadow:none}
 .corr-ok:active{transform:scale(.94)}
+
+/* N1 · Aviso al acabar el descanso (avisos.js): propuesta, una sola vez, bajo la tarjeta del descanso */
+.avd-oferta{display:flex;gap:12px;align-items:flex-start;margin-top:10px;padding:14px 14px 14px 12px;border-radius:var(--r-l);background:var(--card);box-shadow:var(--card-borde)}
+.avd-ic{flex:none;width:40px;height:40px;border-radius:14px;display:grid;place-items:center;background:var(--acc-tint);color:var(--acc)}
+.avd-t{font-size:var(--f4);font-weight:600;line-height:1.3}
+.avd-x{margin-top:2px;font-size:var(--f5);line-height:1.35;color:var(--sec)}
+.avd-bs{display:flex;gap:8px;margin-top:12px}
+.avd-bs .mini{height:40px;padding:0 18px;font-weight:600}

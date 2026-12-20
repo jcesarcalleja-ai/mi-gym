@@ -792,13 +792,14 @@ function descansoHTML() {
   if (!tEnd) return `<section class="desc quieto">${reloj}<div class="desc-d"><div class="t-et">Ahora: ${que}</div><div class="t-luego"><b>${sig.txt}</b></div>
     <div class="desc-pista">${ic('reloj', 14)}<span>Empieza al marcar ✓</span></div></div></section>`;
   return `<section class="desc timer ${fin ? 'fin' : ''}" role="timer" aria-label="Descanso">${reloj}<div class="desc-d"><div class="t-et" id="tl">${fin ? (sig ? `¡Serie ${sig.n}!` : '¡Siguiente serie!') : sig ? `Siguiente: ${que}` : 'Descanso'}</div><div class="t-luego" id="tLuego">${sig ? `<b>${sig.txt}</b>` : ''}</div>
-    <div class="desc-bs"><button id="tMenos" aria-label="Quitar 15 segundos">−15 s</button><button id="tMas" aria-label="Sumar 15 segundos">+15 s</button><button id="tx" aria-label="Saltar el descanso">${icl(IC_SALTAR, 15)}Ya</button></div></div></section>`;
+    <div class="desc-bs"><button id="tMenos" aria-label="Quitar 15 segundos">−15 s</button><button id="tMas" aria-label="Sumar 15 segundos">+15 s</button><button id="tx" aria-label="Saltar el descanso">${icl(IC_SALTAR, 15)}Ya</button></div></div></section>${ofertaAvisos()}`;
 }
 function pintarDescanso() {
   const s = $('#descSlot'); if (!s) return;
   s.innerHTML = descansoHTML();
   const t = $('.timer', s);
   if (t) { $('#tMenos', t).onclick = () => moverDescanso(-15); $('#tMas', t).onclick = () => moverDescanso(15); $('#tx', t).onclick = pararTimer; }
+  cablearOfertaAvisos(s);
   anilloDescanso();
 }
 // El anillo se vacía solo con una animación lineal (sigue bien aunque el JS vaya a tirones); al acabar se llena en lima
@@ -827,7 +828,7 @@ function moverDescanso(d) {
   if (!tInt) tInt = setInterval(tick, 250);
   pintarDescanso(); tick();
 }
-function guardarFinDescanso(fin) { if (S.activa) { if (fin) { S.activa.descansoFin = fin; S.activa.descansoTot = Math.round(tTot / 1000); } else { delete S.activa.descansoFin; delete S.activa.descansoTot; } guardarLuego(); } }
+function guardarFinDescanso(fin) { avisoDescanso(fin); if (S.activa) { if (fin) { S.activa.descansoFin = fin; S.activa.descansoTot = Math.round(tTot / 1000); } else { delete S.activa.descansoFin; delete S.activa.descansoTot; } guardarLuego(); } }
 // Sin sonido a propósito (el usuario no quiere que suene en el gym): el fin del descanso solo se avisa en pantalla.
 function tick() {
   if (!tEnd) return;
@@ -849,7 +850,7 @@ function tick() {
   }
 }
 function pararTimer() {
-  if (tInt) clearInterval(tInt); tInt = null; tEnd = 0; if (S.activa && S.activa.descansoFin) guardarFinDescanso(0);
+  if (tInt) clearInterval(tInt); tInt = null; tEnd = 0; avisoDescanso(0); if (S.activa && S.activa.descansoFin) guardarFinDescanso(0);
   pintarDescanso();
   if ($('#encurso')) franjaEnCurso();
 }
@@ -1016,6 +1017,7 @@ const AJ = {
   salud: { t: 'Salud del iPhone', ic: 'corazon', c: 'var(--rojo-ios)' },
   copia: { t: 'Copia en Drive', ic: 'nube', c: '#0a84ff' },
   archivo: { t: 'Archivo de copia', ic: 'archivo', c: 'var(--s3)' },
+  avisos: { t: 'Aviso de descanso', ic: 'campana', c: 'var(--mal)' },
 };
 function valorAjuste(k) {
   const n = (S.memoria || []).length, c = confCopia(), x = saludHoy();
@@ -1027,6 +1029,7 @@ function valorAjuste(k) {
     salud: !c ? 'Sin activar' : x ? 'Conectada' : 'Sin datos',
     copia: c ? 'Activada' : 'Sin activar',
     archivo: '',
+    avisos: estadoAvisos(),
   }[k];
 }
 // Versión instalada en formato legible: '20261219110130' → '19 dic · 11:01'
@@ -1036,7 +1039,7 @@ function vAjustes() {
   const grupo = (t, filas) => `<div class="grupo-t">${t}</div><div class="grupo">${filas}</div>`;
   let h = cabecera('Mi Gym', 'Ajustes');
   h += grupo('Entrenador', fila('ia') + fila('mem'));
-  h += grupo('Tu plan', fila('obj') + fila('dias'));
+  h += grupo('Tu plan', fila('obj') + fila('dias') + (pushPosible() ? fila('avisos') : ''));
   h += grupo('Tus datos', fila('salud') + fila('copia') + fila('archivo'));
   h += grupo('Zona peligrosa', `<button class="aj-fila peligro" id="reset"><span class="aj-ic" style="--c:var(--mal)">${ic('reinicio', 17)}</span><span class="aj-r"><span class="aj-t">Restaurar plan inicial</span></span></button>`);
   h += `<div class="aj-version">Versión ${versionLegible(BUILD)}</div>`;
@@ -1055,6 +1058,7 @@ function contenidoAjuste(k) {
   if (k === 'ia') return tit + sinTitulo(seccionIA());
   if (k === 'salud') return tit + sinTitulo(seccionSalud());
   if (k === 'copia') return tit + sinTitulo(seccionCopia());
+  if (k === 'avisos') return tit + seccionAvisos();
   if (k === 'obj') {
     const o = objetivos(), modo = (S.perfil || {}).modo, desc = { definicion: 'Déficit para quitar grasa sin perder fuerza', recomposicion: 'Comer lo que gastas', volumen: 'Un poco de superávit para crecer' };
     return tit + `<p class="hoja-x">Ajusta las calorías y la proteína de cada día.</p><div class="opc">${Object.entries(MODOS).map(([m, x]) => `<button class="${modo === m ? 'on' : ''}" data-modo="${m}"><span class="sp"><span class="t4" style="display:block">${x.nombre}</span><span class="xs mut">${desc[m] || ''}</span></span>${ic('check', 20)}</button>`).join('')}</div>
@@ -1070,6 +1074,7 @@ function cablearAjuste(k, sh) {
   if (k === 'ia') cablearIA();
   if (k === 'salud') cablearSalud();
   if (k === 'copia') cablearCopia();
+  if (k === 'avisos') cablearAvisos();
   if (k === 'obj') $$('[data-modo]', sh).forEach(b => b.onclick = () => {
     if ((S.perfil || {}).modo === b.dataset.modo) return;
     S.perfil = Object.assign(S.perfil || {}, { modo: b.dataset.modo, kcalManual: 0 }); guardar(); vAjustes(); toast('Objetivo: ' + MODOS[b.dataset.modo].nombre);
