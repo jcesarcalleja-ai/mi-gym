@@ -330,6 +330,7 @@ function abrirEntrenador(preguntaInicial) {
       pintarAdjuntos();
     };
     adjuntos = []; pintarAdjuntos();
+    montarVoz(p);
   }
   pintarChat();
   if (preguntaInicial) enviarChat(preguntaCorta(preguntaInicial));
@@ -340,10 +341,12 @@ function pintarAdjuntos() {
   b.innerHTML = adjuntos.map((a, i) => `<div class="adj"><img src="${a.mini}" alt=""><button data-qa="${i}" aria-label="Quitar foto">${ic('x', 12)}</button></div>`).join('');
   b.style.display = adjuntos.length ? 'flex' : 'none';
   $$('[data-qa]', b).forEach(x => x.onclick = () => { adjuntos.splice(+x.dataset.qa, 1); pintarAdjuntos(); });
+  actualizarMic();
 }
 function pintarBoton() { // enviar ⇄ parar según haya una respuesta en curso
   const b = $('#chEnviar'); if (!b) return;
   b.innerHTML = ic(enviando ? 'parar' : 'enviar', 20); b.setAttribute('aria-label', enviando ? 'Parar' : 'Enviar'); b.classList.toggle('parar', enviando);
+  actualizarMic();
 }
 function pintarChat(enCurso) {
   const box = $('#chMsgs'); if (!box) return;
@@ -439,6 +442,7 @@ function deshacer(filtro) {
 function pararChat() { if (enviando && abortChat) abortChat.abort(); }
 async function enviarChat(texto) {
   let q = (texto || '').trim(); if ((!q && !adjuntos.length) || enviando) return;
+  if (voz) cerrarVoz(); callar();
   errorChat = '';
   const solo = !q; if (solo) q = adjuntos.length === 1 ? 'Mira esta foto.' : 'Mira estas fotos.';
   fotosEnvio = adjuntos.map(a => a.b64);
@@ -479,6 +483,323 @@ async function enviarChat(texto) {
   }
   fotosEnvio = []; abortChat = null;
   S.chat = S.chat.slice(-60); enviando = false; guardar(); pintarChat();
+  vozTrasRespuesta();
+}
+
+// ---------- Voz: hablar con el entrenador ----------
+// El dueño habla siempre: pulsa el micro (o mantiene pulsado el botón de IA), habla y se manda solo al callarse.
+// Tres vías, de mejor a peor, sin que tenga que elegir nada (solo una línea discreta si se cambia de vía):
+// 1) Gemini, si hay clave de voz y cupo hoy: graba con la supresión de ruido del sistema + filtro de voz (100 Hz-7 kHz) y una
+//    puerta de ruido suave; una detección de voz propia (energía con umbral que se adapta a la música del gimnasio) decide cuándo
+//    ha acabado, y Gemini transcribe ignorando la música y las voces de fondo, con el vocabulario del gimnasio.
+//    Si además existe Web Speech, va enseñando el texto en vivo como vista previa y es la reserva si Gemini falla.
+// 2) Web Speech sola (Safari con Siri o Dictado activado, Chrome): sin clave, sin cupo o sin poder grabar.
+// 3) Dictado del teclado: en la app de pantalla de inicio del iPhone Web Speech no existe (WebKit, bug 225298, sin arreglar).
+IC.mic = '<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>';
+IC.altavoz = '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.5 6a8.5 8.5 0 0 1 0 12"/>';
+const SRVoz = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+// Del mejor al de reserva (como vervideo): en el plan gratuito cada modelo tiene su propio cupo diario
+const VOZ_MODELOS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+const lsVoz = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return ''; };
+const claveVoz = () => lsVoz('migym.voz') || (/^AIza/.test(claveIA()) ? claveIA() : '');
+const convOn = () => lsVoz('migym.voz.conv') === '1';
+// Modelos sin cupo hoy o saturados: { modelo: hasta (ms) }. Se guarda para no gastar tiempo probándolos en cada mensaje.
+function agotadosVoz() { try { const d = JSON.parse(lsVoz('migym.voz.agotados') || '{}'), t = Date.now(); for (const m in d) if (!(d[m] > t)) delete d[m]; return d; } catch (e) { return {}; } }
+const marcarAgotado = (m, ms) => { const d = agotadosVoz(); d[m] = Date.now() + ms; lsVoz('migym.voz.agotados', JSON.stringify(d)); };
+// El cupo diario gratis vuelve a medianoche de California: las 9:00 en España (en verano las 8:00; se espera una hora de más)
+const hastaCupo = () => { const t = new Date(); t.setUTCHours(8, 0, 0, 0); if (t <= Date.now()) t.setUTCDate(t.getUTCDate() + 1); return t - Date.now(); };
+const modelosVoz = () => { const a = agotadosVoz(); return VOZ_MODELOS.filter(m => !a[m]); };
+const promptVoz = () => `Transcribe literalmente lo que dice, en español de España, la persona que habla cerca del micrófono. Está en un gimnasio: ignora la música, las letras de las canciones y las voces de fondo. Vocabulario que puede usar: repes, series, kg, kilos, al fallo, RIR, calentamiento, descanso, multipower, polea, máquina, agarre, asiento, respaldo, proteína, kcal, ${[...new Set(catalogo().map(e => e.nombre))].join(', ')}. Escribe los números con cifras (80 kg, 3 series de 8). Devuelve SOLO el texto, sin comillas ni comentarios. Si no se oye a nadie hablar, devuelve exactamente: (nada)`;
+// Audio → texto con Gemini. Errores: 'cupo' (todos agotados o saturados), 'red', 'clave' o 'fallo'.
+async function transcribirGemini(blob) {
+  const k = claveVoz(), ms = modelosVoz(); if (!k || !ms.length) throw new Error('cupo');
+  const data = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = ko; r.readAsDataURL(blob); });
+  const cuerpo = JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: (blob.type || 'audio/mp4').split(';')[0], data } }, { text: promptVoz() }] }], generationConfig: { temperature: 0 } });
+  const limite = Date.now() + 25000;
+  for (const m of ms) {
+    if (Date.now() > limite) break;
+    let r;
+    try { r = await conTiempo(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': k }, body: cuerpo }, 15000); }
+    catch (e) { if (/conexi/i.test(e.message)) throw new Error('red'); marcarAgotado(m, 15 * 60e3); continue; } // colgado: el siguiente
+    let j = {}; try { j = await r.json(); } catch (e) {}
+    if (r.ok) return ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(x => x.text || '').join('').trim().replace(/^["«“]+|["»”]+$/g, '').replace(/^\(?nada\)?\.?$/i, '').trim();
+    const er = j.error || {}, det = er.details || [];
+    if (r.status === 401 || r.status === 403 || /API key/i.test(er.message || '')) throw new Error('clave');
+    if (r.status === 429) { // cupo del día gastado (hasta mañana) o límite por minuto (lo que diga Google)
+      const dia = det.some(d => (d.violations || []).some(v => /PerDay/i.test(v.quotaId || ''))), rd = parseFloat((det.find(d => d.retryDelay) || {}).retryDelay) || 60;
+      marcarAgotado(m, dia ? hastaCupo() : rd * 1000); continue;
+    }
+    if (r.status === 404) { marcarAgotado(m, 7 * 864e5); continue; } // ese modelo ya no existe
+    if (r.status >= 500) { marcarAgotado(m, 15 * 60e3); continue; } // saturado
+    throw new Error('fallo'); // un 400 con el audio: otro modelo diría lo mismo
+  }
+  throw new Error('cupo');
+}
+
+let voz = null, hablando = false, porVozPend = false, hablaLista = false;
+// Un único AudioContext para siempre: creado en un toque sigue vivo, y así el modo conversación puede volver a escuchar
+// solo (en el iPhone un AudioContext nuevo fuera de un toque nace parado y no se oiría nada)
+let ctxVoz = null;
+const qVoz = () => $('#chQ');
+function ponerTexto(t, previa) { const q = qVoz(); if (!q) return; q.value = t; q.classList.toggle('previa', !!previa); if (q.oninput) q.oninput(); actualizarMic(); }
+// Micro en el sitio de Enviar cuando no hay nada que mandar (como WhatsApp)
+function actualizarMic() { const pie = $('.ch-pie'), q = qVoz(); if (pie && q) pie.classList.toggle('con-texto', enviando || adjuntos.length > 0 || !!q.value.trim()); }
+const NOTA_VOZ = { cupo: 'Sin cupo de voz por hoy', red: 'Sin conexión', clave: 'La clave de voz no vale (mírala en Ajustes)', fallo: 'La voz no ha ido bien' };
+
+async function escuchar() {
+  if (voz || enviando || !qVoz()) return;
+  callar();
+  if (!lsVoz('migym.voz.ok')) { // la primera vez, qué va a pasar y por qué pedirá permiso
+    if (!await confirmar('Habla con tu entrenador', 'Toca el micro, habla y se manda solo cuando te callas. El iPhone te pedirá permiso para usar el micrófono: dale a Permitir. Solo escucha mientras ves la onda.', 'Activar micrófono', false)) return;
+    lsVoz('migym.voz.ok', '1');
+    if (voz || !qVoz()) return;
+  }
+  qVoz().blur();
+  const v = voz = { fase: 'escucha', base: qVoz().value.trim(), srTxt: '', t0: Date.now(), inicio: Date.now(), gem: !!(claveVoz() && modelosVoz().length && navigator.mediaDevices && window.MediaRecorder) };
+  pintarVoz();
+  if (v.gem) {
+    try { await abrirMicro(v); }
+    catch (e) { if (voz !== v) return soltarMicro(v); if (/NotAllowed|Security/.test(e.name)) { cerrarVoz(true); return micBloqueado(); } v.gem = false; pintarVoz(); }
+  }
+  if (voz !== v) return soltarMicro(v);
+  if (SRVoz()) iniciarSR(v);
+  if (!v.gem && !v.rec) { cerrarVoz(true); return dictado(); }
+  v.t0 = Date.now(); v.tick = setInterval(() => vigilar(v), 50);
+}
+// Micro con supresión de ruido, filtro de voz, puerta de ruido y grabación
+async function abrirMicro(v) {
+  v.stream = await navigator.mediaDevices.getUserMedia({ audio: { noiseSuppression: true, echoCancellation: true, autoGainControl: true, channelCount: 1 } });
+  if (voz !== v) return;
+  const C = window.AudioContext || window.webkitAudioContext, ctx = v.ctx = ctxVoz && ctxVoz.state !== 'closed' ? ctxVoz : (ctxVoz = new C());
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {}); // fuera de un toque puede seguir parado: lo despierta el siguiente toque
+  const src = v.src = ctx.createMediaStreamSource(v.stream), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), dest = ctx.createMediaStreamDestination();
+  hp.type = 'highpass'; hp.frequency.value = 100; lp.type = 'lowpass'; lp.frequency.value = 7000;
+  v.puerta = ctx.createGain(); v.an = ctx.createAnalyser(); v.an.fftSize = 1024;
+  src.connect(hp); hp.connect(lp); lp.connect(v.an); lp.connect(v.puerta); v.puerta.connect(dest);
+  const tipo = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported(t));
+  // con el audio parado se graba el micro tal cual (ya con la supresión de ruido del sistema) para no grabar silencio
+  v.mr = new MediaRecorder(ctx.state === 'running' ? dest.stream : v.stream, tipo ? { mimeType: tipo } : undefined);
+  v.trozos = []; v.mr.ondataavailable = e => { if (e.data && e.data.size) v.trozos.push(e.data); };
+  v.mr.start(250);
+}
+// Cada 50 ms: nivel para la onda, detección de voz (umbral sobre el ruido de fondo) y fin de frase
+function vigilar(v) {
+  if (voz !== v || v.fase !== 'escucha') return;
+  const ahora = Date.now();
+  if (ahora - v.inicio > 60000) return terminarVoz();
+  if (!(v.gem && v.an && v.ctx.state === 'running')) { // sin detección propia: manda el silencio de Web Speech
+    if (v.srTxt && ahora - v.ultSR > 1500) return terminarVoz();
+    if (!v.srTxt && !v.gem && ahora - v.inicio > 8000) return terminarVoz();
+    v.t0 = ahora; return;
+  }
+  v.vad = true;
+  const b = v.buf || (v.buf = new Float32Array(v.an.fftSize)); v.an.getFloatTimeDomainData(b);
+  let s = 0; for (let i = 0; i < b.length; i++) s += b[i] * b[i];
+  const rms = Math.sqrt(s / b.length), t = ahora - v.t0;
+  if ((v.n || 0) < 6) { if (rms < 1e-6) return; v.suma = (v.suma || 0) + rms; v.n = (v.n || 0) + 1; v.ruido = v.suma / v.n; return; } // ruido de fondo (la música): primeros 300 ms con audio (los ceros del arranque no cuentan)
+  const umbral = v.ruido * 2.2 + 0.004;
+  if (rms > umbral) { v.alto = (v.alto || 0) + 1; if (v.alto >= 3) v.hablo = true; if (v.hablo) v.ultVoz = ahora; }
+  else {
+    v.alto = 0;
+    if (v.hablo && rms > umbral * 0.6) v.ultVoz = ahora; // sigue hablando, más bajo
+    else v.ruido = v.ruido * 0.98 + rms * 0.02;           // el umbral sigue a la música si sube o baja
+  }
+  const hablaAhora = v.hablo && ahora - v.ultVoz < 400;
+  v.puerta.gain.setTargetAtTime(hablaAhora ? 1 : 0.25, v.ctx.currentTime, 0.08); // puerta suave: baja la música entre frases
+  if (!reducido()) { const n = Math.min(1, Math.max(0, (rms - v.ruido) / (umbral * 1.5))).toFixed(2), bar = $('#chVoz'), mic = $('#chMic'); if (bar) bar.style.setProperty('--nivel', n); if (mic) mic.style.setProperty('--nivel', n); }
+  if (v.hablo && ahora - v.ultVoz > 1200) return terminarVoz();
+  if (!v.hablo && !v.srTxt && t > 8000) return terminarVoz();
+}
+function iniciarSR(v) {
+  let r; try { r = new (SRVoz())(); } catch (e) { return; }
+  r.lang = 'es-ES'; r.interimResults = true; r.continuous = true;
+  r.onresult = e => {
+    if (voz !== v || (v.fase !== 'escucha' && v.fase !== 'texto')) return;
+    let t = ''; for (let i = 0; i < e.results.length; i++) t += ' ' + e.results[i][0].transcript;
+    v.srTxt = t.replace(/\s+/g, ' ').trim(); v.ultSR = Date.now();
+    ponerTexto([v.base, v.srTxt].filter(Boolean).join(' '), v.gem); // con Gemini es solo vista previa
+  };
+  r.onerror = e => {
+    if (voz !== v) return; v.rec = null;
+    if (v.gem) return; // la grabación sigue: transcribe Gemini
+    if (e.error === 'not-allowed') { cerrarVoz(true); micBloqueado(); }
+    else if (e.error === 'no-speech' || e.error === 'aborted') terminarVoz();
+    else { cerrarVoz(true); dictado('El reconocimiento de voz no está disponible aquí'); } // service-not-allowed, network, audio-capture
+  };
+  r.onend = () => { if (voz === v && !v.gem && v.fase === 'escucha') terminarVoz(); };
+  try { r.start(); v.rec = r; } catch (e) {}
+}
+const pararGrabacion = v => new Promise(ok => {
+  const mr = v.mr; if (!mr || mr.state === 'inactive') return ok(null);
+  const fin = () => ok(v.trozos.length ? new Blob(v.trozos, { type: mr.mimeType || 'audio/mp4' }) : null);
+  mr.onstop = fin; setTimeout(fin, 1500); try { mr.stop(); } catch (e) { fin(); }
+});
+function soltarMicro(v) {
+  clearInterval(v.tick);
+  if (v.stream) v.stream.getTracks().forEach(t => t.stop());
+  if (v.src) try { v.src.disconnect(); } catch (e) {}
+  v.stream = v.ctx = v.an = v.src = null;
+}
+// Se acabó de hablar (silencio o segundo toque): texto final y cuenta atrás para mandarlo
+async function terminarVoz() {
+  const v = voz; if (!v || v.fase !== 'escucha') return;
+  v.fase = 'texto'; clearInterval(v.tick);
+  try { if (v.rec) v.rec.stop(); } catch (e) {}
+  const blob = await pararGrabacion(v), vad = v.vad; soltarMicro(v);
+  let txt = v.srTxt, nota = '';
+  if (blob && (v.hablo || v.srTxt || !vad)) {
+    pintarVoz();
+    try { txt = await transcribirGemini(blob); }
+    catch (e) {
+      if (voz !== v) return;
+      await new Promise(ok => setTimeout(ok, 300)); // Web Speech puede mandar aún su resultado final
+      txt = v.srTxt; nota = NOTA_VOZ[e.message] || NOTA_VOZ.fallo;
+      if (!txt) { cerrarVoz(true); return dictado(nota); }
+      nota += ': uso el dictado del iPhone';
+    }
+  } else if (blob) txt = '';
+  if (voz !== v) return;
+  if (!txt) { ponerTexto(v.base); avisoVoz('No te he oído. Toca el micro y habla más cerca.'); return; }
+  ponerTexto([v.base, txt].filter(Boolean).join(' '));
+  if (v.editar) return cerrarVoz(); // tocó el texto: se queda para corregirlo
+  v.fase = 'envio'; v.nota = nota; v.dur = nota ? 2500 : 1500; pintarVoz();
+  v.tEnvio = setTimeout(() => mandarVoz(v), v.dur);
+}
+function mandarVoz(v) { if (voz !== v) return; const t = qVoz().value; cerrarVoz(); porVozPend = true; enviarChat(t); }
+function cerrarVoz(restaurar) {
+  const v = voz; voz = null; if (!v) return;
+  clearInterval(v.tick); clearTimeout(v.tEnvio); clearTimeout(v.tAviso);
+  if (v.rec) try { v.rec.abort(); } catch (e) {}
+  if (v.mr && v.mr.state !== 'inactive') try { v.mr.stop(); } catch (e) {}
+  soltarMicro(v);
+  if (restaurar && v.base != null) ponerTexto(v.base);
+  const q = qVoz(); if (q) q.classList.remove('previa');
+  pintarVoz();
+}
+function avisoVoz(txt) { cerrarVoz(); const v = voz = { fase: 'aviso', txt }; pintarVoz(); v.tAviso = setTimeout(() => { if (voz === v) cerrarVoz(); }, 3000); }
+// Plan B: el dictado del teclado (funciona en todas partes). Se manda al cerrar el teclado tras 1,5 s sin cambios.
+function dictado(nota) {
+  const q = qVoz(); if (!q) return;
+  voz = { fase: 'dictado', base: q.value, nota, tCambio: Date.now() }; pintarVoz();
+  try { q.focus(); } catch (e) {}
+}
+function micBloqueado() {
+  dialogo({ titulo: 'El micrófono está bloqueado', texto: 'Para hablar con el entrenador, actívalo en Ajustes del iPhone → Apps → Safari → Micrófono → Permitir. Si usas la app desde la pantalla de inicio, al abrirla te lo volverá a pedir: toca Permitir. Mientras tanto, dicta con el micrófono del teclado.', si: 'Entendido', no: '' }).then(() => dictado());
+}
+// Barra de voz encima del campo: qué está pasando ahora y cómo cancelarlo
+function pintarVoz() {
+  const b = $('#chVoz'), pie = $('.ch-pie'), q = qVoz(), mic = $('#chMic'); if (!b || !pie) return;
+  const v = voz, f = v ? v.fase : hablando ? 'habla' : '';
+  pie.classList.toggle('voz', f === 'escucha' || f === 'texto' || f === 'envio');
+  b.className = 'ch-voz' + (f ? ' on ' + f : '') + (v && v.gem && f === 'escucha' ? '' : ' sinnivel');
+  q.placeholder = f === 'escucha' ? 'Te escucho…' : 'Escribe un mensaje…';
+  mic.innerHTML = ic(f === 'escucha' || f === 'envio' ? 'enviar' : 'mic', 22); mic.classList.toggle('on', f === 'escucha');
+  mic.setAttribute('aria-label', f === 'escucha' ? 'Terminar y enviar' : f === 'envio' ? 'Enviar ya' : 'Hablar');
+  const onda = '<span class="onda" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>', ico = n => `<span class="ch-voz-ic">${ic(n, 18)}</span>`;
+  const linea = (i, t, sub, extra = '') => `${i}<span class="sp"><span class="ch-voz-t">${t}</span>${sub ? `<span class="ch-voz-s">${sub}</span>` : ''}</span>${extra}`;
+  b.innerHTML = !f ? '' : f === 'escucha' ? linea(onda, 'Te escucho…', 'Cuando te calles, se manda solo')
+    : f === 'texto' ? linea(onda, 'Pasando a texto…', '')
+    : f === 'envio' ? linea(ico('enviar'), 'Enviando…', esc(v.nota ? v.nota : 'Toca el texto para corregirlo'), `<i class="ch-voz-barra" style="animation-duration:${v.dur}ms"></i>`)
+    : f === 'dictado' ? linea(ico('mic'), 'Toca el micrófono del teclado para dictar', esc((v.nota ? v.nota + '. ' : '') + 'Se manda solo al cerrar el teclado'))
+    : f === 'aviso' ? linea(ico('mic'), esc(v.txt), '')
+    : linea(ico('altavoz'), 'Leyendo la respuesta', '', '<button class="mini" id="chCallar">Parar</button>');
+  const c = $('#chCallar', b); if (c) c.onclick = callar;
+  actualizarMic();
+}
+// Modo conversación: lee la respuesta con la mejor voz española y, si hablaste por voz, vuelve a escuchar
+function mejorVoz() {
+  const p = v => (/es[-_]ES/i.test(v.lang) ? 8 : 0) + (/premium/i.test(v.name) ? 6 : /enhanced|mejorad/i.test(v.name) ? 4 : 0) + (/m[oó]nica|jorge/i.test(v.name) ? 3 : 0) + (v.localService ? 1 : 0);
+  try { return speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang)).sort((a, b) => p(b) - p(a))[0] || null; } catch (e) { return null; }
+}
+function leer(txt, luego) {
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+  const plano = String(txt).replace(/\*\*/g, '').replace(/^\s*([-•]|\d+\.)\s+/gm, '').replace(/\s*\n+\s*/g, '. ').replace(/([.!?…])\.+/g, '$1').trim(); if (!plano) return;
+  const trozos = []; // por frases: el iPhone corta los textos largos
+  (plano.match(/[^.!?…]+[.!?…]*\s*/g) || [plano]).forEach(f => { const u = trozos.length - 1; if (u >= 0 && trozos[u].length + f.length < 220) trozos[u] += f; else trozos.push(f); });
+  try { speechSynthesis.cancel(); } catch (e) {}
+  const yo = hablando = {}, vz = mejorVoz(), fin = ok => { if (hablando !== yo) return; hablando = false; pintarVoz(); if (ok && luego) luego(); };
+  pintarVoz();
+  trozos.forEach((t, i) => {
+    const u = new SpeechSynthesisUtterance(t.trim()); u.lang = 'es-ES'; if (vz) u.voice = vz; u.rate = 1.05;
+    if (i === trozos.length - 1) u.onend = () => fin(true);
+    u.onerror = () => fin(false);
+    speechSynthesis.speak(u);
+  });
+}
+function callar() { if (!hablando) return; hablando = false; try { speechSynthesis.cancel(); } catch (e) {} pintarVoz(); }
+// El iPhone solo deja hablar si la primera vez sale de un toque
+function desbloquearHabla() { if (hablaLista || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return; hablaLista = true; try { const u = new SpeechSynthesisUtterance(''); u.volume = 0; speechSynthesis.speak(u); } catch (e) {} }
+function vozTrasRespuesta() {
+  const porVoz = porVozPend; porVozPend = false;
+  const m = S.chat[S.chat.length - 1];
+  if (!convOn() || errorChat || !m || m.rol !== 'ia' || m.parada || !$('#chatp')) return;
+  leer(m.txt, porVoz ? () => { if ($('#chatp') && !voz) escuchar(); } : null);
+}
+function pintarConv() {
+  const b = $('#chConv'); if (!b) return; const on = convOn();
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+  b.setAttribute('aria-label', on ? 'Modo conversación activado: te leo las respuestas' : 'Modo conversación: leer las respuestas en voz alta');
+}
+const desbloquearAudio = () => { if (voz && voz.ctx && voz.ctx.state === 'suspended') voz.ctx.resume().catch(() => {}); };
+// Pone el micro, la barra de voz y el interruptor de conversación en el chat recién abierto
+function montarVoz(p) {
+  const pie = $('.ch-pie', p), q = $('#chQ', p);
+  $('#chFoto', p).insertAdjacentHTML('afterend', `<button class="ch-foto" id="chX" aria-label="Cancelar">${ic('x', 20)}</button>`);
+  $('#chEnviar', p).insertAdjacentHTML('afterend', `<button class="ch-mic" id="chMic" aria-label="Hablar">${ic('mic', 22)}</button>`);
+  $('#chMsgs', p).insertAdjacentHTML('afterend', '<div class="ch-voz" id="chVoz" role="status" aria-live="polite"></div>');
+  $('#chNuevo', p).insertAdjacentHTML('beforebegin', `<button class="icono" id="chConv">${ic('altavoz', 18)}</button>`);
+  $('#chMic', p).onclick = () => {
+    desbloquearAudio(); if (convOn()) desbloquearHabla();
+    if (!voz) return escuchar();
+    if (voz.fase === 'escucha') return terminarVoz();
+    if (voz.fase === 'envio') return mandarVoz(voz);
+    if (voz.fase === 'dictado' || voz.fase === 'aviso') { cerrarVoz(); escuchar(); }
+  };
+  $('#chX', p).onclick = () => cerrarVoz(true);
+  $('#chConv', p).onclick = () => {
+    lsVoz('migym.voz.conv', convOn() ? null : '1'); pintarConv();
+    if (convOn()) { desbloquearHabla(); toast('Modo conversación: te leo las respuestas'); } else { callar(); toast('Ya no leo las respuestas'); }
+  };
+  // Tocar el texto: deja de escuchar (o no manda) y se queda para corregirlo
+  q.addEventListener('focus', () => { const v = voz; if (!v || v.fase === 'dictado' || v.fase === 'aviso') return; if (v.fase === 'envio') return cerrarVoz(); v.editar = true; if (v.fase === 'escucha') terminarVoz(); });
+  q.addEventListener('input', () => { if (voz && voz.fase === 'dictado') voz.tCambio = Date.now(); q.classList.remove('previa'); actualizarMic(); });
+  q.addEventListener('blur', () => { // dictado: al cerrar el teclado, tras 1,5 s sin cambios, se manda
+    const v = voz; if (!v || v.fase !== 'dictado') return;
+    if (!q.value.trim() || q.value === v.base) return cerrarVoz();
+    setTimeout(() => { if (voz !== v || document.activeElement === q) return; v.fase = 'envio'; v.dur = 1500; pintarVoz(); v.tEnvio = setTimeout(() => mandarVoz(v), v.dur); }, Math.max(0, 1500 - (Date.now() - v.tCambio)));
+  });
+  // Deslizar a la izquierda sobre la barra cancela
+  const bar = $('#chVoz', p); let x0 = null;
+  bar.addEventListener('pointerdown', e => { x0 = e.clientX; });
+  bar.addEventListener('pointermove', e => { if (x0 != null && e.clientX - x0 < -60 && voz && voz.fase !== 'dictado') { x0 = null; cerrarVoz(true); } });
+  bar.addEventListener('pointerup', () => { x0 = null; });
+  const cerrar = $('#chCerrar', p), cierra = cerrar.onclick; cerrar.onclick = () => { cerrarVoz(); callar(); cierra(); };
+  try { if (window.speechSynthesis) speechSynthesis.getVoices(); } catch (e) {} // que las voces estén cargadas al leer
+  pintarConv(); pintarVoz();
+}
+// Mantener pulsado el botón de IA abre el chat ya escuchando (pulsación corta: como siempre)
+let tFab = 0, fabLargo = false;
+const enFab = e => !!(e.target && e.target.closest && e.target.closest('#fab'));
+document.addEventListener('pointerdown', e => { if (!enFab(e)) return; fabLargo = false; clearTimeout(tFab); tFab = setTimeout(() => { fabLargo = true; abrirEntrenador(); if ($('#chatp')) escuchar(); }, 450); }, true);
+['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { clearTimeout(tFab); desbloquearAudio(); }, true));
+document.addEventListener('click', e => { if (fabLargo && enFab(e)) { e.stopPropagation(); e.preventDefault(); fabLargo = false; } }, true);
+document.addEventListener('contextmenu', e => { if (enFab(e)) e.preventDefault(); }, true);
+
+// Clave de voz (Gemini) en Ajustes → Inteligencia artificial. Acepta la clave o el código de activación que la trae.
+function campoVoz() {
+  const k = lsVoz('migym.voz');
+  return `<div class="voz-aj"><div class="t3 row" style="gap:8px">${k ? `<span style="color:var(--ok)">${ic('checkC', 18)}</span>` : ''}Clave de voz (Gemini)</div>
+    <p class="mut sm" style="margin:6px 0 10px">Para entenderte mejor al hablar aunque haya música. Es gratis (empieza por AIza) o pega el código que te pasaron. Sin ella se usa el dictado del iPhone.</p>
+    <div class="row"><input class="campo sp" id="vozClave" type="password" autocomplete="off" placeholder="${k ? 'Nueva clave' : 'AIza... o código'}"><button class="mini l" id="vozOk" style="height:50px">Guardar</button></div>
+    ${k ? '<div class="row" style="margin-top:8px"><button class="mini" id="vozBorra" style="color:var(--mal)">Quitar clave de voz</button></div>' : ''}</div>`;
+}
+function cablearVoz() {
+  const ok = $('#vozOk'); if (!ok) return;
+  ok.onclick = () => {
+    const v = $('#vozClave').value.trim(); if (!v) return;
+    if (/^AIza[\w-]{20,}$/.test(v)) { lsVoz('migym.voz', v); lsVoz('migym.voz.agotados', null); toast('Clave de voz guardada'); render(); } else activarCodigo(v);
+  };
+  const bo = $('#vozBorra'); if (bo) bo.onclick = async () => { if (await confirmar('¿Quitar la clave de voz?', 'Al hablar se usará el dictado del iPhone.', 'Quitar')) { lsVoz('migym.voz', null); render(); } };
 }
 
 // ---------- Memoria en Ajustes ----------
