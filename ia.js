@@ -149,6 +149,9 @@ function validoCambio(c, hasta = (S.chat || []).length) {
     const it = itemActivo(c.ej); if (!it) return false;
     if (c.tipo === 'ahora_peso') return enRango(c.kg, 0, 400) && pendientes(it).length > 0;
     if (c.tipo === 'ahora_series') return entero(c.s, 1, 8) && +c.s >= it.sets.filter(s => s.hecho).length;
+    if (c.tipo === 'ahora_reps') return entero(c.r, 3, 20) && pendientes(it).length > 0;
+    if (c.tipo === 'ahora_descanso') return enRango(c.d, 30, 300);
+    if (c.tipo === 'ahora_fallo') return pendientes(it).length > 0;
     if (c.tipo === 'ahora_cambiar') return sd(c.por) && !itemActivo(c.por) && !it.sets.some(s => s.hecho);
     if (c.tipo === 'ahora_quitar') return !it.sets.some(s => s.hecho);
     return false;
@@ -184,6 +187,9 @@ function textoCambio(c) {
     objetivo: () => `Objetivo de comida: <b>${esc((MODOS[c.modo] || {}).nombre)}</b>${c.kcal ? ` · ${num(c.kcal)} kcal` : ''}`,
     ahora_peso: () => `Ahora · ${n(c.ej)}: series que quedan a <b>${num(c.kg)} kg</b>`,
     ahora_series: () => `Ahora · ${n(c.ej)}: <b>${num(c.s)} series</b> en total`,
+    ahora_reps: () => `Ahora · ${n(c.ej)}: busca <b>${num(c.r)} reps</b> en las que quedan`,
+    ahora_descanso: () => `Ahora · ${n(c.ej)}: descanso de <b>${esc(tdesc(Math.round(+c.d)))}</b>`,
+    ahora_fallo: () => `Ahora · ${n(c.ej)}: <b>última serie al fallo</b>`,
     ahora_cambiar: () => `Ahora · ${n(c.ej)} → <b>${n(c.por)}</b>`,
     ahora_quitar: () => `Ahora · quitar <b>${n(c.ej)}</b> de hoy`,
   })[c.tipo];
@@ -200,6 +206,9 @@ function aplicarCambio(c) {
     const a = S.activa, it = itemActivo(c.ej);
     if (c.tipo === 'ahora_peso') pendientes(it).forEach(s => { s.kg = +c.kg; });
     if (c.tipo === 'ahora_series') { const n = Math.max(1, +c.s); while (it.sets.length < n) { const l = it.sets[it.sets.length - 1]; it.sets.push({ kg: l ? l.kg : '', reps: '', hecho: false, ant: '—', ph: it.r[1] }); } while (it.sets.length > n && !it.sets[it.sets.length - 1].hecho) it.sets.pop(); }
+    if (c.tipo === 'ahora_reps') pendientes(it).forEach(s => { s.ph = +c.r; });
+    if (c.tipo === 'ahora_descanso') it.d = Math.round(+c.d);
+    if (c.tipo === 'ahora_fallo') { const p = pendientes(it); p[p.length - 1].fallo = true; }
     if (c.tipo === 'ahora_cambiar') { it.ej = c.por; const o = ej(c.por).ori; it.sets.forEach(s => { s.kg = o ?? ''; s.ant = '—'; }); }
     if (c.tipo === 'ahora_quitar') a.items.splice(a.items.indexOf(it), 1);
     if (tab === 'hoy') setTimeout(() => { if (!$('#chatp')) render(); }, 0);
@@ -233,10 +242,16 @@ function restaurarTrozo(z) {
   if (z.k === 'rutina') { const d = S.rutina.find(x => x.id === z.dia); if (d && z.v) d.ejercicios = z.v; }
   refrescar();
 }
-// Aplica el cambio y devuelve la función que lo deshace ('' si ha ido bien, o el motivo por el que ya no se puede)
+// Deshace con lo que había antes y justo después de aplicar ('' si ha ido bien, o el motivo por el que ya no se puede).
+// Son textos JSON: se pueden guardar en S y deshacer aunque la app se haya cerrado (ajustes automáticos de auto.js).
+function deshacerTrozo(c, antes, despues) {
+  if (JSON.stringify(trozoCambio(c)) !== despues) return 'Ya lo has cambiado después: no se puede deshacer';
+  restaurarTrozo(JSON.parse(antes)); return '';
+}
+// Aplica el cambio y devuelve la función que lo deshace (con .antes y .despues por si hay que guardarlo)
 function aplicarReversible(c) {
   const antes = JSON.stringify(trozoCambio(c)); aplicarCambio(c); const despues = JSON.stringify(trozoCambio(c));
-  return () => { if (JSON.stringify(trozoCambio(c)) !== despues) return 'Ya lo has cambiado después: no se puede deshacer'; restaurarTrozo(JSON.parse(antes)); return ''; };
+  return Object.assign(() => deshacerTrozo(c, antes, despues), { antes, despues });
 }
 
 // Ajustes de IA (en la pestaña Rutina)
