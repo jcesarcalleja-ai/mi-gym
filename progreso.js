@@ -344,14 +344,15 @@ const interruptorHabitual = (on, attr) => `<label class="hab-check"><input type=
 function editarComida(fecha, i, luego) {
   const c = ((S.comidas || {})[fecha] || [])[i]; if (!c) return;
   let t = momentoDe(c);
-  const campo = (k, n, v) => `<label class="xs mut">${n}<input class="campo" data-ec="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(verNum(v || 0))}"></label>`;
-  hoja(`<div class="eyebrow">Editar comida${fecha !== hoy() ? ` · ${esc(fbonita(fecha))}` : ''}</div>
-    <input class="campo" id="ecN" value="${esc(c.n)}" autocomplete="off" style="margin:8px 0 12px;font-weight:600;font-size:17px">
-    <div class="tabs">${MOMENTOS.map(([k, n]) => `<button class="${k === t ? 'on' : ''}" data-em="${k}">${n}</button>`).join('')}</div>
-    <div class="grid-ej">${campo('kcal', 'Calorías', c.kcal)}${campo('p', 'Proteína (g)', c.p)}${campo('carb', 'Carbohidratos (g)', c.carb)}${campo('grasa', 'Grasa (g)', c.grasa)}</div>
+  // Cada cifra con su color de dato (kcal lima, proteína azul, carbos ámbar, grasa rosa)
+  const campo = (k, n, v, col, u) => `<label class="ec-c" style="--c:${col}"><span class="ec-l"><i></i>${n}</span><span class="ec-v"><input class="campo" data-ec="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(verNum(v || 0))}" aria-label="${n} (${u})"><small>${u}</small></span></label>`;
+  hoja(`<div class="ec-cab">${c.foto ? `<img class="ec-img" src="${c.foto}" alt="">` : `<span class="ec-img ph ${t}">${esc((c.n || '?').trim().charAt(0).toUpperCase())}</span>`}<div class="sp"><div class="eyebrow">Editar comida${fecha !== hoy() ? ` · ${esc(fbonita(fecha))}` : ''}</div>
+    <input class="campo ec-n" id="ecN" value="${esc(c.n)}" autocomplete="off" aria-label="Nombre"></div></div>
+    ${selectorMomento(t, 'data-em')}
+    <div class="ec-grid">${campo('kcal', 'Calorías', c.kcal, 'var(--acc)', 'kcal')}${campo('p', 'Proteína', c.p, 'var(--azul)', 'g')}${campo('carb', 'Carbos', c.carb, 'var(--ambar)', 'g')}${campo('grasa', 'Grasa', c.grasa, 'var(--rosa)', 'g')}</div>
     <div style="margin-top:14px">${interruptorHabitual(esHabitual(c), 'id="ecHab"')}</div>
-    <div class="row" style="margin-top:14px;gap:8px"><button class="btn sp" id="ecDel" style="color:var(--mal)">${ic('basura', 17)}Borrar</button><button class="btn pri sp" id="ecOk" style="margin:0">Guardar</button></div>`, luego, sh => {
-    $$('[data-em]', sh).forEach(b => b.onclick = () => { t = b.dataset.em; $$('[data-em]', sh).forEach(x => x.classList.toggle('on', x === b)); });
+    <div class="row" style="margin-top:16px;gap:8px"><button class="btn peligro sp" id="ecDel">${ic('basura', 17)}Borrar</button><button class="btn pri sp" id="ecOk" style="margin:0">Guardar</button></div>`, luego, sh => {
+    $$('[data-em]', sh).forEach(b => b.onclick = () => { t = b.dataset.em; marcarMomento(sh, 'data-em', b); });
     $('#ecDel', sh).onclick = async () => { if (!await confirmar('¿Borrar esta comida?')) return; S.comidas[fecha].splice(i, 1); guardar(); cerrarHoja(); toast('Comida borrada'); };
     $('#ecOk', sh).onclick = () => {
       const v = {}; let mal = false;
