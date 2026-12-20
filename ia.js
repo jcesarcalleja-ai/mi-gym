@@ -99,6 +99,8 @@ function contextoIA() {
     `RÉCORDS: ${records().slice(0, 10).map(r => `${ej(r.id).nombre} ${r.s.kg}x${r.s.reps} (${r.fecha})`).join('; ') || 'ninguno'}`,
     entrenoEnCurso(),
     contextoSalud(),
+    contextoSueno(),
+    contextoAgua(),
     `COMIDA ÚLTIMOS DÍAS:\n${dias}`,
     `COMIDA DE HOY: ${(S.comidas || {})[f0] && S.comidas[f0].length ? (() => { const s = sumar(S.comidas[f0]); return `${s.kcal} kcal y ${s.p} g de proteína en ${S.comidas[f0].length} comidas apuntadas hasta ahora (le quedan ${Math.max(0, o.kcal - s.kcal)} kcal y ${Math.max(0, o.prot - s.p)} g de proteína)`; })() : 'aún no ha apuntado nada'}.`,
     ajustes ? `AJUSTES DE MÁQUINAS: ${ajustes}` : '',

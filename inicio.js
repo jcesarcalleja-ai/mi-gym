@@ -178,7 +178,7 @@ function vInicio() {
   }).join('');
   const mac = [['Proteína', s.p, o.prot, 'var(--azul)', 'var(--azul-2)'], ['Carbohidratos', s.c, o.carb, 'var(--ambar)', 'var(--ambar)'], ['Grasa', s.g, o.grasa, 'var(--rosa)', 'var(--rosa)']].map(([nm, v, m, c, c2]) =>
     `<div class="ini-ma" style="--c:${c};--c2:${c2}"><span class="l">${nm}</span><b><span data-cuenta>${Math.round(v)}</span><small>/${m} g</small></b><div class="barra"><i style="width:${Math.min(100, m ? v / m * 100 : 0)}%"></i></div></div>`).join('');
-  const peq = [widgetSemana(f), widgetCuerpo(f), tarjetaActividad(), tarjetaPendientes()].filter(Boolean);
+  const peq = [widgetSemana(f), widgetCuerpo(f), tarjetaActividad(), tarjetaSueno(), tarjetaAgua(), tarjetaPendientes()].filter(Boolean);
   if (peq.length % 2) peq[peq.length - 1] = peq[peq.length - 1].replace('ini-w peq', 'ini-w peq ancho');
   h += `<div class="ini-rej"><section class="card ini-w ancho"><div class="ini-et lima">${ic('comida', 16)}Comidas<button class="ini-ver der" data-ir="comida">${miles(s.kcal)} / ${miles(o.kcal)} kcal${ic('der', 14)}</button></div>
       <div class="ini-mos">${mom}</div><div class="ini-mac">${mac}</div></section>
@@ -201,6 +201,8 @@ function vInicio() {
   on('iniNota', hojaNota);
   on('iniIA', () => abrirEntrenador());
   on('iniSalud', () => hojaAjuste('salud'));
+  on('iniSueno', abrirGuiaSueno);
+  cablearAgua();
   on('iniMandar', e => { e.stopPropagation(); mandarPasosAhora(); }); // dentro del widget que abre la actividad: solo manda
   // Descanso en directo en el widget del entreno en curso
   clearInterval(tIni);
