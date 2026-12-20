@@ -285,17 +285,18 @@ function vHoy() {
 
   if (dia && dia.estado === 'fui') {
     const r = diaRutina(dia.rutina), rec = recordsDia(f);
-    h += `<div class="hecho-hero hecho-v"><div class="row"><span class="hecho-ok">${SVG.check}</span><div class="sp"><div class="eyebrow lima">Entreno completado</div><div class="t2">${esc(r ? r.nombre : 'Entreno')}</div></div></div>
-      <div class="meta"><div><b>${dia.series || 0}</b><span class="mut">${dia.series === 1 ? 'serie' : 'series'}</span></div><div><b>${miles(dia.volumen)}</b><span class="mut">kg movidos</span></div>${dia.min != null ? `<div><b>${durMin(dia.min)}</b><span class="mut">min</span></div>` : ''}${rec ? `<div><b class="lima">${rec}</b><span class="mut">${rec === 1 ? 'récord' : 'récords'}</span></div>` : ''}</div></div>
+    h += `<section class="hecho-hero hecho-v"><div class="row"><span class="hecho-ok">${SVG.check}</span><div class="sp"><div class="eyebrow lima">Entreno completado</div><div class="t2">${esc(r ? r.nombre : 'Entreno')}</div></div></div>
+      <div class="meta"><div><b>${dia.series || 0}</b><span class="mut">${dia.series === 1 ? 'serie' : 'series'}</span></div><div><b>${miles(dia.volumen)}</b><span class="mut">kg movidos</span></div>${dia.min != null ? `<div><b>${durMin(dia.min)}</b><span class="mut">min</span></div>` : ''}${rec ? `<div class="hv-rec"><b>${rec}</b><span class="mut">${rec === 1 ? 'récord' : 'récords'}</span></div>` : ''}</div></section>
       <div class="sec"><span class="t2">Próximo día</span></div>
-      <div class="ejr"><div class="foto">${ej(sig.ejercicios[0]?.ej).img ? `<img src="fotos/${ej(sig.ejercicios[0].ej).img}">` : ''}</div><div class="sp"><div class="t3">${esc(sig.nombre)}</div><div class="mut sm">${sig.ejercicios.length} ejercicios · ~${minutos(sig)} min</div></div></div>
+      <div class="card ent-lista"><div class="ej-fila">${foto(sig.ejercicios[0] && sig.ejercicios[0].ej)}<div class="sp"><div class="ej-nom">${esc(sig.nombre)}</div><div class="ej-res">${sig.ejercicios.length} ejercicios · ~${minutos(sig)} min</div></div></div></div>
       <button class="btn" style="margin-top:12px" id="verHoy">${ic('pesa', 18)}Ver entreno de hoy</button>
       <button class="btn sec2" id="otro-mas">Hacer otro entreno hoy</button>`;
   } else {
     h += foco(sig, 'empezar', etiquetaHoy(dia)) + `
       <div class="plan-acc"><button class="btn" id="justo">${ic('reloj', 16)}Voy justo</button>${dia && dia.estado === 'no' ? '' : `<button class="btn" id="nofui">${ic('x', 16)}Hoy no voy</button>`}</div>
       <div class="sec"><span class="t2">Ejercicios</span><button class="mini" id="cambiar">Cambiar día</button></div>
-      <div class="ejs card">${sig.ejercicios.map((x, i) => `<div class="ejr" data-info="${esc(x.ej)}"><span class="orden">${i + 1}</span>${foto(x.ej)}<div class="sp"><div class="t4">${esc(ej(x.ej).nombre)}</div><div class="mut sm">${x.s} series × ${x.r[1]} reps${S.ajustes[x.ej] ? ` · ${esc(S.ajustes[x.ej])}` : ''}${ultimo(x.ej) ? ` · <b class="kg-plan">${kg(Math.max(...ultimo(x.ej).sets.map(s => s.kg)))} kg</b>` : ej(x.ej).ori ? ` · ~${kg(ej(x.ej).ori)} kg` : ''}</div></div></div>`).join('')}</div>`;
+      <div class="card ent-lista">${sig.ejercicios.map((x, i) => { const u = ultimo(x.ej), e = ej(x.ej), p = u ? Math.max(...u.sets.map(s => s.kg)) : e.ori;
+        return `<button class="ej-fila" data-info="${esc(x.ej)}">${foto(x.ej)}<div class="sp"><div class="ej-nom">${esc(e.nombre)}</div><div class="ej-res">${x.s} × ${x.r[1]}${p ? ` · ${u ? '' : '~'}${kg(p)} kg` : ' · primera vez'}${S.ajustes[x.ej] ? ` · ${esc(S.ajustes[x.ej])}` : ''}</div></div><span class="ej-est num">${i + 1}</span></button>`; }).join('')}</div>`;
   }
   h += planHTML();
   $('#app').innerHTML = h;
@@ -405,80 +406,107 @@ function consejoHTML(it, sg, fecha) {
   const [ico, cls] = ojo ? ['aviso', 'c-ojo'] : sg.sube ? ['sube', 'c-sube'] : sg.baja ? ['baja', 'c-baja'] : ['rayo', ''];
   return `<div class="consejo"><button class="consejo-l" data-consejo aria-expanded="false"><span class="consejo-ic ${cls}">${ic(ico, 16)}</span><span class="sp">${corto}</span><span class="consejo-v">${ic('der', 16)}</span></button><div class="consejo-mas"><div><p>${sg.txt}</p></div></div></div>`;
 }
-// Fila plegada del acordeón: foto, nombre y resumen (hecho: "52,5 kg × 8, 8, 7")
+// Fila de "A continuación" / "Hechos": foto, nombre y resumen (hecho: "52,5 kg × 8, 8, 7")
 function resumenEj(it) {
   const h = it.sets.filter(s => s.hecho), n = it.sets.length;
-  if (!h.length) { const k0 = it.sets[0] && it.sets[0].kg; return `${n} × ${it.r[1]} reps${k0 !== '' && k0 != null ? ` · ${kg(+k0)} kg` : ''}`; }
+  if (!h.length) { const k0 = it.sets[0] && it.sets[0].kg; return `${n} × ${it.r[1]}${k0 !== '' && k0 != null ? ` · ${kg(+k0)} kg` : ''}`; }
   return h.every(s => +s.kg === +h[0].kg) ? `${kg(+h[0].kg)} kg × ${h.map(s => s.reps).join(', ')}` : h.map(s => `${kg(+s.kg)}×${s.reps}`).join(' · ');
 }
-function estadoEj(it) {
+// A la derecha de la fila: ✓ si está hecho, anillo h/n si va a medias y, si no, su número en el orden
+function estadoEj(it, k) {
   const n = it.sets.length, h = it.sets.filter(s => s.hecho).length;
   if (n && h === n) return `<span class="ej-est ok">${SVG.check}</span>`;
-  return `<span class="ej-est"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5"/><circle cx="18" cy="18" r="15.5" style="stroke-dashoffset:${(97.4 * (1 - (n ? h / n : 0))).toFixed(1)}"/></svg><b>${h}/${n}</b></span>`;
+  if (!h) return `<span class="ej-est num">${k + 1}</span>`;
+  return `<span class="ej-est"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5"/><circle cx="18" cy="18" r="15.5" style="stroke-dashoffset:${(97.4 * (1 - h / n)).toFixed(1)}"/></svg><b>${h}/${n}</b></span>`;
 }
-const filaEj = it => `${foto(it.ej)}<div class="sp"><div class="t4 ej-nom">${esc(ej(it.ej).nombre)}</div><div class="xs mut ej-res">${resumenEj(it)}</div></div>${estadoEj(it)}`;
+const filaEj = (it, k) => `${foto(it.ej)}<div class="sp"><div class="ej-nom">${esc(ej(it.ej).nombre)}</div><div class="ej-res">${resumenEj(it)}</div></div>${estadoEj(it, k)}`;
+const IC_ABAJO = '<path d="M6 9.5l6 6 6-6"/>', IC_SALTAR = '<path d="M6 6l8.5 6L6 18z"/><path d="M18 6v12"/>';
+const verAnt = a => a && a !== '—' ? esc(a).replace('×', ' × ') : '—';
+const numSerie = (s, j) => s.pr ? `<span class="n-pr" title="Récord">${ic('trofeo', 16)}</span>` : j + 1;
 
+// Entreno en curso: el ejercicio que toca en grande (foto, descanso, series y consejo) y debajo lo que viene y lo hecho.
+// ejAbierto = el ejercicio en foco (−1 con todo hecho). Tocar una fila de la lista lo pone en foco.
 function vEntreno() {
-  const a = S.activa, d = diaRutina(a.rutina) || { nombre: '' };
-  if (ejAbierto === undefined || ejAbierto >= a.items.length) ejAbierto = ejActual(a);
+  const a = S.activa, d = diaRutina(a.rutina) || { nombre: '' }, n = a.items.length;
+  if (ejAbierto === undefined || ejAbierto >= n || ejAbierto < 0) ejAbierto = ejActual(a);
   const cuenta = () => [a.items.reduce((x, it) => x + it.sets.length, 0), a.items.reduce((x, it) => x + it.sets.filter(s => s.hecho).length, 0)];
-  const [tot, hechas] = cuenta();
-  let h = `<div class="top ent-top"><div class="row"><div class="sp"><div class="t3 ent-nom">${esc(d.nombre)}</div><div class="xs ent-sub"><span class="crono" id="crono"></span><span class="ent-pt">·</span><span id="eCuenta"><span class="gira" id="eHechas">${hechas}</span> de <span id="eTot">${tot}</span> series</span></div></div><button class="icono ent-mas" id="entMas" aria-label="Más opciones del entreno">${PUNTOS}</button></div>
-    <div class="prog ent-prog" id="eProg"><i style="transform:translateX(${tot ? hechas / tot * 100 - 100 : -100}%)"></i></div></div>`;
-  // Orden fijo mientras entrenas (el orden real en que los haces se guarda igual en it.orden): así nada salta de sitio
+  const hechoEj = it => it.sets.length > 0 && it.sets.every(s => s.hecho);
+  const [tot, hechas] = cuenta(), i0 = ejAbierto;
+  const seg = (it, k) => { const t = it.sets.length, hh = it.sets.filter(s => s.hecho).length; return `<i class="${t && hh === t ? 'h' : ''}${k === i0 ? ' a' : ''}"><b style="transform:scaleX(${t ? (hh / t).toFixed(3) : 0})"></b></i>`; };
+  let h = `<div class="top ent-top"><div class="ent-bar"><button class="ent-r" id="entMin" aria-label="Minimizar el entreno">${icl(IC_ABAJO, 22)}</button>
+      <div class="ent-tit"><div class="ent-nom">${esc(d.nombre)}</div><div class="ent-sub"><span class="crono" id="crono"></span><span class="ent-pt">·</span><span id="eCuenta"><span class="gira" id="eHechas">${hechas}</span> de <span id="eTot">${tot}</span> series</span></div></div>
+      <button class="ent-fin ${tot && hechas === tot ? 'listo' : ''}" id="fin">Terminar</button></div>
+    <div class="segs" id="eProg" role="progressbar" aria-label="Series hechas" aria-valuemin="0" aria-valuemax="${tot}" aria-valuenow="${hechas}">${a.items.map(seg).join('')}</div></div>`;
+  const filaSerie = (i, s, j, jA) => `<div class="fila ${s.hecho ? 'hecha' : j === jA ? 'ahora' : 'luego'}" data-f="${i}:${j}"><span class="n" data-n="${i}:${j}">${numSerie(s, j)}</span><span class="ant">${verAnt(s.ant)}</span>
+      <div class="celda ${s.hecho ? 'ok' : ''}" data-c="${i}:${j}"><input type="text" inputmode="decimal" autocomplete="off" value="${verNum(s.kg)}" placeholder="0" data-i="${i}" data-j="${j}" data-k="kg" aria-label="Kilos serie ${j + 1}"></div>
+      <div class="celda ${s.hecho ? 'ok' : ''}" data-c="${i}:${j}"><input type="number" inputmode="numeric" value="${s.reps}" placeholder="${s.ph}" data-i="${i}" data-j="${j}" data-k="reps" aria-label="Repeticiones serie ${j + 1}"></div>
+      <button class="chk ${s.hecho ? 'on' : ''}" data-i="${i}" data-j="${j}" aria-label="Serie ${j + 1} hecha" aria-pressed="${!!s.hecho}">${SVG.check}</button></div>`;
+  // El ejercicio en foco (mismo orden que la maqueta: ficha grande, descanso, series y consejo)
   const tarjeta = (it, i) => {
-    const e = ej(it.ej), sg = sugerencia(it, a.fecha), ok = it.sets.length && it.sets.every(s => s.hecho), ab = i === ejAbierto, cal = calentamientoHTML(it, i);
-    return `<div class="ej acc ${ok ? 'hecho' : ''} ${ab ? 'abierto' : ''}" data-ej="${i}">
-      <div class="ej-pl"><div class="ej-in"><button class="ej-fila" data-abrir="${i}" aria-expanded="${ab}">${filaEj(it)}</button></div></div>
-      <div class="ej-cuerpo"><div class="ej-in"><div class="ej-pad">
-      <div class="ej-cab"><div class="cab" data-info="${esc(it.ej)}">${foto(it.ej)}<div class="sp"><div class="t3">${esc(e.nombre)}</div>
-        <div class="mut sm" style="margin-top:2px">${it.sets.length} × ${it.r[1]} reps · ${tdesc(it.d + (sg.masDescanso || 0))} de descanso</div>${(S.ajustes[it.ej] || e.aj) ? `<div class="xs t-ter row" style="gap:4px;margin-top:2px">${ic('ajustes', 12)}<span class="sp" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(S.ajustes[it.ej] || e.aj)}</span></div>` : ''}</div></div>
-        <button class="icono ej-mas" data-mas="${i}" aria-label="Más opciones de ${esc(e.nombre)}">${PUNTOS}</button></div>
-      ${it.nota ? `<div class="xs mut ej-nota">${ic('nota', 12)}<span>«${esc(it.nota)}»</span></div>` : ''}
-      ${consejoHTML(it, sg, a.fecha)}
+    const e = ej(it.ej), sg = sugerencia(it, a.fecha), cal = calentamientoHTML(it, i), aj = S.ajustes[it.ej] || e.aj, jA = it.sets.findIndex(s => !s.hecho);
+    return `<div class="ej ej-act abierto ${hechoEj(it) ? 'hecho' : ''}" data-ej="${i}">
+      <section class="eh ${e.img ? '' : 'sin-foto'}"><button class="eh-foto" data-info="${esc(it.ej)}" aria-label="Ficha de ${esc(e.nombre)}">${e.img ? `<img src="fotos/${e.img}" alt="">` : `<span class="eh-sin">${ic('pesa', 40)}</span>`}</button><span class="eh-luz" aria-hidden="true"></span>
+        <div class="cab eh-txt"><div class="eh-chips"><span class="eh-n">${i + 1} de ${n}</span>${aj ? `<button class="eh-aj" data-aj="${i}" aria-label="Ajustes de la máquina: ${esc(aj)}">${ic('ajustes', 14)}<span>${esc(aj)}</span></button>` : ''}</div>
+          <div class="t3 eh-t">${esc(e.nombre)}</div><div class="eh-meta">${it.sets.length} × ${it.r[1]} · ${tdesc(it.d + (sg.masDescanso || 0))} de descanso</div></div>
+        <button class="eh-mas" data-mas="${i}" aria-label="Más opciones de ${esc(e.nombre)}">${PUNTOS}</button></section>
+      <div id="descSlot">${descansoHTML()}</div>
       ${cal ? `<details class="calent-d"><summary>${ic('llama', 16)}<span class="sp">Calentamiento</span><span class="cal-n">${(it.cal || []).filter(Boolean).length}/2</span><span class="calent-v">${ic('der', 16)}</span></summary>${cal}</details>` : ''}
-      <div class="tabla"><div class="h">Serie</div><div class="h">Anterior</div><div class="h">Kg</div><div class="h">Reps</div><div></div>
-      ${it.sets.map((s, j) => `<div class="n" data-n="${i}:${j}">${s.pr ? `<span class="lima" title="Récord">${ic('trofeo', 16)}</span>` : j + 1}</div><div class="ant">${s.ant || '—'}</div>
-        <div class="celda ${s.hecho ? 'ok' : ''}" data-c="${i}:${j}"><input type="text" inputmode="decimal" autocomplete="off" value="${verNum(s.kg)}" placeholder="0" data-i="${i}" data-j="${j}" data-k="kg" aria-label="Kilos serie ${j + 1}"></div>
-        <div class="celda ${s.hecho ? 'ok' : ''}" data-c="${i}:${j}"><input type="number" inputmode="numeric" value="${s.reps}" placeholder="${s.ph}" data-i="${i}" data-j="${j}" data-k="reps" aria-label="Repeticiones serie ${j + 1}"></div>
-        <button class="chk ${s.hecho ? 'on' : ''}" data-i="${i}" data-j="${j}" aria-label="Serie ${j + 1} hecha" aria-pressed="${!!s.hecho}">${SVG.check}</button>`).join('')}</div>
-      <div class="aviso-serie" data-av="${i}">${it.aviso || ''}</div>
-      <div class="acciones"><button class="mini" data-add="${i}">+ Serie</button></div>
-      </div></div></div></div>`;
+      <section class="ser"><div class="ser-h"><h3 class="t3">Series</h3><span class="pr-chip ${it.sets.some(s => s.pr) ? 'on' : ''}" data-prc>${ic('trofeo', 14)}Récord nuevo</span></div>
+        <div class="fila fila-h" aria-hidden="true"><span>Serie</span><span>Anterior</span><span>Kg</span><span>Reps</span><span></span></div>
+        ${it.sets.map((s, j) => filaSerie(i, s, j, jA)).join('')}
+        <div class="aviso-serie" data-av="${i}">${it.aviso || ''}</div>
+        <button class="mas-s" data-add="${i}">${ic('mas', 16)}Serie</button></section>
+      ${consejoHTML(it, sg, a.fecha)}
+      ${it.nota ? `<div class="ej-nota">${ic('nota', 14)}<span>«${esc(it.nota)}»</span></div>` : ''}</div>`;
   };
-  a.items.forEach((it, i) => { h += tarjeta(it, i); });
-  const todo = tot && hechas === tot;
-  h += `<button class="btn pri ${todo ? 'listo' : ''}" id="fin">Terminar entreno</button><div style="height:100px"></div>`;
+  const fila = k => `<div class="ej ej-li ${hechoEj(a.items[k]) ? 'hecho' : ''}" data-ej="${k}"><button class="ej-fila" data-abrir="${k}">${filaEj(a.items[k], k)}</button></div>`;
+  if (i0 >= 0) h += tarjeta(a.items[i0], i0);
+  else if (n) {
+    const vol = a.items.reduce((x, it) => x + it.sets.reduce((y, s) => y + (s.hecho ? (+s.kg || 0) * (+s.reps || 0) : 0), 0), 0);
+    h += `<section class="ent-todo"><span class="ent-todo-ok">${SVG.check}</span><div class="t2">Todo hecho</div><div class="mut">${hechas} ${hechas === 1 ? 'serie' : 'series'} · ${miles(Math.round(vol))} kg movidos</div><button class="btn pri" id="finTodo">Terminar entreno</button></section>`;
+  } else h += vacio('pesa', 'Sin ejercicios', 'Este entreno se ha quedado sin ejercicios.', 'Salir del entreno', 'finVacio');
+  // Lo que viene, en el orden en que toca después del que tienes en foco; y lo hecho, para corregirlo
+  const orden = Array.from({ length: n }, (_, k) => (Math.max(0, i0) + k) % n);
+  const pend = orden.filter(k => k !== i0 && !hechoEj(a.items[k])), hech = a.items.map((_, k) => k).filter(k => k !== i0 && hechoEj(a.items[k]));
+  if (pend.length) h += `<div class="sec ent-sec"><span class="t2">A continuación</span><span class="mut">${pend.length} ${pend.length === 1 ? 'ejercicio' : 'ejercicios'}</span></div><div class="card ent-lista">${pend.map(fila).join('')}</div>`;
+  if (hech.length) h += `<div class="sec ent-sec"><span class="t2">Hechos</span><span class="mut">${hech.length} de ${n}</span></div><div class="card ent-lista">${hech.map(fila).join('')}</div>`;
+  h += `<div class="menu-acc ent-acc"><button id="recortar"><span class="m-ic">${ic('reloj', 18)}</span><span class="sp">Voy justo de tiempo<small>Recorta lo que te queda</small></span></button>
+      <button id="cancel" class="m-peligro"><span class="m-ic">${ic('x', 18)}</span><span class="sp">Salir del entreno<small>Guarda lo hecho o descártalo</small></span></button></div>`;
   const y = scrollY; $('#app').innerHTML = h; scrollTo(0, y);
+  pintarDescanso(); // cablea −15 s / +15 s / Ya y pone el anillo en su punto
 
   const tc = () => { const el = $('#crono'); if (!el || !S.activa) { clearInterval(crono); return; } const s = Math.floor((Date.now() - S.activa.inicio) / 1000); el.textContent = `${Math.floor(s / 60)}:${pad(s % 60)}`; };
   clearInterval(crono); tc(); crono = setInterval(tc, 1000);
-  // Abre un ejercicio (y pliega el resto) con una transición suave; -1 los pliega todos
+  // Pone un ejercicio en foco: se repinta la pantalla y sube hasta él
   const abrir = (k, centrar = true) => {
-    ejAbierto = k;
-    $$('.ej[data-ej]').forEach(c => { const on = +c.dataset.ej === k; c.classList.toggle('abierto', on); const f = $('.ej-fila', c); if (f) f.setAttribute('aria-expanded', on); });
-    if (centrar && k >= 0) irA($(`.ej[data-ej="${k}"]`));
+    ejAbierto = k; vEntreno();
+    const c = $('.ej-act') || $('.ent-todo');
+    animar(c, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: E_OUT });
+    if (centrar && c) irA(c);
   };
   // Al marcar una serie solo se repinta lo que cambia (sin volver a dibujar toda la pantalla)
   const repintar = i => {
     const it = a.items[i], card = $(`.ej[data-ej="${i}"]`); if (!card) return vEntreno();
-    it.sets.forEach((s, j) => {
-      $$(`[data-c="${i}:${j}"]`, card).forEach(c => c.classList.toggle('ok', !!s.hecho));
-      const k = $(`input[data-i="${i}"][data-j="${j}"][data-k=kg]`, card); if (k && document.activeElement !== k && leerNum(k.value) !== String(s.kg ?? '')) k.value = verNum(s.kg);
-      const r = $(`input[data-i="${i}"][data-j="${j}"][data-k=reps]`, card); if (r && document.activeElement !== r && r.value !== String(s.reps ?? '')) r.value = s.reps ?? '';
-      const b = $(`.chk[data-i="${i}"][data-j="${j}"]`, card); if (b) { b.classList.toggle('on', !!s.hecho); b.setAttribute('aria-pressed', !!s.hecho); }
-      const n = $(`[data-n="${i}:${j}"]`, card); if (n) n.innerHTML = s.pr ? `<span class="lima" title="Récord">${ic('trofeo', 16)}</span>` : j + 1;
-    });
-    card.classList.toggle('hecho', it.sets.length > 0 && it.sets.every(s => s.hecho));
-    { const f = $('.ej-fila', card); if (f) f.innerHTML = filaEj(it); }
-    { const av = $(`[data-av="${i}"]`, card); if (av) av.innerHTML = it.aviso || ''; }
-    const [tot, he] = cuenta(), barra = $('#eProg i'), p = tot ? he / tot * 100 : 0, antes = +(barra.dataset.p ?? -1);
-    barra.style.transform = `translateX(${p - 100}%)`; barra.dataset.p = p;
-    if (p > antes && antes >= 0) { const pr = $('#eProg'); pr.classList.remove('brilla'); void pr.offsetWidth; pr.classList.add('brilla'); }
+    if (card.classList.contains('ej-act')) {
+      const jA = it.sets.findIndex(s => !s.hecho);
+      it.sets.forEach((s, j) => {
+        const f = $(`[data-f="${i}:${j}"]`, card); if (f) { f.classList.toggle('hecha', !!s.hecho); f.classList.toggle('ahora', !s.hecho && j === jA); f.classList.toggle('luego', !s.hecho && j !== jA); }
+        $$(`[data-c="${i}:${j}"]`, card).forEach(c => c.classList.toggle('ok', !!s.hecho));
+        const k = $(`input[data-i="${i}"][data-j="${j}"][data-k=kg]`, card); if (k && document.activeElement !== k && leerNum(k.value) !== String(s.kg ?? '')) k.value = verNum(s.kg);
+        const r = $(`input[data-i="${i}"][data-j="${j}"][data-k=reps]`, card); if (r && document.activeElement !== r && r.value !== String(s.reps ?? '')) r.value = s.reps ?? '';
+        const b = $(`.chk[data-i="${i}"][data-j="${j}"]`, card); if (b) { b.classList.toggle('on', !!s.hecho); b.setAttribute('aria-pressed', !!s.hecho); }
+        const nn = $(`[data-n="${i}:${j}"]`, card); if (nn) nn.innerHTML = numSerie(s, j);
+      });
+      const pc = $('[data-prc]', card); if (pc) pc.classList.toggle('on', it.sets.some(s => s.pr));
+      const av = $(`[data-av="${i}"]`, card); if (av) av.innerHTML = it.aviso || '';
+    } else { const f = $('.ej-fila', card); if (f) f.innerHTML = filaEj(it, i); }
+    card.classList.toggle('hecho', hechoEj(it));
+    const [tot, he] = cuenta(), sg = $$('#eProg i')[i];
+    if (sg) { const t = it.sets.length, hh = it.sets.filter(s => s.hecho).length; sg.classList.toggle('h', !!t && hh === t); sg.firstChild.style.transform = `scaleX(${t ? (hh / t).toFixed(3) : 0})`; }
+    $('#eProg').setAttribute('aria-valuenow', he); $('#eProg').setAttribute('aria-valuemax', tot);
     girar($('#eHechas'), he); $('#eTot').textContent = tot;
     $('#fin').classList.toggle('listo', !!tot && he === tot);
   };
-  { const [t0, h0] = cuenta(); $('#eProg i').dataset.p = t0 ? h0 / t0 * 100 : 0; }
   // Recompensa al marcar: el ✓ salta con una onda y la fila se ilumina de lado a lado
   const premio = (i, j) => {
     const b = $(`.chk[data-i="${i}"][data-j="${j}"]`); if (!b || reducido()) return;
@@ -504,19 +532,23 @@ function vEntreno() {
       $('#ntok', sh).onclick = () => { it.nota = t.value.trim(); guardar(); cerrarHoja(); rehacer(i); };
     });
   };
-  // Menú "…" de cada ejercicio: lo que no se usa en cada serie (vídeo, ajustes, nota, quitar serie, cambiar máquina)
+  // Menú "…" de cada ejercicio: lo que no se usa en cada serie (vídeo, ficha, ajustes, nota, quitar serie, cambiar máquina, saltar)
   const menuEj = i => {
-    const it = a.items[i], e = ej(it.ej), aj = S.ajustes[it.ej] || e.aj;
+    const it = a.items[i], e = ej(it.ej), aj = S.ajustes[it.ej] || e.aj, sig = ejSiguiente(a, i);
     hoja(`<div class="eyebrow">${esc(e.grupo)}</div><div class="t2" style="margin:2px 0 14px">${esc(e.nombre)}</div><div class="menu-acc">
       ${e.video ? `<button data-video="${esc(it.ej)}"><span class="m-ic lima">${ic('play', 18)}</span><span class="sp">Cómo se hace</span></button>` : ''}
+      <button data-mficha><span class="m-ic">${ic('idea', 18)}</span><span class="sp">Ficha y progreso</span></button>
       <button data-majuste><span class="m-ic">${ic('ajustes', 18)}</span><span class="sp">Ajustes de la máquina${aj ? `<small>${esc(aj)}</small>` : ''}</span></button>
       <button data-nota="${i}"><span class="m-ic">${ic('nota', 18)}</span><span class="sp">${it.nota ? 'Cambiar la nota' : 'Apuntar una nota'}</span></button>
       ${it.sets.length > 1 ? `<button data-del="${i}"><span class="m-ic">${icl(IC_MENOS, 18)}</span><span class="sp">Quitar una serie</span></button>` : ''}
-      <button data-swap="${i}"><span class="m-ic">${icl(IC_CAMBIO, 18)}</span><span class="sp">Cambiar de máquina</span></button></div>`, null, sh => {
+      <button data-swap="${i}"><span class="m-ic">${icl(IC_CAMBIO, 18)}</span><span class="sp">Cambiar de máquina</span></button>
+      ${sig >= 0 && sig !== i ? `<button data-saltar><span class="m-ic">${icl(IC_SALTAR, 18)}</span><span class="sp">Saltar por ahora<small>Pasa a ${esc(ej(a.items[sig].ej).nombre)}</small></span></button>` : ''}</div>`, null, sh => {
+      $('[data-mficha]', sh).onclick = () => ficha(it.ej);
       $('[data-majuste]', sh).onclick = () => editarAjuste(it.ej, () => rehacer(i));
       $('[data-nota]', sh).onclick = () => accNota(i);
       { const x = $('[data-del]', sh); if (x) x.onclick = () => { cerrarHoja(); accDel(i); }; }
       $('[data-swap]', sh).onclick = () => accSwap(i);
+      { const x = $('[data-saltar]', sh); if (x) x.onclick = () => { cerrarHoja(); abrir(sig); }; }
     });
   };
   // Cablea los controles de una tarjeta (o de toda la pantalla): así +Serie, Nota, Cambiar máquina… repintan solo su tarjeta
@@ -535,48 +567,45 @@ function vEntreno() {
       it.aviso = p && quedan ? `<span class="av-ic ${p.dir}">${ic(p.dir, 14)}</span><span>${p.txt}</span>` : '';
     } else it.aviso = '';
     guardar(); repintar(i);
-    if (!s.hecho) return;
+    if (!s.hecho) { pintarDescanso(); return; }
     premio(i, j);
     if (navigator.vibrate) navigator.vibrate(30);
     if (s.pr) celebrarRecord(it, s, b);
-    const acabado = it.sets.every(x => x.hecho);
+    const acabado = it.sets.every(x => x.hecho), sig = ejSiguiente(a, i);
     if (acabado && !acabado0) {
-      // Ejercicio terminado: se pliega y se abre el siguiente (o, si era el último, se va a "Terminar entreno")
-      const sig = ejSiguiente(a, i);
-      setTimeout(() => { if (S.activa !== a || ejAbierto !== i) return; abrir(sig, sig >= 0); if (sig < 0) irA($('#fin'), null, parseFloat(getComputedStyle(document.body).paddingBottom) + 84); }, 420);
+      // Ejercicio terminado: pasa al siguiente (o, si era el último, a "Todo hecho")
+      setTimeout(() => { if (S.activa !== a || ejAbierto !== i) return; abrir(sig); }, 420);
     } else {
-      // La siguiente serie, a la vista (que no quede debajo del descanso)
+      // La siguiente serie, a la vista (que no quede debajo del botón de IA)
       const nx = $(`.chk[data-i="${i}"][data-j="${it.sets.findIndex(x => !x.hecho)}"]`);
       setTimeout(() => { if (!nx || !nx.isConnected) return; const lim = innerHeight - parseFloat(getComputedStyle(document.body).paddingBottom) - 70, r = nx.getBoundingClientRect(); if (r.bottom > lim) irA(nx, r.bottom - lim + 8); }, 60);
     }
-    iniciarTimer(it.d + (sugerencia(it, a.fecha).masDescanso || 0));
+    if (sig < 0) pararTimer(); else iniciarTimer(it.d + (sugerencia(it, a.fecha).masDescanso || 0));
   });
   $$('[data-add]', R).forEach(b => b.onclick = () => accAdd(+b.dataset.add));
-  $$('[data-abrir]', R).forEach(b => b.onclick = () => { const k = +b.dataset.abrir; abrir(k === ejAbierto ? -1 : k); });
+  $$('[data-abrir]', R).forEach(b => b.onclick = () => abrir(+b.dataset.abrir));
   $$('[data-mas]', R).forEach(b => b.onclick = () => menuEj(+b.dataset.mas));
+  $$('[data-aj]', R).forEach(b => b.onclick = () => { const i = +b.dataset.aj; editarAjuste(a.items[i].ej, () => rehacer(i)); });
   $$('[data-consejo]', R).forEach(b => b.onclick = () => { const c = b.closest('.consejo'), on = c.classList.toggle('abierto'); b.setAttribute('aria-expanded', on); });
   $$('[data-info]', R).forEach(b => b.onclick = () => ficha(b.dataset.info));
   $$('[data-cal]', R).forEach(b => b.onclick = () => {
     const [i, c] = b.dataset.cal.split(':').map(Number), it = a.items[i]; it.cal = it.cal || []; it.cal[c] = !it.cal[c]; guardar(); b.classList.toggle('on', !!it.cal[c]);
     const ico = b.querySelector('svg:last-child'); if (ico) ico.outerHTML = ic(it.cal[c] ? 'checkC' : 'check', 18);
-    const n = b.closest('.calent-d') && $('.cal-n', b.closest('.calent-d')); if (n) n.textContent = `${it.cal.filter(Boolean).length}/2`;
+    const nc = b.closest('.calent-d') && $('.cal-n', b.closest('.calent-d')); if (nc) nc.textContent = `${it.cal.filter(Boolean).length}/2`;
   });
   };
-  const rehacer = i => { const c = $(`.ej[data-ej="${i}"]`); if (!c) return vEntreno(); c.outerHTML = tarjeta(a.items[i], i); cablear($(`.ej[data-ej="${i}"]`)); repintar(i); };
+  const rehacer = i => { const c = $(`.ej[data-ej="${i}"]`); if (!c || !c.classList.contains('ej-act')) return vEntreno(); c.outerHTML = tarjeta(a.items[i], i); cablear($(`.ej[data-ej="${i}"]`)); pintarDescanso(); repintar(i); };
   cablear($('#app'));
   const salir = () => hoja(`<div class="t2">¿Salir del entreno?</div><p class="mut" style="margin:8px 0 16px">Puedes guardar lo que llevas o descartarlo.</p>
     <button class="btn pri" id="sg">Guardar lo hecho y terminar</button><button class="btn" id="sd" style="color:var(--mal)">Descartar entreno</button>`, null, sh => {
     $('#sg', sh).onclick = () => { cerrarHoja(); terminar(); };
     $('#sd', sh).onclick = () => { S.activa = null; guardar(); pararTimer(); cerrarHoja(); render(); setTimeout(comprobarVersion, 1000); };
   });
-  // Cabecera ligera: lo que no se usa a cada rato (recortar, salir) va en el menú "…"
-  $('#entMas').onclick = () => hoja(`<div class="eyebrow">En curso</div><div class="t2" style="margin:2px 0 14px">${esc(d.nombre)}</div><div class="menu-acc">
-      <button id="recortar"><span class="m-ic">${ic('reloj', 18)}</span><span class="sp">Voy justo de tiempo<small>Recorta lo que te queda</small></span></button>
-      <button id="cancel" class="m-peligro"><span class="m-ic">${ic('x', 18)}</span><span class="sp">Salir del entreno</span></button></div>`, null, sh => {
-    $('#recortar', sh).onclick = justoDeTiempo;
-    $('#cancel', sh).onclick = salir;
-  });
-  $('#fin').onclick = () => {
+  $('#entMin').onclick = () => { tab = 'inicio'; render(); scrollTo(0, 0); };
+  $('#recortar').onclick = justoDeTiempo;
+  $('#cancel').onclick = salir;
+  { const v = $('#finVacio'); if (v) v.onclick = salir; }
+  const fin = () => {
     const quedan = a.items.reduce((x, it) => x + it.sets.filter(s => !s.hecho).length, 0);
     if (!quedan) return terminar();
     hoja(`<div class="t2">¿Terminar ya?</div><p class="mut" style="margin:8px 0 16px">Te ${quedan === 1 ? 'queda 1 serie' : `quedan ${quedan} series`} sin marcar. Se guarda solo lo que has hecho.</p>
@@ -585,6 +614,8 @@ function vEntreno() {
       $('#fno', sh).onclick = () => cerrarHoja();
     });
   };
+  $('#fin').onclick = fin;
+  { const t = $('#finTodo'); if (t) t.onclick = fin; }
 }
 // Récord: píldora lima que baja desde arriba con un brillo, y confeti que sale del ✓
 function celebrarRecord(it, s, desde) {
@@ -745,58 +776,83 @@ function revision(fecha, rutinaId, items) {
 
 // ================= Descanso =================
 // El fin del descanso se guarda en S.activa.descansoFin: si la app se recarga, el descanso sigue donde iba.
-// Pastilla compacta encima de las pestañas con una barra que se vacía; el botón de IA se encoge a su lado para no tapar los ✓.
+// Estado: tEnd (fin, 0 = sin descanso), tTot (total, para el anillo) y tInt (cuenta en marcha; sin él y con tEnd = "¡Serie 2!").
+// La tarjeta de Entreno se pinta desde ese estado (descansoHTML); la franja #encurso e Inicio leen el mismo descansoFin.
 let tEnd = 0, tInt = null, tTot = 0, tUlt = -1;
+const C_DESC = 2 * Math.PI * 47, mmss = s => `${Math.floor(s / 60)}:${pad(s % 60)}`;
+// Sin descanso en marcha, la tarjeta enseña lo que toca ahora y cuánto descansarás (no salta nada de sitio al marcar ✓)
+function descansoHTML() {
+  const a = S.activa; if (!a) return '';
+  const sig = siguienteSerie(); if (!sig && !tEnd) return '';
+  const it = a.items[ejAbierto] || a.items[0], dur = it ? it.d + (sugerencia(it, a.fecha).masDescanso || 0) : 90;
+  const que = sig ? (sig.i !== ejAbierto ? esc(ej(a.items[sig.i].ej).nombre) : `serie ${sig.n}`) : '';
+  const fin = !!tEnd && !tInt, r = tEnd ? Math.max(0, Math.ceil((tEnd - Date.now()) / 1000)) : dur;
+  const reloj = `<div class="reloj"><svg viewBox="0 0 108 108" aria-hidden="true"><defs><linearGradient id="gDesc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ecff7a"/><stop offset="1" stop-color="#b3d81e"/></linearGradient></defs>
+    <circle class="t-pista" cx="54" cy="54" r="47"/><circle class="t-arco" cx="54" cy="54" r="47" stroke-dasharray="${C_DESC.toFixed(1)}" stroke-dashoffset="0" transform="rotate(-90 54 54)"/></svg>
+    <div class="reloj-c"><b class="t">${mmss(r)}</b><span class="t-ok">${SVG.check}</span><span class="reloj-u">descanso</span></div></div>`;
+  if (!tEnd) return `<section class="desc quieto">${reloj}<div class="desc-d"><div class="t-et">Ahora: ${que}</div><div class="t-luego"><b>${sig.txt}</b></div>
+    <div class="desc-pista">${ic('reloj', 14)}<span>Empieza al marcar ✓</span></div></div></section>`;
+  return `<section class="desc timer ${fin ? 'fin' : ''}" role="timer" aria-label="Descanso">${reloj}<div class="desc-d"><div class="t-et" id="tl">${fin ? (sig ? `¡Serie ${sig.n}!` : '¡Siguiente serie!') : sig ? `Siguiente: ${que}` : 'Descanso'}</div><div class="t-luego" id="tLuego">${sig ? `<b>${sig.txt}</b>` : ''}</div>
+    <div class="desc-bs"><button id="tMenos" aria-label="Quitar 15 segundos">−15 s</button><button id="tMas" aria-label="Sumar 15 segundos">+15 s</button><button id="tx" aria-label="Saltar el descanso">${icl(IC_SALTAR, 15)}Ya</button></div></div></section>`;
+}
+function pintarDescanso() {
+  const s = $('#descSlot'); if (!s) return;
+  s.innerHTML = descansoHTML();
+  const t = $('.timer', s);
+  if (t) { $('#tMenos', t).onclick = () => moverDescanso(-15); $('#tMas', t).onclick = () => moverDescanso(15); $('#tx', t).onclick = pararTimer; }
+  anilloDescanso();
+}
+// El anillo se vacía solo con una animación lineal (sigue bien aunque el JS vaya a tirones); al acabar se llena en lima
+function anilloDescanso() {
+  const c = $('.timer .t-arco'); if (!c) return;
+  c.getAnimations && c.getAnimations().forEach(x => x.cancel());
+  const resto = tInt ? Math.max(0, tEnd - Date.now()) : 0, f = tInt ? Math.min(1, resto / tTot) : 1, o = v => (C_DESC * (1 - v)).toFixed(2) + 'px';
+  c.style.strokeDashoffset = tInt ? o(0) : o(1);
+  if (tInt && !reducido() && c.animate) c.animate([{ strokeDashoffset: o(f) }, { strokeDashoffset: o(0) }], { duration: resto, easing: 'linear', fill: 'backwards' });
+  else if (tInt) c.style.strokeDashoffset = o(f);
+}
 function iniciarTimer(seg, total) {
   tEnd = Date.now() + seg * 1000; tTot = Math.max(1, total || seg) * 1000; tUlt = -1; if (tInt) clearInterval(tInt);
-  let el = $('.timer'); if (!el) { el = document.createElement('div'); el.className = 'timer'; el.setAttribute('role', 'timer'); document.body.appendChild(el); animar(el, [{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: E_OUT }); }
-  const sig = siguienteSerie();
-  el.innerHTML = `<div class="t-num"><span class="t"></span><span class="t-ok">${SVG.check}</span></div><div class="sp t-info"><div class="t-et" id="tl">${sig ? `Luego, serie ${sig.n}` : 'Descanso'}</div><div class="t-luego" id="tLuego">${sig ? `<b>${sig.txt}</b>` : ''}</div></div><button id="t30" aria-label="Sumar 30 segundos">+30 s</button><button id="tx" aria-label="Saltar descanso">${ic('x', 18)}</button><i class="t-barra" aria-hidden="true"></i>`;
-  $('#t30').onclick = () => { tEnd = Math.max(tEnd, Date.now()) + 30000; tTot = Math.max(tTot, tEnd - Date.now()); guardarFinDescanso(tEnd); el.classList.remove('fin', 'ultimos'); const s = siguienteSerie(); $('#tl').textContent = s ? `Luego, serie ${s.n}` : 'Descanso'; $('#tLuego').innerHTML = s ? `<b>${s.txt}</b>` : ''; barraDescanso(); if (!tInt) tInt = setInterval(tick, 250); tick(); };
-  $('#tx').onclick = pararTimer;
-  el.classList.remove('fin', 'ultimos'); guardarFinDescanso(tEnd);
-  barraDescanso(); marcarDescanso();
-  tick(); tInt = setInterval(tick, 250);
+  tInt = setInterval(tick, 250); guardarFinDescanso(tEnd);
+  pintarDescanso();
+  const t = $('.timer'); if (t) animar($('.desc-bs', t), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: E_OUT });
+  tick();
 }
-// La barra se vacía sola con una animación lineal (sigue bien aunque el JS vaya a tirones)
-function barraDescanso() {
-  const b = $('.timer .t-barra'); if (!b) return;
-  b.getAnimations && b.getAnimations().forEach(x => x.cancel());
-  const resto = Math.max(0, tEnd - Date.now()), f = Math.min(1, resto / tTot);
-  b.style.transform = `scaleX(${f})`;
-  if (!reducido() && b.animate) b.animate([{ transform: `scaleX(${f})` }, { transform: 'scaleX(0)' }], { duration: resto, easing: 'linear', fill: 'forwards' });
+// −15 s / +15 s: mueven el final; −15 s no baja de "ya" y +15 s tras "¡Serie 2!" vuelve a contar
+function moverDescanso(d) {
+  if (!tEnd || (d < 0 && !tInt)) return;
+  const ahora = Date.now();
+  if (d < 0) tEnd = Math.max(ahora, tEnd + d * 1000);
+  else { tEnd = Math.max(tEnd, ahora) + d * 1000; tTot = Math.max(tTot, tEnd - ahora); }
+  guardarFinDescanso(tEnd); tUlt = -1;
+  if (!tInt) tInt = setInterval(tick, 250);
+  pintarDescanso(); tick();
 }
 function guardarFinDescanso(fin) { if (S.activa) { if (fin) { S.activa.descansoFin = fin; S.activa.descansoTot = Math.round(tTot / 1000); } else { delete S.activa.descansoFin; delete S.activa.descansoTot; } guardarLuego(); } }
-// body.descanso: la pastilla está a la vista (en Entreno); el botón de IA se encoge a su lado
-function marcarDescanso() { document.body.classList.toggle('descanso', !!$('.timer') && !$('#encurso')); }
 // Sin sonido a propósito (el usuario no quiere que suene en el gym): el fin del descanso solo se avisa en pantalla.
 function tick() {
-  const el = $('.timer'); if (!el) return;
-  const r = Math.max(0, Math.ceil((tEnd - Date.now()) / 1000));
-  $('.t', el).textContent = `${Math.floor(r / 60)}:${pad(r % 60)}`;
-  if (reducido()) { const b = $('.t-barra', el); if (b) b.style.transform = `scaleX(${Math.min(1, Math.max(0, tEnd - Date.now()) / tTot)})`; }
-  el.classList.toggle('ultimos', r > 0 && r <= 5);
-  if (r > 0 && r <= 5 && r !== tUlt) { tUlt = r; animar($('.t', el), [{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 420, easing: E_OUT }); }
-  const ec = $('#ecT'); if (ec) ec.textContent = r > 0 ? `Descanso ${Math.floor(r / 60)}:${pad(r % 60)}` : '¡Siguiente serie!';
-  if (r <= 0) {
+  if (!tEnd) return;
+  const r = Math.max(0, Math.ceil((tEnd - Date.now()) / 1000)), el = $('.timer');
+  if (el) {
+    const t = $('.t', el); t.textContent = mmss(r);
+    if (reducido() && tInt) { const c = $('.t-arco', el); if (c) c.style.strokeDashoffset = (C_DESC * (1 - Math.min(1, Math.max(0, tEnd - Date.now()) / tTot))).toFixed(2) + 'px'; }
+    el.classList.toggle('ultimos', r > 0 && r <= 5);
+    if (r > 0 && r <= 5 && r !== tUlt) { tUlt = r; animar(t, [{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 420, easing: E_OUT }); }
+  }
+  const ec = $('#ecT'); if (ec) ec.textContent = r > 0 ? `Descanso ${mmss(r)}` : '¡Siguiente serie!';
+  if (r <= 0 && tInt) {
     clearInterval(tInt); tInt = null; if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
-    const s = siguienteSerie();
-    $('#tl').textContent = s ? `¡Serie ${s.n}!` : '¡Siguiente serie!'; $('#tLuego').innerHTML = s ? `<b>${s.txt}</b>` : '';
-    el.classList.add('fin');
+    pintarDescanso();
     // La fila de la serie que toca late una vez
+    const s = siguienteSerie();
     if (s && S.activa && tab === 'hoy') $$(`[data-c="${s.i}:${s.j}"]`).forEach(c => { c.classList.remove('toca'); void c.offsetWidth; c.classList.add('toca'); setTimeout(() => c.classList.remove('toca'), 900); });
     const fin = tEnd; setTimeout(() => { if (tEnd === fin && !tInt) pararTimer(); }, 3500);
   }
 }
 function pararTimer() {
-  if (tInt) clearInterval(tInt); tInt = null; if (S.activa && S.activa.descansoFin) guardarFinDescanso(0);
-  const el = $('.timer');
-  if (el) {
-    // Sale hacia abajo; mientras, ya no cuenta como descanso (la clase timer se quita al momento)
-    el.className = 'timer-sale'; el.removeAttribute('role');
-    if (reducido()) el.remove(); else setTimeout(() => el.remove(), 200);
-  }
-  marcarDescanso();
+  if (tInt) clearInterval(tInt); tInt = null; tEnd = 0; if (S.activa && S.activa.descansoFin) guardarFinDescanso(0);
+  pintarDescanso();
+  if ($('#encurso')) franjaEnCurso();
 }
 
 // ================= Calendario =================
@@ -932,10 +988,10 @@ function ficha(id) {
 // ================= Rutina =================
 // Plan de entreno (dentro de la pestaña Entreno): días en rotación, se editan con un toque.
 function planHTML() {
-  return `<div class="sec"><span class="t2">Tu plan</span><span class="mut">Van rotando en este orden</span></div><div class="card" style="padding:4px 16px">${S.rutina.map((d, i) => {
+  return `<div class="sec"><span class="t2">Tu plan</span><span class="mut">Van rotando en este orden</span></div><div class="card ent-lista">${S.rutina.map((d, i) => {
     const prox = i === S.siguiente % S.rutina.length;
-    return `<button class="ejr" data-edit="${i}">${foto(d.ejercicios[0] && d.ejercicios[0].ej)}<div class="sp"><div class="t4">${esc(d.nombre)}</div><div class="mut xs">${prox ? '<span class="lima">Próximo</span> · ' : ''}${d.ejercicios.length} ejercicios · ~${minutos(d)} min</div></div>${ic('der', 18, 'style="color:var(--ter)"')}</button>`;
-  }).join('')}<button class="ejr" id="nuevodia"><span class="icono">${ic('mas', 16)}</span><div class="sp mut sm">Añadir día</div></button></div>`;
+    return `<button class="ej-fila" data-edit="${i}">${foto(d.ejercicios[0] && d.ejercicios[0].ej)}<div class="sp"><div class="ej-nom">${esc(d.nombre)}</div><div class="ej-res">${prox ? '<span class="lima">Próximo</span> · ' : ''}${d.ejercicios.length} ejercicios · ~${minutos(d)} min</div></div>${ic('der', 18, 'style="color:var(--ter)"')}</button>`;
+  }).join('')}<button class="ej-fila" id="nuevodia"><span class="foto plan-mas">${ic('mas', 20)}</span><div class="sp ej-res">Añadir día</div></button></div>`;
 }
 function cablearPlan() {
   $$('[data-edit]').forEach(b => b.onclick = () => editarDia(+b.dataset.edit));
