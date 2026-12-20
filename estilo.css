@@ -271,7 +271,7 @@ button.chip{min-height:36px;padding:0 12px}
 .ini-ent{display:flex;flex-direction:column;align-items:flex-start;min-height:186px;padding:16px 16px 16px 18px}
 .ini-ent>*{position:relative}
 .ini-ent .luz{position:absolute;right:20px;top:36px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(212,242,74,.18),transparent 70%)}
-.ini-foto{position:absolute;right:-18px;top:-4px;width:194px;height:194px;-webkit-mask-image:radial-gradient(circle at 55% 52%,#000 40%,transparent 70%);mask-image:radial-gradient(circle at 55% 52%,#000 40%,transparent 70%)}
+.ini-foto{position:absolute;right:-16px;top:-4px;width:194px;height:194px;-webkit-mask-image:radial-gradient(circle at 55% 52%,#000 40%,transparent 70%);mask-image:radial-gradient(circle at 55% 52%,#000 40%,transparent 70%)}
 .ini-foto img{width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s}
 .ini-foto img.ok{opacity:1}
 .ini-ent h3{max-width:min(190px,calc(100% - 140px));margin-top:10px;font-size:var(--f2);font-weight:700;letter-spacing:-.03em;line-height:1.08}
