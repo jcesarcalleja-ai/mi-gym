@@ -15,6 +15,7 @@ async function leerSalud(avisar) {
     const r = await fetch(`${c.u}?clave=${encodeURIComponent(c.k)}&salud=1&t=${Date.now()}`, { cache: 'no-store' });
     const d = await r.json();
     if (!d || !d.dias) { if (avisar) toast('Falta actualizar la conexión con tu Drive'); return false; }
+    try { if (d.voz && localStorage.getItem('migym.voz') !== d.voz) localStorage.setItem('migym.voz', d.voz); } catch (e) {} // clave de voz (Gemini): llega del servidor, sin teclearla
     S.salud = S.salud || {};
     let cambia = false;
     Object.entries(d.dias).forEach(([f, x]) => {

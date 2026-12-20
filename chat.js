@@ -501,7 +501,7 @@ const SRVoz = () => window.SpeechRecognition || window.webkitSpeechRecognition;
 // Del mejor al de reserva (como vervideo): en el plan gratuito cada modelo tiene su propio cupo diario
 const VOZ_MODELOS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 const lsVoz = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return ''; };
-const claveVoz = () => lsVoz('migym.voz') || (/^AIza/.test(claveIA()) ? claveIA() : '');
+const claveVoz = () => lsVoz('migym.voz') || (/^(AIza|AQ\.)/.test(claveIA()) ? claveIA() : '');
 const convOn = () => lsVoz('migym.voz.conv') === '1';
 // Modelos sin cupo hoy o saturados: { modelo: hasta (ms) }. Se guarda para no gastar tiempo probándolos en cada mensaje.
 function agotadosVoz() { try { const d = JSON.parse(lsVoz('migym.voz.agotados') || '{}'), t = Date.now(); for (const m in d) if (!(d[m] > t)) delete d[m]; return d; } catch (e) { return {}; } }
@@ -789,7 +789,7 @@ document.addEventListener('contextmenu', e => { if (enFab(e)) e.preventDefault()
 function campoVoz() {
   const k = lsVoz('migym.voz');
   return `<div class="voz-aj"><div class="t3 row" style="gap:8px">${k ? `<span style="color:var(--ok)">${ic('checkC', 18)}</span>` : ''}Clave de voz (Gemini)</div>
-    <p class="mut sm" style="margin:6px 0 10px">Para entenderte mejor al hablar aunque haya música. Es gratis (empieza por AIza) o pega el código que te pasaron. Sin ella se usa el dictado del iPhone.</p>
+    <p class="mut sm" style="margin:6px 0 10px">Para entenderte mejor al hablar aunque haya música. Es gratis o pega el código que te pasaron. Sin ella se usa el dictado del iPhone.</p>
     <div class="row"><input class="campo sp" id="vozClave" type="password" autocomplete="off" placeholder="${k ? 'Nueva clave' : 'AIza... o código'}"><button class="mini l" id="vozOk" style="height:50px">Guardar</button></div>
     ${k ? '<div class="row" style="margin-top:8px"><button class="mini" id="vozBorra" style="color:var(--mal)">Quitar clave de voz</button></div>' : ''}</div>`;
 }
@@ -797,7 +797,7 @@ function cablearVoz() {
   const ok = $('#vozOk'); if (!ok) return;
   ok.onclick = () => {
     const v = $('#vozClave').value.trim(); if (!v) return;
-    if (/^AIza[\w-]{20,}$/.test(v)) { lsVoz('migym.voz', v); lsVoz('migym.voz.agotados', null); toast('Clave de voz guardada'); render(); } else activarCodigo(v);
+    if (/^(AIza[\w-]{20,}|AQ\.[\w.-]{20,})$/.test(v)) { lsVoz('migym.voz', v); lsVoz('migym.voz.agotados', null); toast('Clave de voz guardada'); render(); } else activarCodigo(v);
   };
   const bo = $('#vozBorra'); if (bo) bo.onclick = async () => { if (await confirmar('¿Quitar la clave de voz?', 'Al hablar se usará el dictado del iPhone.', 'Quitar')) { lsVoz('migym.voz', null); render(); } };
 }
