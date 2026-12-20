@@ -89,17 +89,24 @@ function fuerzaMantenida() {
   return { l, m, nivel, frase };
 }
 const flecha = d => d > 2 ? ['sube', 'ok'] : d < -2 ? ['baja', 'mal'] : ['igual2', 'igual'];
+// Color del semáforo de fuerza (verde, ámbar, rojo)
+const COLOR_FZ = { verde: 'var(--ok)', ambar: 'var(--ambar)', rojo: 'var(--mal)' };
+// Widget pequeño de la rejilla de Progreso: la media de fuerza en grande; el detalle por máquina va en tarjetaFuerza()
+function widgetFuerza() {
+  const fz = fuerzaMantenida();
+  if (!fz) return `<div class="card">${etiquetaWidget('var(--sec)', 'rayo', 'Fuerza')}<div class="wn cero">—</div><div class="ws">Aún sin comparar</div></div>`;
+  return `<div class="card">${etiquetaWidget(COLOR_FZ[fz.nivel], 'rayo', 'Fuerza')}<div class="wn">${signo(fz.m)}${pct1(fz.m)}<small>%</small></div><div class="ws">${fz.nivel === 'verde' ? (fz.m > 2 ? 'Más fuerte' : 'La mantienes') : fz.nivel === 'ambar' ? 'Bajando un poco' : 'Perdiendo fuerza'} · vs hace un mes</div></div>`;
+}
 function tarjetaFuerza() {
   const fz = fuerzaMantenida(), logs = Object.values(S.logs).flat();
   if (!fz) {
     if (!logs.length) return '';
     const prim = logs.map(x => x.fecha).sort()[0], faltan = Math.max(1, 28 - diasEntre(prim, hoy()));
-    return `<div class="card fz"><div class="row" style="gap:10px"><span class="icono">${ic('trofeo', 17)}</span><div class="sp"><div class="t3">¿Mantienes la fuerza?</div><div class="mut xs">${diasEntre(prim, hoy()) < 28 ? `En ${faltan} ${faltan === 1 ? 'día' : 'días'} lo comparo con tus primeras semanas` : 'Repite tus máquinas principales para poder compararlas'}</div></div></div></div>`;
+    return `<div class="card fz">${etiquetaWidget('var(--sec)', 'rayo', '¿Mantienes la fuerza?')}<div class="ws" style="margin-top:8px">${diasEntre(prim, hoy()) < 28 ? `En ${faltan} ${faltan === 1 ? 'día' : 'días'} lo comparo con tus primeras semanas` : 'Repite tus máquinas principales para poder compararlas'}</div></div>`;
   }
-  const [icono] = flecha(fz.m);
-  return `<div class="card fz ${fz.nivel}"><div class="row" style="gap:10px;align-items:flex-start"><span class="fz-ic">${ic(icono, 18)}</span><div class="sp"><div class="eyebrow">¿Mantienes la fuerza?</div><div class="t3" style="margin-top:2px">${fz.nivel === 'verde' ? (fz.m > 2 ? 'Más fuerte' : 'Sí, la mantienes') : fz.nivel === 'ambar' ? 'Bajando un poco' : 'Estás perdiendo fuerza'} <span class="fz-pct">${signo(fz.m)}${pct1(fz.m)} %</span></div><div class="mut xs" style="margin-top:2px">${fz.frase}</div></div></div>
+  return `<div class="card fz ${fz.nivel}">${etiquetaWidget(COLOR_FZ[fz.nivel], 'rayo', '¿Mantienes la fuerza?')}<div class="ws" style="margin-top:8px">${fz.frase}</div>
     <div class="fz-l">${fz.l.map(x => { const [i, c] = flecha(x.d); return `<button class="fz-it" data-info="${esc(x.id)}"><span class="sp">${esc(ej(x.id).nombre)}</span><span class="t-ter xs">${kg(Math.round(x.antes))} → <b>${kg(Math.round(x.ahora))}</b> kg</span><span class="fz-d ${c}">${ic(i, 12)}${c === 'igual' ? signo(x.d) : ''}${pct1(x.d)}%</span></button>`; }).join('')}</div>
-    <div class="mut xs" style="margin-top:10px">Máximo a 1 rep estimado: últimas 2 semanas frente a hace 4-6.</div>${filaRitmo('margin-top:12px')}</div>`;
+    <div class="t-ter xs" style="margin-top:10px">Máximo a 1 rep estimado: últimas 2 semanas frente a hace 4-6.</div>${filaRitmo('margin-top:12px')}</div>`;
 }
 
 // ---------- Volumen semanal (arriba en Progreso · Fuerza) ----------
@@ -114,10 +121,11 @@ function volumenSemanas(n = 8) {
 function tarjetaVolumen() {
   if (!Object.values(S.logs).flat().length) return '';
   const f = hoy(), v1 = volumenRango(fMenos(f, 28), f), v0 = volumenRango(fMenos(f, 56), fMenos(f, 28)), p = v0 > 0 ? (v1 / v0 - 1) * 100 : null, sem = volumenSemanas(8);
-  const cabeza = p == null ? `<div class="vol-n">${miles(v1)}<small> kg en 4 semanas</small></div>` : `<div class="vol-n">${Math.abs(p) < 0.5 ? 'Igual' : `${signo(p)}${pct1(p)} %`}<small> que las 4 semanas anteriores</small></div>`;
+  const chip = p == null ? '' : `<span class="wchip ${Math.abs(p) < 0.5 ? 'neu' : p > 0 ? 'ok' : 'mal'}">${Math.abs(p) < 0.5 ? 'Igual' : `${ic(p > 0 ? 'sube' : 'baja', 12)}${pct1(p)} %`}</span>`;
   const hechas = sem.filter(x => x.v > 0).length;
-  return `<div class="card vol"><div class="eyebrow">Volumen · últimas 4 semanas</div>${cabeza}
-    ${hechas >= 3 ? gf({ pts: sem, unidad: 'kg', alto: 168, cero: true, mejor: 'max', fmt: v => miles(v), titulo: 'Volumen semanal', etq: fcorta, sinMedio: false, tip: x => [`${miles(x.v)} kg`, `Semana del ${fcorta(x.f)}${x.parcial ? ' · en curso' : ''}`] }) + `<div class="gf-ley"><span><i style="background:var(--acc)"></i>kg movidos por semana</span>${sem[sem.length - 1].v ? '<span><i class="h"></i>Esta semana, sin cerrar</span>' : ''}</div>`
+  return `<div class="card vol">${etiquetaWidget('var(--fuego)', 'pesa', 'Volumen', '<span class="t-ter xs">4 semanas</span>')}
+    <div class="wn xl">${miles(v1)}<small>kg</small></div><div class="ws vol-n">${chip}${p == null ? 'movidos en las últimas 4 semanas' : 'que las 4 semanas anteriores'}</div>
+    ${hechas >= 3 ? gf({ pts: sem, unidad: 'kg', alto: 168, cero: true, mejor: 'max', color: 'var(--fuego)', fmt: v => miles(v), titulo: 'Volumen semanal', etq: fcorta, sinMedio: false, tip: x => [`${miles(x.v)} kg`, `Semana del ${fcorta(x.f)}${x.parcial ? ' · en curso' : ''}`] }) + `<div class="gf-ley"><span><i style="background:var(--fuego)"></i>kg movidos por semana</span>${sem[sem.length - 1].v ? '<span><i class="h" style="border-color:var(--fuego)"></i>Esta semana, sin cerrar</span>' : ''}</div>`
       : gfVacio('grafica', 'Entrena 3 semanas para ver tu curva', `Llevas ${hechas} ${hechas === 1 ? 'semana' : 'semanas'} con entrenos.`)}</div>`;
 }
 
@@ -140,7 +148,8 @@ function seccionGasto() {
 // cablearGraficas(raiz) lo dibuja con el ancho real (texto a 11 px de verdad), con trazo animado y valor al tocar o arrastrar.
 // tipo:'barras' → pts:[{f, v, est:'ok'|'bajo'|'alto'|'hoy'|'', etq}] y meta (línea de objetivo). mini:true → solo la curva, sin ejes.
 const GF = {}; let gfN = 0;
-const gf = c => { const id = 'gf' + (++gfN); GF[id] = c; return `<div class="gf${c.mini ? ' gf-mini' : ''}" id="${id}" style="height:${c.alto || 176}px" role="img" aria-label="${esc(c.titulo || 'Gráfica')}"></div>`; };
+// color: el del dato (p. ej. 'var(--fuego)'); la línea, el área y las barras van en degradado de ese color (por defecto, lima)
+const gf = c => { const id = 'gf' + (++gfN); GF[id] = c; return `<div class="gf${c.mini ? ' gf-mini' : ''}" id="${id}" style="height:${c.alto || 176}px${c.color ? `;--gc:${c.color}` : ''}" role="img" aria-label="${esc(c.titulo || 'Gráfica')}"></div>`; };
 const gfVacio = (icono, titulo, texto, alto = 112) => `<div class="gf-vacio" style="min-height:${alto}px"><span class="vacio-ic">${ic(icono, 22)}</span><b>${titulo}</b><span>${texto}</span></div>`;
 // Curva suave que no se pasa de los datos (monótona de Fritsch-Carlson): sin picos inventados entre pesajes
 function curvaGf(P) {
@@ -182,7 +191,11 @@ function dibujarGf(el, c) {
   const f0 = pts[0].f, dx = Math.max(1, diasEntre(f0, pts[pts.length - 1].f)), xa = izq + 6, xb = W - der - 6;
   const X = bar ? (_, i) => izq + (W - der - izq) / pts.length * (i + 0.5) : f => xa + diasEntre(f0, f) / dx * (xb - xa);
   const xs = bar ? pts.map((x, i) => X(x, i)) : pts.map(x => X(x.f)), id = el.id;
-  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+  // Degradados del color del dato: línea (se enciende hacia el final), área (se apaga hacia abajo) y barras; y el brillo de la línea
+  const stop = (o, op) => `<stop offset="${o}" style="stop-color:var(--gc)" stop-opacity="${op}"/>`;
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><linearGradient id="${id}g">${stop(0, .45)}${stop(1, 1)}</linearGradient>
+    <linearGradient id="${id}a" x1="0" x2="0" y1="0" y2="1">${stop(0, mini ? .3 : .34)}${stop(1, 0)}</linearGradient><linearGradient id="${id}b" x1="0" x2="0" y1="0" y2="1">${stop(0, 1)}${stop(1, .5)}</linearGradient>
+    <filter id="${id}f" x="-5%" y="-40%" width="110%" height="180%"><feGaussianBlur stdDeviation="3"/></filter></defs>`;
   if (!mini) s += eje.t.map(v => `<line class="gf-grid" x1="${izq}" x2="${W - der}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text class="gf-y" x="0" y="${(Y(v) + 4).toFixed(1)}">${fmt(v, decTick(v, eje.dec))}</text>`).join('');
   let marca = null;
   if (bar) {
@@ -190,7 +203,7 @@ function dibujarGf(el, c) {
     const slot = (W - der) / pts.length, bw = Math.min(30, slot * 0.6);
     pts.forEach((x, i) => {
       const cx = xs[i], h = x.v ? Math.max(3, base - Y(x.v)) : 0, y = base - h, r = Math.min(7, h), x0 = cx - bw / 2;
-      if (h) s += `<path class="gf-bar ${x.est || ''}" style="--i:${i}" d="M${x0},${base}V${y + r}Q${x0},${y} ${x0 + r},${y}H${x0 + bw - r}Q${x0 + bw},${y} ${x0 + bw},${y + r}V${base}Z"/>`;
+      if (h) s += `<path class="gf-bar ${x.est || ''}" fill="url(#${id}b)" style="--i:${i}" d="M${x0},${base}V${y + r}Q${x0},${y} ${x0 + r},${y}H${x0 + bw - r}Q${x0 + bw},${y} ${x0 + bw},${y + r}V${base}Z"/>`;
       else s += `<circle class="gf-vacio-p" cx="${cx}" cy="${base - 3}" r="2"/>`;
       s += `<text class="gf-x ${x.est === 'hoy' ? 'hoy' : ''}" x="${cx.toFixed(1)}" y="${H - 7}" text-anchor="middle">${x.etq || ''}</text>`;
     });
@@ -204,8 +217,8 @@ function dibujarGf(el, c) {
     }
     if (F.length > 1) {
       const d = curvaGf(F);
-      if (c.area !== false) s += `<defs><linearGradient id="${id}a" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#d4f24a" stop-opacity="${mini ? .3 : .34}"/><stop offset="1" stop-color="#d4f24a" stop-opacity="0"/></linearGradient></defs><path class="gf-area" d="${d}L${F[F.length - 1][0].toFixed(1)},${base}L${F[0][0].toFixed(1)},${base}Z" fill="url(#${id}a)"/>`;
-      s += `<path class="gf-linea" id="${id}l" d="${d}"/>`;
+      if (c.area !== false) s += `<path class="gf-area" d="${d}L${F[F.length - 1][0].toFixed(1)},${base}L${F[0][0].toFixed(1)},${base}Z" fill="url(#${id}a)"/>`;
+      s += `${mini ? '' : `<path class="gf-brillo" d="${d}" stroke="url(#${id}g)" filter="url(#${id}f)"/>`}<path class="gf-linea" id="${id}l" d="${d}" stroke="url(#${id}g)"/>`;
     }
     const tienePuntos = pts.some(x => x.t != null);
     if (!mini && tienePuntos) s += pts.filter(x => x.v != null).map(x => `<circle class="gf-raw" cx="${X(x.f).toFixed(1)}" cy="${Y(x.v).toFixed(1)}" r="${pts.length > 40 ? 2 : 2.5}"/>`).join('');
@@ -221,7 +234,7 @@ function dibujarGf(el, c) {
   if (c._marca && !mini) s += `<span class="gf-pill" style="left:${c._marca[0]}px;top:${c._marca[1] - 14}px">${c._marca[2]}</span>`;
   if (bar && c.meta) s += `<span class="gf-meta" style="top:${Y(c.meta) - 11}px">${fmt(c.meta)}</span>`;
   el.innerHTML = s; el.classList.add('hecho');
-  const lin = $('.gf-linea', el); if (lin) lin.style.setProperty('--L', Math.ceil(lin.getTotalLength() + 2));
+  const lin = $('.gf-linea', el); if (lin) el.style.setProperty('--L', Math.ceil(lin.getTotalLength() + 2));
   const pill = $('.gf-pill', el); // dentro del ancho: se corre si se sale
   if (pill) { const w = pill.offsetWidth, x = Math.max(0, Math.min(W - w, c._marca[0] - w / 2)); pill.style.left = x + 'px'; }
   if (c.aria !== false) el.setAttribute('aria-label', `${c.titulo || 'Gráfica'}: de ${fmt(val(pts[0]))} a ${fmt(val(pts[pts.length - 1]))} ${c.unidad || ''}`.trim());
@@ -263,8 +276,8 @@ function graficaTendencia() {
   if (todo.length < 3) return gfVacio('grafica', 'Pésate un par de veces más', 'Con 3 pesajes ya ves tu tendencia.');
   const sel = `<div class="gf-rango" role="group" aria-label="Periodo">${[[30, '1 mes'], [90, '3 meses'], [0, 'Todo']].map(([d, n]) => `<button data-rg="${d}" class="${d === rangoPeso ? 'on' : ''}">${n}</button>`).join('')}</div>`;
   if (l.length < 3) return sel + gfVacio('grafica', 'Pocos pesajes en este periodo', 'Prueba con un periodo más largo.');
-  return sel + gf({ pts: l.map(x => ({ f: x.f, v: x.kg, t: x.t })), unidad: 'kg', alto: 184, margen: 0.5, mejor: def ? 'min' : null, titulo: 'Tendencia del peso', tip: p => [`${kg(p.v)} kg`, `${fcorta(p.f)} · tendencia ${kg(Math.round(p.t * 10) / 10)}`] })
-    + `<div class="gf-ley"><span><i style="background:var(--acc)"></i>Tendencia</span><span><i class="p" style="background:var(--ter)"></i>Cada pesaje</span></div>`;
+  return sel + gf({ pts: l.map(x => ({ f: x.f, v: x.kg, t: x.t })), unidad: 'kg', alto: 184, margen: 0.5, mejor: def ? 'min' : null, color: 'var(--ok)', titulo: 'Tendencia del peso', tip: p => [`${kg(p.v)} kg`, `${fcorta(p.f)} · tendencia ${kg(Math.round(p.t * 10) / 10)}`] })
+    + `<div class="gf-ley"><span><i style="background:var(--ok)"></i>Tendencia</span><span><i class="p" style="background:var(--ter)"></i>Cada pesaje</span></div>`;
 }
 
 // ---------- Cintura ----------
@@ -282,12 +295,12 @@ function apuntarCintura(luego) {
 }
 function seccionCintura() {
   const l = cinturas(), u = l[l.length - 1], d = diasCintura();
-  let h = `<div class="sec"><span class="t2">Cintura</span><button class="mini ${d === null || d >= 7 ? 'l' : ''}" id="cuCint">${ic('mas', 14)}Apuntar</button></div><div class="card">`;
-  if (!u) return h + `<div class="row" style="gap:12px"><span class="icono">${ic('regla', 18)}</span><div class="sp mut sm">La mejor pista de que baja la tripa. Mídela una vez por semana con una cinta.</div></div></div>`;
+  let h = `<div class="card cint-w">${etiquetaWidget('var(--lila)', 'regla', 'Cintura', `<button class="mini${d === null || d >= 7 ? ' toca' : ''}" id="cuCint">${ic('mas', 14)}Apuntar</button>`)}`;
+  if (!u) return h + `<div class="ws" style="margin-top:10px">La mejor pista de que baja la tripa. Mídela una vez por semana con una cinta, a la altura del ombligo.</div></div>`;
   const hace4 = l.filter(x => x.f <= fMenos(u.f, 21)).slice(-1)[0], ref = hace4 || l[0], dif = Math.round((u.cm - ref.cm) * 10) / 10;
-  h += `<div class="row"><div class="sp"><div class="peso n-xl" style="text-align:left">${kg(u.cm)}<small>cm</small></div><div class="mut xs">${d === 0 ? 'Medida hoy' : `Hace ${d} ${d === 1 ? 'día' : 'días'}`}${l.length > 1 ? ` · ${l.length} medidas` : ''}</div></div>
-    ${l.length > 1 ? `<div style="text-align:right">${dif ? delta(dif, 'cm', true) : '<span class="delta" style="color:var(--sec);background:var(--s2)">igual</span>'}<div class="mut xs" style="margin-top:4px">desde el ${fcorta(ref.f)}</div></div>` : ''}</div>`;
-  h += l.length > 2 ? gf({ pts: l.slice(-20).map(x => ({ f: x.f, v: x.cm })), unidad: 'cm', alto: 148, margen: 0.6, mejor: 'min', titulo: 'Cintura' }) : `<div class="gf-nota">Con la tercera medida verás la curva.</div>`;
+  h += `<div class="row" style="align-items:flex-end"><div class="sp"><div class="wn">${kg(u.cm)}<small>cm</small></div><div class="ws">${d === 0 ? 'Medida hoy' : `Hace ${d} ${d === 1 ? 'día' : 'días'}`}${l.length > 1 ? ` · ${l.length} medidas` : ''}</div></div>
+    ${l.length > 1 ? `<div style="text-align:right">${dif ? delta(dif, 'cm', true) : '<span class="delta neu">igual</span>'}<div class="t-ter xs" style="margin-top:4px">desde el ${fcorta(ref.f)}</div></div>` : ''}</div>`;
+  h += l.length > 2 ? gf({ pts: l.slice(-20).map(x => ({ f: x.f, v: x.cm })), unidad: 'cm', alto: 148, margen: 0.6, mejor: 'min', color: 'var(--lila)', titulo: 'Cintura' }) : `<div class="gf-nota">Con la tercera medida verás la curva.</div>`;
   return h + '</div>';
 }
 

@@ -45,6 +45,8 @@ document.addEventListener('load', e => { if (e.target.tagName === 'IMG') e.targe
 function vacio(icono, titulo, texto, boton, id) {
   return `<div class="vacio"><span class="vacio-ic">${ic(icono, 28)}</span><div class="t2">${titulo}</div><div>${texto}</div>${boton ? `<button class="btn pri" id="${id}">${boton}</button>` : ''}</div>`;
 }
+// Etiqueta de widget (dirección A): icono + texto en el color del dato; `der` va a la derecha, en gris
+const etiquetaWidget = (color, icono, texto, der = '') => `<div class="wt" style="--c:${color}">${ic(icono, 16)}<span class="sp">${texto}</span>${der}</div>`;
 // Anillo de progreso (calorías)
 function anillo(v, max, tam = 132, grosor = 12, color = 'var(--acc)', centro = '') {
   const r = (tam - grosor) / 2, C = 2 * Math.PI * r, p = Math.max(0, Math.min(1, max ? v / max : 0));
