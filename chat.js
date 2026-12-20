@@ -45,6 +45,9 @@ Escribe tu respuesta normal. Después, SOLO si hace falta, añade al final estos
   SI ESTÁ ENTRENANDO AHORA (ver ENTRENO EN CURSO) y lo que pide es para la sesión de hoy, usa estos (cambian solo el entreno en curso, no el plan):
   {"tipo":"ahora_peso","ej":"id","kg":n,"motivo":"..."}   (peso para las series que le quedan de ese ejercicio)
   {"tipo":"ahora_series","ej":"id","s":n,"motivo":"..."}  (total de series de ese ejercicio hoy)
+  {"tipo":"ahora_reps","ej":"id","r":n,"motivo":"..."}  (reps a buscar en las series que le quedan)
+  {"tipo":"ahora_descanso","ej":"id","d":segundos,"motivo":"..."}  (descanso de ese ejercicio hoy)
+  {"tipo":"ahora_fallo","ej":"id","motivo":"..."}  (la última serie que le queda, al fallo)
   {"tipo":"ahora_cambiar","ej":"id","por":"id_nuevo","motivo":"..."}  (máquina ocupada, molestia…; solo si aún no empezó ese ejercicio)
   {"tipo":"ahora_quitar","ej":"id","motivo":"..."}
   (Usa solo ids del catálogo.)
@@ -133,12 +136,15 @@ async function errorHTTP(r) {
   let m = 'Error ' + r.status; try { const j = await r.json(); m = (j.error && j.error.message) || m; } catch (e) {}
   return Object.assign(new Error(m), { status: r.status });
 }
+// Llamada directa a la API de Claude desde el móvil (la usan el chat y lo automático de auto.js)
+const API_CLAUDE = 'https://api.anthropic.com/v1/messages', MODELO_CHAT = 'claude-sonnet-5-5';
+const cabecerasClaude = k => ({ 'content-type': 'application/json', 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' });
 async function chatIAUna(alTrozo) {
   const k = claveIA(); if (!k) throw new Error('SIN_CLAVE');
   const { system, msgs } = armarPeticion();
   if (k.startsWith('sk-ant-')) {
-    const pedir = stream => peticionIA('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 8000, output_config: { effort: 'low' }, stream, system, messages: msgs }) }, 150000);
+    const pedir = stream => peticionIA(API_CLAUDE, { method: 'POST', headers: cabecerasClaude(k),
+      body: JSON.stringify({ model: MODELO_CHAT, max_tokens: 8000, output_config: { effort: 'low' }, stream, system, messages: msgs }) }, 150000);
     // Sin streaming (la red ha cortado antes de recibir nada; pasa en el móvil con fotos): si falla otra vez y lleva fotos, más ligeras
     const sinStream = async () => {
       let r;

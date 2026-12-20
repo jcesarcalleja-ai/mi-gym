@@ -154,6 +154,7 @@ function vInicio() {
     <button class="ini-nota" id="iniNota" aria-label="Nota del día: ${n.nota == null ? 'sin datos' : n.nota + ', ' + n.palabra}">${anillo(n.nota || 0, 100, 34, 3.5, 'var(--acc)', n.nota == null ? '<b>–</b>' : `<b data-cuenta>${n.nota}</b>`)}
       <span class="t">Nota del día<b>${n.palabra}</b></span></button></div>`;
   if (nuevo) h += bienvenida(sig);
+  h += tarjetaSemana(); // resumen del domingo (auto.js), arriba hasta que lo marca como visto
 
   // Héroe: cuatro anillos y, en el centro, las kcal que quedan (o las que sobran)
   h += anillosDia([
@@ -169,7 +170,7 @@ function vInicio() {
     ${dato('var(--lila)', 'Pasos', pasos != null ? `<span data-cuenta>${miles(pasos)}</span>` : '–', '', pasos != null ? `de ${miles(meta)}` : x ? 'sin datos hoy' : 'sin conectar', x ? ` data-actividad="${x.f}" role="button" aria-label="Ver la actividad por días"` : '')}${dato('var(--fuego)', 'Entrenos', `<span data-cuenta>${hechos}</span>`, `/${obj}`, 'esta semana')}</div>`;
 
   // Consejo calculado aquí (sin IA); al tocarlo se abre el chat del entrenador
-  h += `<button class="ini-consejo" id="iniIA"><span class="ic-ia">${ic('ia', 20)}</span><p>${consejoDia(l, s, o)}</p>${ic('der', 18)}</button>`;
+  h += `<button class="ini-consejo" id="iniIA"><span class="ic-ia">${ic('ia', 20)}</span><p>${consejoDia(l, s, o)}</p>${ic('der', 18)}</button>` + lineaAjuste();
 
   // Widgets
   const mom = MOMENTOS.map(([k, nombre, icono]) => {

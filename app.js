@@ -327,6 +327,7 @@ function empezar(idx) {
   };
   ejAbierto = undefined;
   guardar(); render(); scrollTo(0, 0);
+  entrenadorEnDirecto('inicio');
 }
 
 let crono = null;
@@ -566,6 +567,7 @@ function vEntreno() {
       it.aviso = p && quedan ? `<span class="av-ic ${p.dir}">${ic(p.dir, 14)}</span><span>${p.txt}</span>` : '';
     } else it.aviso = '';
     guardar(); repintar(i);
+    entrenadorEnDirecto(s.hecho ? 'serie' : 'nada', i, j); // en segundo plano: la píldora junto al botón de IA (auto.js)
     if (!s.hecho) { pintarDescanso(); return; }
     premio(i, j);
     if (navigator.vibrate) navigator.vibrate(30);
@@ -660,7 +662,8 @@ function terminar(silencioso) {
   // Récords de hoy: la mejor serie marcada como récord de cada ejercicio
   const recs = hechos.map(it => { const b = it.sets.filter(s => s.hecho && s.pr).sort((x, y) => e1(y) - e1(x))[0]; return b && { ej: it.ej, kg: +b.kg, reps: +b.reps || 0 }; }).filter(Boolean);
   S.activa = null; ejAbierto = undefined; guardar(); pararTimer(); clearInterval(crono); render(); scrollTo(0, 0);
-  if (!series) { toast('Entreno vacío, no se guardó nada'); return; }
+  if (!series) { entrenadorEnDirecto('nada'); toast('Entreno vacío, no se guardó nada'); return; }
+  encolarAjuste(a.fecha, a.rutina, a.inicio); // la IA ajusta sola la próxima sesión, en segundo plano (auto.js)
   hacerCopia(false); // copia automática en Drive
   setTimeout(comprobarVersion, 1000); // si había versión nueva esperando, se aplica en cuanto se cierre el resumen
   if (silencioso) toast(`Entreno del ${DIAS[fdate(a.fecha).getDay()]} guardado`);
@@ -889,7 +892,7 @@ function vCal(dir = 0) {
     const lbl = `${d} de ${MESES[m]}${x && x.estado === 'fui' ? `: ${nombreDia(x.rutina)}` : x && x.estado === 'no' ? ': no fuiste' : toca ? `: toca ${nombreDia(toca).toLowerCase()}` : ''}`;
     h += `<button class="d ${x ? x.estado : ''} ${f === f0 ? 'hoy' : ''} ${f > f0 ? 'fut' : ''} ${toca ? 'plan' : ''}" data-f="${f}" aria-label="${esc(lbl)}"><span class="dn">${d}</span><i class="pc"${ec ? ` style="background:${COLOR_COMIDA[ec]}"` : ''}></i></button>`;
   }
-  h += `</div><div class="leyenda"><span><i class="fui-l"></i>Entrenado</span><span><i class="pl-l"></i>Toca</span><span><i style="background:var(--acc)"></i>Comida en objetivo</span></div></div>`;
+  h += `</div><div class="leyenda"><span><i class="fui-l"></i>Entrenado</span><span><i class="pl-l"></i>Toca</span><span><i style="background:var(--acc)"></i>Comida en objetivo</span></div></div>` + listaSemanas();
   $('#app').innerHTML = h;
   const cambiar = d => { calMes.setMonth(calMes.getMonth() + d); vCal(d); };
   $('#prev').onclick = () => cambiar(-1);
