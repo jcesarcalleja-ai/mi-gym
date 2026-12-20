@@ -164,9 +164,9 @@ function vInicio() {
   ], `<span class="q${pasa ? ' mas' : ''}">${pasa ? 'DE MÁS' : 'QUEDAN'}</span><span class="n" data-cuenta data-ms="1100">${miles(Math.abs(o.kcal - s.kcal))}</span><span class="s">kcal ${pasa ? 'sobre' : 'de'} ${miles(o.kcal)}</span>`);
 
   // Fila de 4 datos con su color
-  const dato = (c, et, v, ud, de) => `<div class="ini-dato" style="--c:${c}"><i></i><span class="et">${et}</span><b>${v}${ud ? `<small>${ud}</small>` : ''}</b><span class="de">${de}</span></div>`;
+  const dato = (c, et, v, ud, de, extra = '') => `<div class="ini-dato" style="--c:${c}"${extra}><i></i><span class="et">${et}</span><b>${v}${ud ? `<small>${ud}</small>` : ''}</b><span class="de">${de}</span></div>`;
   h += `<div class="ini-ley">${dato('var(--acc)', 'Comido', `<span data-cuenta>${miles(s.kcal)}</span>`, 'kcal', `de ${miles(o.kcal)}`)}${dato('var(--azul)', 'Proteína', `<span data-cuenta>${Math.round(s.p)}</span>`, 'g', `de ${o.prot} g`)}
-    ${dato('var(--lila)', 'Pasos', pasos != null ? `<span data-cuenta>${miles(pasos)}</span>` : '–', '', pasos != null ? `de ${miles(meta)}` : x ? 'sin datos hoy' : 'sin conectar')}${dato('var(--fuego)', 'Entrenos', `<span data-cuenta>${hechos}</span>`, `/${obj}`, 'esta semana')}</div>`;
+    ${dato('var(--lila)', 'Pasos', pasos != null ? `<span data-cuenta>${miles(pasos)}</span>` : '–', '', pasos != null ? `de ${miles(meta)}` : x ? 'sin datos hoy' : 'sin conectar', x ? ` data-actividad="${x.f}" role="button" aria-label="Ver la actividad por días"` : '')}${dato('var(--fuego)', 'Entrenos', `<span data-cuenta>${hechos}</span>`, `/${obj}`, 'esta semana')}</div>`;
 
   // Consejo calculado aquí (sin IA); al tocarlo se abre el chat del entrenador
   h += `<button class="ini-consejo" id="iniIA"><span class="ic-ia">${ic('ia', 20)}</span><p>${consejoDia(l, s, o)}</p>${ic('der', 18)}</button>`;
@@ -201,6 +201,7 @@ function vInicio() {
   on('iniNota', hojaNota);
   on('iniIA', () => abrirEntrenador());
   on('iniSalud', () => hojaAjuste('salud'));
+  on('iniMandar', e => { e.stopPropagation(); mandarPasosAhora(); }); // dentro del widget que abre la actividad: solo manda
   // Descanso en directo en el widget del entreno en curso
   clearInterval(tIni);
   if (S.activa) tIni = setInterval(() => { const el = $('#iniDesc'); if (!el || !S.activa) { clearInterval(tIni); return; } el.innerHTML = textoCurso(); }, 1000);

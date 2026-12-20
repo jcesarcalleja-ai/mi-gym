@@ -28,9 +28,20 @@ async function leerSalud(avisar) {
   } catch (e) { if (avisar) toast('No se pudo leer: ' + e.message); return false; }
   finally { leyendoSalud = false; }
 }
-// Al abrir la app y al volver a ella (como mucho cada 10 min)
+// Al abrir la app y al volver a ella (como mucho cada 10 min; enseguida si se acaba de lanzar el atajo)
 setTimeout(() => leerSalud(false), 2500);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - ultimaSalud() > 10 * 60e3) leerSalud(false); });
+let pidioPasos = false;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !(pidioPasos || Date.now() - ultimaSalud() > 10 * 60e3)) return;
+  const ya = pidioPasos; pidioPasos = false; leerSalud(false);
+  if (ya) setTimeout(() => leerSalud(false), 4000); // por si el atajo aún estaba mandando
+});
+// El iPhone bloquea los datos de Salud con la pantalla bloqueada: el atajo nocturno puede fallar. Desde la app se lanza
+// el atajo a mano (se llama así en las instrucciones) y al volver se leen los pasos.
+const ATAJO_PASOS = 'Pasos Mi Gym';
+function mandarPasosAhora() { pidioPasos = true; location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(ATAJO_PASOS); }
+// Cualquier elemento con data-actividad abre el detalle de ese día (o de hoy si va vacío)
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-actividad]'); if (b) { e.stopPropagation(); hojaActividad(b.dataset.actividad || hoy()); } });
 
 const saludDias = () => Object.keys(S.salud || {}).sort();
 // El atajo sencillo solo manda los pasos: los km y las kcal se calculan (zancada ≈ 0,415 × altura; andar gasta ≈ 0,5 kcal por kg y km).
@@ -54,10 +65,38 @@ function tarjetaActividad() {
   if (!x) return `<button class="card ini-w peq ini-pasos sin" id="iniSalud"><div class="ini-et lila">${ic('pasos', 16)}Pasos</div><div class="ini-sub">Conecta Salud del iPhone y verás aquí tus pasos.</div>
     <span class="ini-conectar">Conectar ${ic('der', 14)}</span><div class="pasos-sem">${dias.map(bar).join('')}</div></button>`;
   const con = dias.filter(d => !d.fut && d.p), media = con.length ? Math.round(con.reduce((a, d) => a + d.p, 0) / con.length) : 0;
-  const pie = x.viejo ? `<span>Último dato</span><b>${Math.round((fdate(f0) - fdate(x.f)) / 864e5) === 1 ? 'ayer' : fcorta(x.f)}</b>` : `<span>Hoy</span><b>${kg(x.km)} km · ${x.est ? '~' : ''}${x.kcal} kcal</b>`;
-  return `<section class="card ini-w peq ini-pasos"><div class="ini-et lila">${ic('pasos', 16)}Pasos</div>
+  // Tocar el widget abre el detalle por días (hojaActividad); si hoy aún no han llegado, se pueden mandar ya
+  const pie = `<span>Hoy</span><b>${kg(x.km)} km · ${x.est ? '~' : ''}${x.kcal} kcal</b>`;
+  return `<section class="card ini-w peq ini-pasos" data-actividad="${x.f}" role="button" aria-label="Ver la actividad por días"><div class="ini-et lila">${ic('pasos', 16)}Pasos</div>
     <div class="ini-big ini-big-s">${media ? `<span data-cuenta>${miles(media)}</span>` : '–'}</div><div class="ini-sub">Media diaria · semana</div>
-    <div class="pasos-sem" style="--meta:${Math.round(meta / max * H)}px">${dias.map(bar).join('')}</div><div class="ini-pie">${pie}</div></section>`;
+    <div class="pasos-sem" style="--meta:${Math.round(meta / max * H)}px">${dias.map(bar).join('')}</div>${x.viejo ? `<button class="ini-mandar" id="iniMandar" aria-label="Mandar mis pasos ahora">${ic('reinicio', 14)}Mandar mis pasos</button>` : `<div class="ini-pie">${pie}</div>`}</section>`;
+}
+
+// Detalle de un día de actividad: ‹ › para ir a otros días, la semana tocable y, hoy, mandar los pasos ahora
+function hojaActividad(f0 = hoy()) {
+  let f = f0;
+  const pinta = sh => {
+    const meta = META_PASOS(), raw = (S.salud || {})[f], x = completarSalud(raw), primero = saludDias()[0] || hoy();
+    const atras = f > primero, alante = f < hoy(), l0 = fdate(lunes(f)), dias = [];
+    for (let i = 0; i < 7; i++) { const d = new Date(l0); d.setDate(l0.getDate() + i); const k = fstr(d); dias.push({ k, i, p: ((S.salud || {})[k] || {}).pasos || 0, fut: k > hoy() }); }
+    const max = Math.max(meta, ...dias.map(d => d.p)), esHoy = f === hoy();
+    const ayer = fstr(new Date(fdate(hoy()).getTime() - 864e5));
+    const titulo = esHoy ? 'Hoy' : f === ayer ? 'Ayer' : fbonita(f);
+    $('#actH', sh).innerHTML = `<div class="row act-nav"><button class="icono" data-ad="-1" aria-label="Día anterior" ${atras ? '' : 'disabled'}><span style="transform:scaleX(-1);display:grid">${ic('der', 18)}</span></button>
+        <div class="sp" style="text-align:center"><div class="eyebrow">Actividad</div><div class="t2">${titulo}</div></div>
+        <button class="icono" data-ad="1" aria-label="Día siguiente" ${alante ? '' : 'disabled'}>${ic('der', 18)}</button></div>
+      ${x && x.pasos ? `<div class="row" style="gap:18px;margin-top:18px">${anillo(x.pasos, meta, 112, 11, 'var(--lila)', `<b>${Math.min(999, Math.round(x.pasos / meta * 100))}%</b><span>de ${miles(meta / 1000)}k</span>`)}
+        <div class="sp"><div class="n-xl">${miles(x.pasos)}</div><div class="mut xs">pasos${x.t && esHoy ? ` · hasta las ${x.t}` : ''}</div>
+          <div class="row" style="gap:18px;margin-top:10px"><div><div class="t3">${x.kcal}<small class="mut xs"> kcal</small></div><div class="mut xs">${x.est ? 'aprox.' : 'activas'}</div></div><div><div class="t3">${String(x.km).replace('.', ',')}<small class="mut xs"> km</small></div><div class="mut xs">andados</div></div></div></div></div>`
+      : `<div class="vacio" style="padding:28px 12px 8px"><div class="t3">Sin pasos de este día</div><div class="mut sm">${esHoy ? 'Toca «Mandar mis pasos ahora» y vuelve a la app.' : 'Ese día el iPhone no llegó a mandarlos.'}</div></div>`}
+      <div class="pasos-sem">${dias.map(d => `<button class="ps-d${d.k === f ? ' hoy' : ''}${d.p >= meta ? ' ok' : ''}${d.fut ? ' fut' : ''}" ${d.fut ? 'disabled' : `data-adf="${d.k}"`} aria-label="${fbonita(d.k)}: ${miles(d.p)} pasos"><i style="height:${d.fut ? 4 : Math.max(4, Math.round(d.p / max * 44))}px"></i><span>${'LMXJVSD'[d.i]}</span></button>`).join('')}</div>
+      ${esHoy ? `<button class="btn pri" id="actYa" style="margin-top:18px">${ic('reinicio', 18)}Mandar mis pasos ahora</button>
+        <div class="mut xs" style="margin-top:8px;text-align:center">Abre el atajo «${ATAJO_PASOS}» del iPhone; después vuelve aquí.</div>` : ''}`;
+    $$('[data-ad]', sh).forEach(b => b.onclick = () => { const d = fdate(f); d.setDate(d.getDate() + +b.dataset.ad); f = fstr(d); pinta(sh); });
+    $$('[data-adf]', sh).forEach(b => b.onclick = () => { f = b.dataset.adf; pinta(sh); });
+    const ya = $('#actYa', sh); if (ya) ya.onclick = mandarPasosAhora;
+  };
+  hoja('<div id="actH"></div>', null, pinta);
 }
 
 // Para el entrenador IA
@@ -100,7 +139,8 @@ function comoConectarSalud() {
     <button class="btn pri" id="slCopiar" style="margin-top:12px">${ic('lista', 18)}Copiar dirección</button>
     ${paso(6, `En Atajos, busca <b>URL</b> y toca ${ac('Obtener contenido de URL')}. Toca la palabra gris ${ac('URL')}, pega la dirección y, sin escribir nada más, toca ${ac('Suma')} en la barra de encima del teclado.`)}
     ${paso(7, `Pulsa ${ac('▶︎')} abajo y elige ${ac('Permitir siempre')}. Vuelve aquí y toca ${ac('Actualizar')}: tienen que salir tus pasos.`)}
-    ${paso(8, `Para que vaya solo cada noche: pestaña ${ac('Automatización')} → ${ac('+')} → ${ac('Hora del día')} a las 23:30 → ${ac('Todos los días')} → ${ac('Ejecutar inmediatamente')} → ${ac('Siguiente')} → elige tu atajo.`)}
+    ${paso(8, `Ponle nombre: toca el nombre del atajo arriba → ${ac('Renombrar')} → escribe ${ac(ATAJO_PASOS)}. Así el botón «Mandar mis pasos ahora» de Actividad lo encuentra.`)}
+    ${paso(9, `Para que vaya solo: pestaña ${ac('Automatización')} → ${ac('+')} → ${ac('App')} → elige la app que más abres (WhatsApp, Instagram…) → ${ac('Se abre')} → ${ac('Ejecutar inmediatamente')} → ${ac('Siguiente')} → elige tu atajo. Con el iPhone bloqueado Salud no deja leer los pasos, por eso es mejor al abrir una app que a una hora fija.`)}
     <div class="mut xs" style="margin-top:16px">La dirección lleva tu clave privada: no la compartas.</div>`, null, () => {
     $('#slCopiar').onclick = async () => { try { await navigator.clipboard.writeText(urlAtajo() + '&pasos='); toast('Dirección copiada'); } catch (e) { dialogo({ titulo: 'Copia esta dirección', texto: 'Mantén pulsado el texto y elige Copiar.', campo: urlAtajo() + '&pasos=', si: 'Listo', no: null }); } };
   });

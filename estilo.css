@@ -305,16 +305,29 @@ button.chip{min-height:36px;padding:0 12px}
 .ini-vacio-t{margin-top:auto;font-size:12px;line-height:1.35;color:var(--ter)}
 .ini-pie{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:11.5px;font-weight:500;color:var(--sec);white-space:nowrap}
 .ini-pie b{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--txt)}
-/* Pasos de la semana: barras L-D con la meta en línea de puntos */
-.pasos-sem{position:relative;display:flex;align-items:flex-end;justify-content:space-between;height:66px;margin-top:auto;padding-top:10px}
-.ini-pasos:not(.sin) .pasos-sem::before{content:"";position:absolute;left:0;right:0;bottom:calc(var(--meta,40px) + 19px);border-top:1px dashed rgba(183,156,255,.4)}
-.ps-d{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:16px}
-.ps-d i{display:block;width:13px;border-radius:4px;background:rgba(183,156,255,.32);transform-origin:bottom}
-.ps-d span{font-size:var(--f6);line-height:15px;font-weight:600;color:var(--ter)}
-.ps-d.ok i{background:linear-gradient(180deg,var(--lila),var(--lila-2))}
+/* Pasos de la semana (Actividad: hoja de días y widget de Inicio) */
+.pasos-sem{display:flex;gap:8px;height:74px;margin-top:16px;padding-top:14px;border-top:1px solid var(--sep)}
+.ps-d{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
+.ps-d i{display:block;width:100%;max-width:26px;border-radius:6px 6px 3px 3px;background:var(--s3);transform-origin:bottom}
+.ps-d.ok i{background:var(--acc)}
+.ps-d.hoy i{outline:2px solid var(--blanco);outline-offset:-2px}
+.ps-d.fut i{background:transparent;box-shadow:inset 0 0 0 1px var(--s3)}
+.ps-d.fut span{opacity:.5}
+.ps-d span{font-size:var(--f6);color:var(--ter);font-weight:600}
 .ps-d.hoy span{color:var(--txt)}
-.ps-d.hoy:not(.fut) i{background:linear-gradient(180deg,#d9ccff,var(--lila));box-shadow:0 0 10px rgba(183,156,255,.75)}
-.ps-d.fut i{background:rgba(255,255,255,.08)}
+/* En el widget de Inicio: barras finas en lila con la meta en línea de puntos */
+.ini-pasos{cursor:pointer}
+.ini-pasos .pasos-sem{position:relative;align-items:flex-end;justify-content:space-between;gap:0;height:66px;margin-top:auto;padding-top:10px;border:0}
+.ini-pasos:not(.sin) .pasos-sem::before{content:"";position:absolute;left:0;right:0;bottom:calc(var(--meta,40px) + 19px);border-top:1px dashed rgba(183,156,255,.4)}
+.ini-pasos .ps-d{flex:none;gap:4px;min-width:16px}
+.ini-pasos .ps-d i{width:13px;border-radius:4px;background:rgba(183,156,255,.32);outline:0;box-shadow:none}
+.ini-pasos .ps-d span{line-height:15px;opacity:1}
+.ini-pasos .ps-d.ok i{background:linear-gradient(180deg,var(--lila),var(--lila-2))}
+.ini-pasos .ps-d.hoy:not(.fut) i{background:linear-gradient(180deg,#d9ccff,var(--lila));box-shadow:0 0 10px rgba(183,156,255,.75)}
+.ini-pasos .ps-d.fut i{background:rgba(255,255,255,.08)}
+.ini-mandar{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:36px;margin-top:10px;border-radius:99px;font-size:12.5px;font-weight:600;color:var(--acc);background:var(--acc-tint)}
+.ini-mandar::after{content:'';position:absolute;inset:-4px 0}
+.ini-dato[data-actividad]{cursor:pointer}
 .ini-pasos .ini-pie{margin-top:8px}
 .ini-conectar{display:inline-flex;align-items:center;gap:2px;margin-top:10px;font-size:12.5px;font-weight:600;color:var(--acc)}
 /* Pendiente: dos a la vista; la cabecera abre la hoja con todos */
