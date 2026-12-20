@@ -71,12 +71,12 @@ function fab() {
   b.onclick = () => abrirEntrenador();
   document.body.appendChild(b);
 }
-// Tarjeta "entreno de hoy": texto y botón a la izquierda, foto a la derecha (fundida con el borde)
+// Tarjeta "entreno de hoy" (maqueta A): texto grande a la izquierda y la foto de la primera máquina fundida a la derecha
 function foco(d, idBoton, etiqueta) {
   const e0 = d.ejercicios[0] && ej(d.ejercicios[0].ej);
-  return `<div class="foco"><div class="foco-txt"><span class="foco-tag"><i></i>${etiqueta}</span><div class="foco-t">${esc(d.nombre)}</div>
+  return `<div class="foco">${e0 && e0.img ? `<div class="foco-img"><img src="fotos/${e0.img}" alt=""></div><span class="foco-luz" aria-hidden="true"></span>` : ''}<div class="foco-txt"><span class="foco-tag"><i></i>${etiqueta}</span><div class="foco-t">${esc(d.nombre)}</div>
     <div class="foco-meta"><span>${ic('reloj', 14)}~${minutos(d)} min</span><span>${ic('pesa', 14)}${d.ejercicios.length} ejercicios</span></div>
-    <button class="foco-btn" id="${idBoton}">Empezar ${ic('der', 14)}</button></div>${e0 && e0.img ? `<div class="foco-img"><img src="fotos/${e0.img}" alt=""></div>` : ''}</div>`;
+    <button class="foco-btn" id="${idBoton}">Empezar ${ic('der', 14)}</button></div></div>`;
 }
 
 // ================= Movimiento =================

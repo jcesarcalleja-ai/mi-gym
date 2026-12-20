@@ -75,13 +75,13 @@ function vSesion() {
   };
 }
 
-// Franja fija "Entreno en curso" encima de la barra de abajo cuando estás en otra pestaña
+// Franja fija "Entreno en curso" encima de la barra de abajo cuando estás en otra pestaña (con el descanso en directo)
 function franjaEnCurso() {
   let el = $('#encurso');
-  if (!S.activa || tab === 'hoy') { if (el) el.remove(); marcarDescanso(); return; }
+  if (!S.activa || tab === 'hoy') { if (el) el.remove(); return; }
   const a = S.activa, tot = a.items.reduce((x, it) => x + it.sets.length, 0), he = a.items.reduce((x, it) => x + it.sets.filter(z => z.hecho).length, 0);
+  const r = tEnd ? Math.max(0, Math.ceil((tEnd - Date.now()) / 1000)) : -1;
   if (!el) { el = document.createElement('button'); el.id = 'encurso'; document.body.appendChild(el); }
-  el.innerHTML = `<span class="icono" style="background:var(--acc);color:var(--on-acc)">${ic('pesa', 18)}</span><div class="sp"><div class="t4">${esc(nombreDia(a.rutina))} · en curso</div><div class="xs mut"><span id="ecT">${he} de ${tot} series</span></div></div>${ic('der', 18)}<div class="prog" style="position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0"><i style="width:${tot ? he / tot * 100 : 0}%"></i></div>`;
+  el.innerHTML = `${anillo(he, tot, 44, 4, 'var(--acc)', `<b>${he}</b>`)}<div class="sp"><div class="t4">${esc(nombreDia(a.rutina))}</div><div class="xs mut"><span id="ecT">${r > 0 ? `Descanso ${mmss(r)}` : r === 0 ? '¡Siguiente serie!' : `${he} de ${tot} series`}</span></div></div><span class="ec-ir">Seguir${ic('der', 16)}</span>`;
   el.onclick = () => { tab = 'hoy'; render(); scrollTo(0, 0); };
-  marcarDescanso();
 }
