@@ -284,7 +284,7 @@ function abrirEntrenador(preguntaInicial) {
     // Al cerrar se vuelve tal cual: misma pantalla y scroll; solo se repinta si el chat ha cambiado algo (plan, entreno…)
     const yAntes = scrollY, foto0 = estadoVisible();
     p = document.createElement('div'); p.id = 'chatp';
-    p.innerHTML = `<div class="ch-top"><button class="icono" id="chCerrar" aria-label="Cerrar">${ic('izq', 18)}</button><div class="sp"><div class="t3 row" style="gap:6px"><span class="lima">${ic('ia', 18)}</span>Entrenador</div><div class="xs mut" id="chSub"></div></div><button class="icono" id="chNuevo" aria-label="Nuevo chat" title="Nuevo chat (mantiene la memoria)">${ic('mas', 18)}</button><button class="icono" id="chBorrar" aria-label="Borrar conversación" title="Borrar conversación y lo aprendido en ella">${ic('basura', 18)}</button></div>
+    p.innerHTML = `<div class="ch-top"><button class="icono" id="chCerrar" aria-label="Cerrar">${ic('izq', 18)}</button><span class="ch-av">${ic('ia', 18)}</span><div class="sp"><div class="t3">Entrenador</div><div class="xs mut" id="chSub"></div></div><button class="icono" id="chNuevo" aria-label="Nuevo chat" title="Nuevo chat (mantiene la memoria)">${ic('mas', 18)}</button><button class="icono" id="chBorrar" aria-label="Borrar conversación" title="Borrar conversación y lo aprendido en ella">${ic('basura', 18)}</button></div>
       <div class="ch-msgs" id="chMsgs"></div>
       <div class="ch-deshacer" id="chDesh" role="status"></div>
       <div class="ch-adj" id="chAdj"></div>
@@ -351,7 +351,7 @@ function pintarChat(enCurso) {
   const vacio = !S.chat.length && enCurso == null;
   const err = errorChat && enCurso == null ? `<div class="msg-err" role="alert">${esc(errorChat)}</div>` : '';
   const ult = S.chat[S.chat.length - 1], suMsg = (S.chat.filter(m => m.rol === 'yo').pop() || {}).txt;
-  box.innerHTML = vacio ? `<div class="ch-vacio"><div class="lima" style="margin-bottom:10px">${ic('ia', 34)}</div><div class="t3">¿En qué te ayudo?</div><div class="mut sm" style="margin:6px 0 18px">Conozco tu plan, tus series, tu cuerpo y lo que comes. Y me acuerdo de lo que me cuentas.</div>${err}
+  box.innerHTML = vacio ? `<div class="ch-vacio"><div class="ch-orbe">${ic('ia', 32)}</div><div class="t2">¿En qué te ayudo?</div><div class="mut sm" style="margin:6px 0 18px">Conozco tu plan, tus series, tu cuerpo y lo que comes. Y me acuerdo de lo que me cuentas.</div>${err}
       ${sugerenciasHTML(sugerenciasIA())}</div>`
     : S.chat.map((m, mi) => m.rol === 'yo' ? `${(m.fotos || []).length ? `<div class="msg-fotos">${m.fotos.map(f => `<img src="${f}" alt="">`).join('')}</div>` : ''}${m.txt && !m.soloFoto ? `<div class="msg-yo">${esc(m.txt)}</div>` : ''}` : `<div class="msg-ia">${md(m.txt)}${tarjetasCambios(m, mi)}${notasIA(m, mi)}</div>`).join('')
       + err

@@ -47,6 +47,8 @@ document.addEventListener('load', e => { if (e.target.tagName === 'IMG') e.targe
 function vacio(icono, titulo, texto, boton, id) {
   return `<div class="vacio"><span class="vacio-ic">${ic(icono, 28)}</span><div class="t2">${titulo}</div><div>${texto}</div>${boton ? `<button class="btn pri" id="${id}">${boton}</button>` : ''}</div>`;
 }
+// Etiqueta de widget (dirección A): icono + texto en el color del dato; `der` va a la derecha, en gris
+const etiquetaWidget = (color, icono, texto, der = '') => `<div class="wt" style="--c:${color}">${ic(icono, 16)}<span class="sp">${texto}</span>${der}</div>`;
 // Anillo de progreso (calorías)
 function anillo(v, max, tam = 132, grosor = 12, color = 'var(--acc)', centro = '') {
   const r = (tam - grosor) / 2, C = 2 * Math.PI * r, p = Math.max(0, Math.min(1, max ? v / max : 0));
@@ -73,12 +75,12 @@ function fab() {
   b.onclick = () => abrirEntrenador();
   document.body.appendChild(b);
 }
-// Tarjeta "entreno de hoy": texto y botón a la izquierda, foto a la derecha (fundida con el borde)
+// Tarjeta "entreno de hoy" (maqueta A): texto grande a la izquierda y la foto de la primera máquina fundida a la derecha
 function foco(d, idBoton, etiqueta) {
   const e0 = d.ejercicios[0] && ej(d.ejercicios[0].ej);
-  return `<div class="foco"><div class="foco-txt"><span class="foco-tag"><i></i>${etiqueta}</span><div class="foco-t">${esc(d.nombre)}</div>
+  return `<div class="foco">${e0 && e0.img ? `<div class="foco-img"><img src="fotos/${e0.img}" alt=""></div><span class="foco-luz" aria-hidden="true"></span>` : ''}<div class="foco-txt"><span class="foco-tag"><i></i>${etiqueta}</span><div class="foco-t">${esc(d.nombre)}</div>
     <div class="foco-meta"><span>${ic('reloj', 14)}~${minutos(d)} min</span><span>${ic('pesa', 14)}${d.ejercicios.length} ejercicios</span></div>
-    <button class="foco-btn" id="${idBoton}">Empezar ${ic('der', 14)}</button></div>${e0 && e0.img ? `<div class="foco-img"><img src="fotos/${e0.img}" alt=""></div>` : ''}</div>`;
+    <button class="foco-btn" id="${idBoton}">Empezar ${ic('der', 14)}</button></div></div>`;
 }
 
 // ================= Movimiento =================

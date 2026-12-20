@@ -150,10 +150,10 @@ async function fotoGrande(file) {
 function fechasFotos() { return [...new Set((S.fotosProgreso || []).map(x => x.f))].sort().reverse(); }
 function seccionFotos() {
   const fs = fechasFotos();
-  return `<div class="sec"><span class="t2">Fotos de progreso</span><button class="mini l" id="fpAdd">${ic('camara', 14)}Añadir</button></div>
-    ${fs.length ? `<div class="card" id="fpLista">${fs.slice(0, 6).map(f => `<div class="fp-dia"><div class="row xs mut" style="margin-bottom:6px"><span class="sp">${fcorta(f)}</span><button class="enlace" data-fpver="${f}">Ver</button></div><div class="fp-fila">${TIPOS_FOTO.map(([t]) => { const x = (S.fotosProgreso || []).find(y => y.f === f && y.t === t); return x ? `<img data-fpid="${x.id}" alt="">` : '<span></span>'; }).join('')}</div></div>`).join('')}
-      ${fs.length > 1 ? `<button class="btn" id="fpComp" style="margin-top:12px">Comparar primera y última</button>` : ''}</div>`
-      : `<div class="card mut sm">Hazte fotos de frente, de perfil y de espalda cada 4 semanas, junto a la prueba de composición. Se quedan solo en tu móvil.</div>`}`;
+  return `<div class="card fp-w" id="fpLista">${etiquetaWidget('var(--txt)', 'camara', 'Fotos de progreso', `<button class="mini${fs.length ? '' : ' toca'}" id="fpAdd">${ic('camara', 14)}Añadir</button>`)}
+    ${fs.length ? `${fs.slice(0, 6).map(f => `<div class="fp-dia"><div class="row xs mut" style="margin-bottom:6px"><span class="sp">${fcorta(f)}</span><button class="enlace" data-fpver="${f}">Ver</button></div><div class="fp-fila">${TIPOS_FOTO.map(([t]) => { const x = (S.fotosProgreso || []).find(y => y.f === f && y.t === t); return x ? `<img data-fpid="${x.id}" alt="">` : '<span></span>'; }).join('')}</div></div>`).join('')}
+      ${fs.length > 1 ? `<button class="btn" id="fpComp" style="margin-top:12px">Comparar primera y última</button>` : ''}`
+      : `<div class="fp-fila fp-vacia">${TIPOS_FOTO.map(([, n]) => `<span>${ic('camara', 18)}${n}</span>`).join('')}</div><div class="ws" style="margin-top:10px">Cada 4 semanas, junto a la prueba de composición. Se quedan solo en tu móvil.</div>`}</div>`;
 }
 async function cargarMiniaturas(raiz) { for (const im of $$('img[data-fpid]', raiz || document)) { try { const v = await idb.get(im.dataset.fpid); if (v) im.src = v; } catch (e) {} } }
 function cablearFotos(luego) {

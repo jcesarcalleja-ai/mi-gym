@@ -36,7 +36,7 @@ async function analizarComida(res, files, texto, despues, elegido, fecha) {
   const url = files[0] ? URL.createObjectURL(files[0]) : '';
   // Esqueleto con la forma del resultado (título, calorías, 3 macros, 3 filas); con foto, un barrido de "escaneo" encima
   const cargando = (t, sub) => { res.innerHTML = `<div class="card res res-carga" role="status" aria-live="polite">${url ? `<div class="scan"><img src="${url}" alt=""><i></i></div>` : ''}
-    <div class="t3">${t}</div><div class="mut xs" style="margin-top:2px">${sub}</div>
+    <div class="rc-cab"><span class="rc-ic">${ic('ia', 18)}</span><div class="sp"><div class="t3">${t}</div><div class="mut xs" style="margin-top:2px">${sub}</div></div></div>
     <div class="sk sk-k"></div><div class="sk-m"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div><div class="sk sk-r"></div><div class="sk sk-r"></div><div class="sk sk-r"></div></div>`; verResultado(res); };
   cargando(`Analizando${files.length > 1 ? ` ${files.length} fotos` : ''}…`, files.length > 1 ? 'Leyendo etiquetas y cantidades' : 'Midiendo la ración y los ingredientes');
   try {
@@ -74,22 +74,23 @@ function pintarAnalisis(res, d, f, despues, elegido, fecha, corr) {
   const actual = (x, k) => x.g ? x[k] * x.ahora / x.g : x[k] * fr; // con gramos: en proporción; sin ellos: según la ración
   const totales = () => Object.fromEntries(K.map(k => [k, Math.round(resto[k] * fr + ing.reduce((a, x) => a + actual(x, k), 0))]));
   ing.forEach(x => { x.ahora = x.g; });
-  const conf = { alta: ['var(--ok)', 'Precisión alta'], media: ['var(--carb)', 'Precisión media'], baja: ['var(--mal)', 'Precisión baja: corrige los gramos si los sabes'] }[d.confianza];
-  const notas = [conf ? `<i class="conf" style="background:${conf[0]}"></i>${conf[1]}` : '', ...d.supuestos.map(esc)].filter(Boolean).join(' · ');
+  const conf = { alta: ['ok', 'Precisión alta'], media: ['media', 'Precisión media'], baja: ['baja', 'Precisión baja'] }[d.confianza];
+  const sup = [d.confianza === 'baja' ? 'Corrige los gramos si los sabes' : '', ...d.supuestos.map(esc)].filter(Boolean).join(' · ');
+  const notas = (conf ? `<span class="conf-chip ${conf[0]}"><i></i>${conf[1]}</span>` : '') + (sup ? `<span class="res-sup">${sup}</span>` : '');
   const t0 = totales();
   res.innerHTML = `<div class="card res">
-    <div class="res-cab">${f ? `<img class="res-img" src="${f.mini}" alt="">` : `<span class="res-img ph">${ic('comida', 22)}</span>`}<div class="sp"><div class="t3 res-n">${esc(d.nombre || 'Comida')}</div>${notas ? `<div class="xs mut" style="margin-top:2px;line-height:1.4">${notas}</div>` : ''}</div></div>
-    <div class="res-k"><input class="campo-n" data-r="kcal" type="number" inputmode="numeric" value="${t0.kcal}" aria-label="Calorías"><span>kcal</span></div>
-    <div class="res-m">${[['Proteína', 'p', 'prot', 'var(--prot)'], ['Carbos', 'carb', 'carb', 'var(--carb)'], ['Grasa', 'grasa', 'grasa', 'var(--grasa)']].map(([n, r, k, c]) => `<label class="rm"><span class="rm-n"><i style="background:${c}"></i>${n}</span><span class="rm-v"><input class="campo-m" data-r="${r}" type="number" inputmode="numeric" value="${t0[k]}" aria-label="${n} (g)"><small>g</small></span></label>`).join('')}</div>
+    <div class="res-cab">${f ? `<img class="res-img" src="${f.mini}" alt="">` : `<span class="res-img ph">${ic('comida', 24)}</span>`}<div class="sp"><div class="t3 res-n">${esc(d.nombre || 'Comida')}</div>${notas ? `<div class="res-notas">${notas}</div>` : ''}</div></div>
+    <label class="res-k"><input class="campo-n" data-r="kcal" type="number" inputmode="numeric" value="${t0.kcal}" aria-label="Calorías"><span>kcal</span><span class="res-lapiz">${ic('lapiz', 16)}</span></label>
+    <div class="res-m">${[['Proteína', 'p', 'prot', 'var(--azul)'], ['Carbos', 'carb', 'carb', 'var(--ambar)'], ['Grasa', 'grasa', 'grasa', 'var(--rosa)']].map(([n, r, k, c]) => `<label class="rm" style="--c:${c}"><span class="rm-n"><i></i>${n}</span><span class="rm-v"><input class="campo-m" data-r="${r}" type="number" inputmode="numeric" value="${t0[k]}" aria-label="${n} (g)"><small>g</small></span></label>`).join('')}</div>
     <div class="xs t-ter res-hint">Toca un número para corregirlo</div>
-    ${ing.length ? `<div class="tabs racion" style="margin:16px 0 4px">${RACION.map(([n, v]) => `<button data-fr="${v}" class="${v === 1 ? 'on' : ''}">${n}</button>`).join('')}</div>
-    <div class="lista">${ing.map((x, i) => `<div class="it ing"><span class="sp sm">${esc(x.nombre)}</span>${x.g ? `<label class="ing-g"><input class="campo" data-g="${i}" type="number" inputmode="numeric" min="0" value="${x.g}" aria-label="Gramos de ${esc(x.nombre)}"><span class="xs mut">g</span></label>` : ''}<span class="xs mut ing-k" data-k="${i}">${Math.round(x.kcal)} kcal</span></div>`).join('')}</div>` : ''}
+    ${ing.length ? `<div class="res-sub"><span class="t4">Ingredientes</span><div class="tabs racion" role="group" aria-label="Ración">${RACION.map(([n, v]) => `<button data-fr="${v}" class="${v === 1 ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+    <div class="lista res-ing">${ing.map((x, i) => `<div class="it ing"><span class="sp sm">${esc(x.nombre)}</span>${x.g ? `<label class="ing-g"><input class="campo" data-g="${i}" type="number" inputmode="numeric" min="0" value="${x.g}" aria-label="Gramos de ${esc(x.nombre)}"><span class="xs mut">g</span></label>` : ''}<span class="xs mut ing-k" data-k="${i}">${Math.round(x.kcal)} kcal</span></div>`).join('')}</div>` : ''}
     ${d.aviso ? `<div class="ch-aviso">${esc(d.aviso)}</div>` : ''}
-    ${d.consejo ? `<div class="consejo">${ic('idea', 16)}<span>${esc(d.consejo)}</span></div>` : ''}
-    ${corr ? `<div class="corr"><div class="t4">¿Algo no cuadra? Díselo a la IA</div>${corr.notas.map(n => `<div class="corr-n">${ic('checkC', 14)}<span>${esc(n)}</span></div>`).join('')}
+    ${d.consejo ? `<div class="idea">${ic('idea', 17)}<p>${esc(d.consejo)}</p></div>` : ''}
+    ${corr ? `<div class="corr"><div class="corr-t">${ic('ia', 16)}<span class="t4">¿Algo no cuadra? Díselo a la IA</span></div>${corr.notas.map(n => `<div class="corr-n">${ic('checkC', 14)}<span>${esc(n)}</span></div>`).join('')}
       <div class="corr-f"><input class="campo sp" data-r="corr" placeholder="Eran 9 y falta la bebida" enterkeyhint="send" maxlength="300" aria-label="Corregir a la IA"><button class="corr-ok" data-r="corrOk" aria-label="Enviar corrección" disabled>${ic('enviar', 18)}</button></div></div>` : ''}
     <div style="margin-top:14px">${interruptorHabitual(false, 'data-r="hab"')}</div>
-    <div style="margin-top:14px"><button class="btn pri" data-r="ok">${textoGuardarEn(elegido(), fecha)}</button><button class="btn sec2" data-r="no">Descartar</button></div></div>`;
+    <div style="margin-top:16px"><button class="btn pri" data-r="ok">${textoGuardarEn(elegido(), fecha)}</button><button class="btn sec2" data-r="no">Descartar</button></div></div>`;
   const campo = k => res.querySelector(`[data-r="${k}"]`), v = k => Math.max(0, Math.round(+campo(k).value || 0));
   const repintar = () => { const t = totales(); K.forEach((k, j) => { campo(R[j]).value = t[k]; }); ing.forEach((x, i) => { res.querySelector(`[data-k="${i}"]`).textContent = `${Math.round(actual(x, 'kcal'))} kcal`; }); };
   res.querySelectorAll('[data-g]').forEach(inp => inp.oninput = () => { const x = ing[+inp.dataset.g]; x.ahora = Math.max(0, +inp.value || 0); x.normal = x.ahora / fr; repintar(); });
@@ -116,26 +117,34 @@ function pintarAnalisis(res, d, f, despues, elegido, fecha, corr) {
 }
 
 // Hoja para añadir comida: varias fotos (plato + envases/etiquetas) y/o texto; se analiza al pulsar "Analizar".
-function anadirComida(luego, momento, fecha) {
-  fecha = fecha || hoy();
+// opc: { fotos: [File] } ya elegidas desde la pestaña, o { escribir: true } para empezar por el texto.
+// Selector de momento (también en editar comida): 4 botones con su icono
+const selectorMomento = (t, attr) => `<div class="com-momsel" role="group" aria-label="Momento del día">${MOMENTOS.map(([k, n, icono]) => `<button class="${k === t ? 'on' : ''}" ${attr}="${k}" aria-pressed="${k === t}">${ic(icono, 18)}<span>${n}</span></button>`).join('')}</div>`;
+const marcarMomento = (sh, attr, b) => $$(`[${attr}]`, sh).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+function anadirComida(luego, momento, fecha, opc) {
+  fecha = fecha || hoy(); opc = opc || {};
   let t = momento || (fecha === hoy() ? momentoPorHora() : 'comida');
-  if (!claveIA()) { hoja(`<div class="t2">Añadir comida</div><div style="margin-top:14px">${filaHabituales(t)}</div><p class="mut" style="margin:8px 0 16px">Para analizar fotos hace falta tu clave de la API de Claude.</p><button class="btn pri" id="irk">Ponerla en Ajustes</button>`, luego, sh => { cablearHabituales(sh, () => t, fecha); $('#irk', sh).onclick = () => { cerrarHoja(); tab = 'ajustes'; render(); }; }); return; }
+  const cab = `<div class="t2 hoja-t">Añadir comida${fecha !== hoy() ? `<div class="mut sm" style="font-weight:500;margin-top:2px">${esc(fbonita(fecha))}</div>` : ''}</div>${selectorMomento(t, 'data-m')}`;
+  if (!claveIA()) { hoja(`${cab}${filaHabituales(t)}<div class="idea sin-clave">${ic('ia', 17)}<p>Para analizar fotos con IA hace falta <b>tu clave de Claude</b>. Lo de siempre funciona sin ella.</p></div><button class="btn pri" id="irk" style="margin-top:14px">Ponerla en Ajustes</button>`, luego, sh => {
+    $$('[data-m]', sh).forEach(b => b.onclick = () => { t = b.dataset.m; marcarMomento(sh, 'data-m', b); const a = $('#habOk', sh); if (a) a.lastChild.textContent = textoGuardarEn(t, fecha).replace('Guardar', 'Apuntar'); });
+    cablearHabituales(sh, () => t, fecha); $('#irk', sh).onclick = () => { cerrarHoja(); tab = 'ajustes'; render(); }; }); return; }
   const files = [];
-  hoja(`<div class="t2" style="margin-bottom:14px">Añadir comida${fecha !== hoy() ? `<div class="mut sm" style="font-weight:500;margin-top:2px">${esc(fbonita(fecha))}</div>` : ''}</div>
-    <div class="tabs">${MOMENTOS.map(([k, n]) => `<button class="${k === t ? 'on' : ''}" data-m="${k}">${n}</button>`).join('')}</div>
+  hoja(`${cab}
     ${filaHabituales(t)}
     <div class="fotos-sel" id="fs"></div>
-    <div class="mut xs" style="margin:10px 0 12px">Foto del plato. Si tienes, también la etiqueta.</div>
-    <input class="campo" id="ct" placeholder="Detalles (opcional): cantidad, marca…">
+    <div class="mut xs fs-nota">Foto del plato. Si tienes, también la etiqueta.</div>
+    <input class="campo" id="ct" placeholder="Detalles (opcional): cantidad, marca…" enterkeyhint="done">
     <button class="btn pri" id="ctok" style="margin-top:12px" disabled>${ic('ia', 18)}Analizar</button>
     <input type="file" accept="image/*" capture="environment" id="cf" hidden><input type="file" accept="image/*" multiple id="cg" hidden>
     <div id="cres"></div>`, luego, sh => {
     const res = $('#cres', sh), ok = $('#ctok', sh), txt = $('#ct', sh);
     let analizando = false; // mientras analiza, el botón no vale (evita pagar dos veces la misma foto)
     const puedeAnalizar = () => { ok.disabled = analizando || (!files.length && !txt.value.trim()); };
+    // Sin fotos: dos baldosas grandes (cámara y galería); con fotos: miniaturas y dos huecos pequeños para añadir más
     const pintarFotos = () => {
+      $('#fs', sh).classList.toggle('vacia', !files.length);
       $('#fs', sh).innerHTML = files.map((f, i) => `<div class="fs-it"><img src="${f.url}" alt=""><button data-q="${i}" aria-label="Quitar foto">${ic('x', 14)}</button></div>`).join('')
-        + `<button class="fs-add" id="fsCam">${ic('camara', 22)}<span>Cámara</span></button><button class="fs-add" id="fsGal">${ic('galeria', 22)}<span>${files.length ? 'Más fotos' : 'Galería'}</span></button>`;
+        + `<button class="fs-add cam" id="fsCam">${ic('camara', files.length ? 22 : 26)}<span>${files.length ? 'Cámara' : 'Hacer foto'}</span></button><button class="fs-add" id="fsGal">${ic('galeria', files.length ? 22 : 26)}<span>${files.length ? 'Más fotos' : 'Galería'}</span></button>`;
       $$('[data-q]', sh).forEach(b => b.onclick = () => { URL.revokeObjectURL(files[+b.dataset.q].url); files.splice(+b.dataset.q, 1); pintarFotos(); });
       $('#fsCam', sh).onclick = () => $('#cf', sh).click(); $('#fsGal', sh).onclick = () => $('#cg', sh).click();
       puedeAnalizar();
@@ -144,62 +153,130 @@ function anadirComida(luego, momento, fecha) {
     $('#cf', sh).onchange = e => { meter(e.target.files); e.target.value = ''; };
     $('#cg', sh).onchange = e => { meter(e.target.files); e.target.value = ''; };
     txt.oninput = puedeAnalizar;
-    $$('[data-m]', sh).forEach(b => b.onclick = () => { t = b.dataset.m; $$('[data-m]', sh).forEach(x => x.classList.toggle('on', x === b)); const g = res.querySelector('[data-r="ok"]'); if (g) g.textContent = textoGuardarEn(t, fecha); const a = $('#habOk', sh); if (a) a.lastChild.textContent = textoGuardarEn(t, fecha).replace('Guardar', 'Apuntar'); });
+    $$('[data-m]', sh).forEach(b => b.onclick = () => { t = b.dataset.m; marcarMomento(sh, 'data-m', b); const g = res.querySelector('[data-r="ok"]'); if (g) g.textContent = textoGuardarEn(t, fecha); const a = $('#habOk', sh); if (a) a.lastChild.textContent = textoGuardarEn(t, fecha).replace('Guardar', 'Apuntar'); });
     ok.onclick = async () => {
       if (analizando) return;
       analizando = true; puedeAnalizar(); ok.innerHTML = '<span class="spin"></span>Analizando';
       try { await analizarComida(res, files.map(f => f.file), txt.value.trim(), () => cerrarHoja(), () => t, fecha); } finally { analizando = false; ok.innerHTML = `${ic('ia', 18)}Analizar`; puedeAnalizar(); }
     };
     pintarFotos(); cablearHabituales(sh, () => t, fecha);
+    if (opc.fotos) meter(opc.fotos);
+    if (opc.escribir) txt.focus({ preventScroll: true }); // dentro del mismo toque: en iPhone abre el teclado
   });
 }
 
-// Pestaña Comida
+// ---------- Pestaña Comida: el día de un vistazo ----------
+IC.lapiz = '<path d="M4.5 19.5h4l10-10-4-4-10 10z"/><path d="M13 7l4 4"/>';
+const LETRA_DIA = f => 'LMXJVSD'[(fdate(f).getDay() + 6) % 7];
+const sieteDias = () => Array.from({ length: 7 }, (_, i) => { const d = fdate(hoy()); d.setDate(d.getDate() - 6 + i); return fstr(d); });
+// Cómo fue un día frente al objetivo: ok = dentro del ±10 %, bajo = por debajo, alto = te pasas ('' = nada apuntado)
+const estadoDia = (kcal, obj) => !kcal ? '' : kcal / (obj || 1) > 1.1 ? 'alto' : kcal / (obj || 1) >= 0.9 ? 'ok' : 'bajo';
+// Anillos concéntricos del resumen: kcal fuera; proteína, carbos y grasa dentro. Cada uno con su color de dato.
+const ANILLOS_COMIDA = [['kcal', 'kcal', 'var(--acc)', 'var(--lima-2)', '212,242,74'], ['p', 'prot', 'var(--azul)', 'var(--azul-2)', '90,200,250'], ['c', 'carb', 'var(--ambar)', 'var(--ambar-2)', '255,179,64'], ['g', 'grasa', 'var(--rosa)', 'var(--rosa-2)', '255,111,168']];
+function anillosComida(s, o) {
+  const an = ANILLOS_COMIDA.map(([k, ko, c1, c2, rgb], i) => {
+    const r = 76 - i * 16, C = 2 * Math.PI * r, p = Math.max(0, Math.min(1, o[ko] ? s[k] / o[ko] : 0));
+    return { grad: `<linearGradient id="ca-${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${c1}"/><stop offset="1" style="stop-color:${c2}"/></linearGradient>`,
+      pista: `<circle cx="82" cy="82" r="${r}" fill="none" stroke="rgba(${rgb},.14)" stroke-width="12"/>`,
+      arco: p ? `<circle cx="82" cy="82" r="${r}" fill="none" stroke="url(#ca-${k})" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - p)).toFixed(2)}" transform="rotate(-90 82 82)"/>` : '' };
+  });
+  return `<div class="anillo com-an"><svg viewBox="0 0 164 164" width="164" height="164" aria-hidden="true"><defs>${an.map(x => x.grad).join('')}
+    <filter id="ca-brillo" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="3.5" result="b"/><feColorMatrix in="b" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 .4 0" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    ${an.map(x => x.pista).join('')}<g filter="url(#ca-brillo)">${an.map(x => x.arco).join('')}</g></svg><span class="com-an-ic">${ic('llama', 26)}</span></div>`;
+}
+// Resumen del día: anillos + lo que queda (hoy) o lo que comiste (otro día) + las tres macros
+function resumenComida(s, o, esHoy) {
+  const pasa = esHoy ? s.kcal > o.kcal : estadoDia(s.kcal, o.kcal) === 'alto'; // otro día: ámbar solo si se pasó más del 10 %
+  const [q, n, sub] = esHoy ? (pasa ? ['Te pasas', s.kcal - o.kcal, `kcal · llevas ${miles(s.kcal)}`] : ['Quedan', o.kcal - s.kcal, s.kcal ? `kcal · llevas ${miles(s.kcal)}` : 'kcal · aún no has apuntado nada'])
+    : ['Comiste', s.kcal, s.kcal ? `kcal de ${miles(o.kcal)}` : 'kcal · no apuntaste nada'];
+  const fila = (nom, v, max, c) => `<div class="mr" style="--c:${c}"><i></i>${nom}<b>${Math.round(v)}<small>/${max} g</small></b></div>`;
+  return `<section class="com-res${pasa ? ' pasa' : ''}" aria-label="Resumen del día">${anillosComida(s, o)}
+    <div class="com-dat"><div class="q">${q}</div><div class="n" data-cuenta>${miles(n)}</div><div class="s">${sub}</div>
+    ${fila('Proteína', s.p, o.prot, 'var(--azul)')}${fila('Carbos', s.c, o.carb, 'var(--ambar)')}${fila('Grasa', s.g, o.grasa, 'var(--rosa)')}</div></section>`;
+}
+// Semana: un mini anillo por día (lima = en objetivo, gris = por debajo, ámbar = te pasas); toca uno para verlo y apuntar en él
+function semanaComida(fc, o) {
+  const C = 2 * Math.PI * 15.5;
+  return `<div class="com-sem" role="group" aria-label="Elegir día">${sieteDias().map(f => {
+    const k = sumar((S.comidas || {})[f] || []).kcal, est = estadoDia(k, o.kcal), p = Math.min(1, k / (o.kcal || 1)), esH = f === hoy();
+    return `<button class="d ${est}${f === fc ? ' sel' : ''}${esH ? ' hoy' : ''}" data-dc="${f}" aria-pressed="${f === fc}" aria-label="${esc(fbonita(f))}: ${k ? miles(k) + ' kcal' : 'sin apuntar'}"><span>${esH ? 'Hoy' : LETRA_DIA(f)}</span>
+      <span class="r"><svg viewBox="0 0 38 38" aria-hidden="true"><circle class="p" cx="19" cy="19" r="15.5"/>${k ? `<circle class="a" cx="19" cy="19" r="15.5" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - p)).toFixed(2)}" transform="rotate(-90 19 19)"/>` : ''}</svg><b>${fdate(f).getDate()}</b></span></button>`;
+  }).join('')}</div>`;
+}
 function vComida() {
-  const fc = fechaComida(), esHoy = fc === hoy(), o = objetivos(), l = (S.comidas || {})[fc] || [], s = sumar(l);
-  let h = cabecera('Nutrición · ' + o.plan.nombre, 'Comida');
-  // Elegir día: hoy o uno de los 6 anteriores
-  const dSel = Array.from({ length: 7 }, (_, i) => { const d = fdate(hoy()); d.setDate(d.getDate() - 6 + i); return fstr(d); });
-  h += `<div class="semana dia-com" style="margin-bottom:12px">${dSel.map(f => `<button class="d${f === fc ? ' sel' : ''}${f === hoy() ? ' hoy' : ''}${((S.comidas || {})[f] || []).length ? ' con' : ''}" data-dc="${f}"><span>${f === hoy() ? 'Hoy' : 'LMXJVSD'[(fdate(f).getDay() + 6) % 7]}</span><b>${fdate(f).getDate()}</b></button>`).join('')}</div>`;
+  const fc = fechaComida(), esHoy = fc === hoy(), o = objetivos(), l = (S.comidas || {})[fc] || [], s = sumar(l), dfc = fdate(fc);
+  let h = `<div class="head"><div><div class="eyebrow">${esc(o.plan.nombre)} · ${miles(o.kcal)} kcal</div><div class="titulo">Comida</div></div></div>`;
+  h += semanaComida(fc, o);
   if (!esHoy) h += `<div class="aviso-dia">${ic('calendario', 16)}<span class="sp">Estás apuntando el <b>${esc(fbonita(fc))}</b></span><button class="enlace" data-dc="${hoy()}">Volver a hoy</button></div>`;
-  // Un solo consejo para el día: el de la última comida analizada (ya cuenta todo lo comido); si no hay, el cálculo de lo que falta
+  h += resumenComida(s, o, esHoy);
+  // Añadir: foto (lo normal), galería o escribirlo
+  h += `<div class="com-add"><button class="btn pri" data-ca="cam">${ic('camara', 20)}Hacer foto</button><button class="com-cuad" data-ca="gal" aria-label="Elegir fotos de la galería">${ic('galeria', 20)}</button><button class="com-cuad" data-ca="txt" aria-label="Escribir lo que has comido">${ic('lapiz', 20)}</button>
+    <input type="file" accept="image/*" capture="environment" id="caCam" hidden><input type="file" accept="image/*" multiple id="caGal" hidden></div>`;
+  // Un solo consejo para el día: el de la última comida analizada (ya cuenta todo lo comido); si no hay, el cálculo de lo que falta.
+  // Va dentro del siguiente momento por apuntar (hoy); si no queda ninguno, encima de la lista.
   const ultimo = l.slice().sort((a, b) => (a.h || '') < (b.h || '') ? -1 : 1).reverse().find(c => c.consejo);
-  h += `<div class="card">${resumenMacros(s, o, 112, !esHoy)}</div>
-    <div class="card" style="margin-top:12px"><div class="row" style="gap:8px;margin-bottom:6px"><span class="lima">${ic('idea', 18)}</span><span class="t3">${esHoy ? 'Para hoy' : 'Ese día'}</span>${ultimo ? `<span class="mut xs sp" style="text-align:right">tras ${esc(nombreMomento(momentoDe(ultimo)).toLowerCase())}</span>` : ''}</div>
-    <div class="sm" style="color:var(--sec);line-height:1.5">${ultimo ? esc(ultimo.consejo) : esHoy ? consejoComida(s, o) : (l.length ? `${s.kcal} de ${o.kcal} kcal y ${s.p} de ${o.prot} g de proteína.` : 'No apuntaste nada este día. Añádelo abajo.')}</div></div>`;
+  const textoIdea = ultimo ? esc(ultimo.consejo) : esHoy ? consejoComida(s, o) : '';
+  const idea = (cl = '') => textoIdea ? `<div class="idea${cl}">${ic('ia', 17)}<p>${textoIdea}</p></div>` : '';
+  const tiene = k => l.some(c => momentoDe(c) === k), ahora = ['desayuno', 'comida', 'cena'].indexOf(momentoPorHora());
+  const sig = esHoy ? ['desayuno', 'comida', 'cena'].slice(ahora < 0 ? 2 : ahora).find(k => !tiene(k)) : null;
+  const hechos = MOMENTOS.filter(([k]) => tiene(k)).length;
+  h += `<div class="sec com-sec"><span class="t2">${esHoy ? 'Hoy' : `${DIAS[dfc.getDay()][0].toUpperCase() + DIAS[dfc.getDay()].slice(1)} ${dfc.getDate()}`}</span><span class="mut">${hechos ? `${hechos} de 4 comidas` : 'Nada apuntado'}</span></div>`;
+  if (!sig) h += idea(' suelta');
+  h += `<div class="com-moms">`;
   MOMENTOS.forEach(([k, n, icono]) => {
     const it = l.map((c, i) => ({ c, i })).filter(x => momentoDe(x.c) === k), sm = sumar(it.map(x => x.c));
-    h += `<div class="momento" style="margin-top:12px"><div class="momento-h"><span class="icono">${ic(icono, 18)}</span><div class="sp"><div class="t3">${n}</div><div class="mut xs">${it.length ? `${sm.kcal} kcal · ${sm.p} g proteína` : k === 'picoteo' ? (esHoy ? 'Lo que tomes entre horas' : 'Lo que tomaste entre horas') : 'Sin registrar'}</div></div>
-      <button class="mini ${it.length ? '' : 'l'}" data-add="${k}">${ic('mas', 16)}${it.length ? 'Más' : 'Añadir'}</button></div>
-      ${it.map(({ c, i }) => `<div class="plato-sw"><button class="plato-del" data-delc="${i}" tabindex="-1" aria-label="Borrar ${esc(c.n)}">${ic('basura', 18)}<span>Borrar</span></button><div class="plato" data-edc="${i}" role="button" tabindex="0">${c.foto ? `<img src="${c.foto}" alt="">` : `<span class="ph ${k}">${esc((c.n || '?').trim().charAt(0).toUpperCase())}</span>`}<div class="sp"><div class="t4 plato-n">${esc(c.n)}</div>
-        <div class="xs mut" style="margin-top:2px">${c.h ? c.h + ' · ' : ''}${c.kcal} kcal · <span style="color:var(--prot)">P ${c.p}</span> · <span style="color:var(--carb)">C ${c.carb || 0}</span> · <span style="color:var(--grasa)">G ${c.grasa || 0}</span></div>
-</div></div></div>`).join('')}</div>`;
+    h += `<section class="card mom"><div class="mh"><span class="mic">${ic(icono, 18)}</span><h3 class="t3">${n}</h3>
+      ${it.length ? `<span class="mk">${miles(sm.kcal)} <small>kcal</small></span><button class="madd mas" data-add="${k}" aria-label="Añadir más a ${n.toLowerCase()}">${ic('mas', 18)}</button>`
+        : `<button class="madd${k === sig ? ' sig' : ''}" data-add="${k}" aria-label="Añadir ${n.toLowerCase()}">${ic('mas', 16)}Añadir</button>`}</div>
+      ${it.map(({ c, i }) => `<div class="plato-sw"><button class="plato-del" data-delc="${i}" tabindex="-1" aria-label="Borrar ${esc(c.n)}">${ic('basura', 18)}<span>Borrar</span></button><div class="plato" data-edc="${i}" role="button" tabindex="0">
+        <span class="ft">${c.foto ? `<img src="${c.foto}" alt="">` : `<span class="ph ${k}">${esc((c.n || '?').trim().charAt(0).toUpperCase())}</span>`}</span>
+        <div class="sp"><div class="plato-n">${esc(c.n)}</div><div class="plato-h">${[c.h, it.length > 1 ? `${miles(c.kcal)} kcal` : ''].filter(Boolean).join(' · ')}</div>
+        <div class="mac"><span style="--c:var(--azul)">P ${c.p || 0}</span><span style="--c:var(--ambar)">C ${c.carb || 0}</span><span style="--c:var(--rosa)">G ${c.grasa || 0}</span></div></div></div></div>`).join('')}
+      ${k === sig ? idea() : ''}</section>`;
   });
-  // últimos 7 días: barras con el objetivo; verde = dentro del ±10 %, gris = por debajo, ámbar = te pasas
-  const dias = Array.from({ length: 7 }, (_, i) => { const d = fdate(hoy()); d.setDate(d.getDate() - 6 + i); return fstr(d); });
-  const tot = dias.map(f => sumar((S.comidas || {})[f] || [])), cerrados = tot.filter((t, i) => t.kcal >= 800 && dias[i] !== hoy());
+  h += `</div>`;
+  // Últimos 7 días: barras con el objetivo (lima = dentro del ±10 %, gris = por debajo, ámbar = te pasas, rayas = hoy, a medias)
+  const dias = sieteDias(), tot = dias.map(f => sumar((S.comidas || {})[f] || [])), cerrados = tot.filter((t, i) => t.kcal >= 800 && dias[i] !== hoy());
   const pts7 = dias.map((f, i) => { const t = tot[i], r = o.kcal ? t.kcal / o.kcal : 0, dd = fdate(f);
-    return { f, v: t.kcal, r, est: !t.kcal ? '' : f === hoy() ? 'hoy' : r > 1.1 ? 'alto' : r >= 0.9 ? 'ok' : 'bajo', etq: 'LMXJVSD'[(dd.getDay() + 6) % 7], dia: `${DIAS[dd.getDay()].slice(0, 3)} ${dd.getDate()}` }; });
+    return { f, v: t.kcal, r, est: !t.kcal ? '' : f === hoy() ? 'hoy' : estadoDia(t.kcal, o.kcal), etq: LETRA_DIA(f), dia: `${DIAS[dd.getDay()].slice(0, 3)} ${dd.getDate()}` }; });
+  const defs = `<svg class="cg-defs" width="0" height="0" aria-hidden="true"><defs><linearGradient id="cg-ok" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--acc)"/><stop offset="1" style="stop-color:var(--lima-2)"/></linearGradient>
+    <linearGradient id="cg-bajo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a5a62"/><stop offset="1" stop-color="#3a3a40"/></linearGradient>
+    <linearGradient id="cg-alto" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--ambar)"/><stop offset="1" style="stop-color:var(--ambar-2)"/></linearGradient>
+    <pattern id="cg-rayas" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="rgba(212,242,74,.2)"/><rect width="4" height="8" fill="rgba(212,242,74,.55)"/></pattern>
+    <filter id="cg-luz" x="-60%" y="-40%" width="220%" height="180%"><feDropShadow dx="0" dy="-4" stdDeviation="6" flood-color="#d4f24a" flood-opacity=".4"/></filter></defs></svg>`;
   h += `<div class="sec"><span class="t2">Últimos 7 días</span>${cerrados.length ? `<span class="mut">Media ${miles(cerrados.reduce((a, t) => a + t.kcal, 0) / cerrados.length)} kcal</span>` : ''}</div>
-    <div class="card">${tot.some(t => t.kcal) ? gf({ tipo: 'barras', pts: pts7, meta: o.kcal, alto: 176, fmt: v => miles(v), titulo: 'Calorías de los últimos 7 días', unidad: 'kcal',
-      tip: p => p.v ? [`${miles(p.v)} kcal`, `${p.dia[0].toUpperCase() + p.dia.slice(1)} · ${Math.round(p.r * 100)} % del objetivo`] : ['Sin apuntar', p.dia[0].toUpperCase() + p.dia.slice(1)] })
-      + `<div class="gf-ley"><span><i style="background:var(--acc)"></i>En objetivo (±10 %)</span><span><i style="background:var(--s3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)"></i>Por debajo</span><span><i style="background:var(--ambar)"></i>Te pasas</span></div>` : gfVacio('comida', 'Aún no hay días apuntados', 'Apunta lo que comas y verás aquí tu semana.')}</div>`;
+    <div class="card com-graf">${tot.some(t => t.kcal) ? defs + `<div class="cg-z">${gf({ tipo: 'barras', pts: pts7, meta: o.kcal, alto: 176, fmt: v => miles(v), titulo: 'Calorías de los últimos 7 días', unidad: 'kcal',
+      tip: p => p.v ? [`${miles(p.v)} kcal`, `${p.dia[0].toUpperCase() + p.dia.slice(1)} · ${Math.round(p.r * 100)} % del objetivo`] : ['Sin apuntar', p.dia[0].toUpperCase() + p.dia.slice(1)] })}</div>`
+      + `<div class="gf-ley cg-ley"><span><i class="ok"></i>En objetivo</span><span><i class="bajo"></i>Por debajo</span><span><i class="alto"></i>Te pasas</span>${tot[6].kcal ? '<span><i class="hoy"></i>Hoy</span>' : ''}</div>` : gfVacio('comida', 'Aún no hay días apuntados', 'Apunta lo que comas y verás aquí tu semana.')}</div>`;
   h += seccionGasto();
   $('#app').innerHTML = h;
   $$('[data-edc]').forEach(b => { b.onclick = e => { const w = b.parentElement; if (w._mov) { w._mov = false; return; } if (w._abierto) { w._cerrar(); return; } editarComida(fc, +b.dataset.edc, vComida); };
     b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } }; });
-  $$('[data-dc]').forEach(b => b.onclick = () => { diaComida = b.dataset.dc; vComida(); scrollTo(0, 0); });
+  $$('[data-dc]').forEach(b => b.onclick = () => { diaComida = b.dataset.dc; vComida(); scrollTo(0, 0); llenar($('.com-res')); });
   $$('[data-add]').forEach(b => b.onclick = () => anadirComida(vComida, b.dataset.add, fc));
+  // Sin clave de IA, los tres abren la hoja (con lo de siempre y el aviso); con clave, la foto abre la cámara directamente
+  $$('[data-ca]').forEach(b => b.onclick = () => { const q = b.dataset.ca; if (q === 'txt' || !claveIA()) anadirComida(vComida, null, fc, { escribir: q === 'txt' }); else $(q === 'cam' ? '#caCam' : '#caGal').click(); });
+  ['#caCam', '#caGal'].forEach(id => $(id).onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) anadirComida(vComida, null, fc, { fotos: f }); });
   $$('[data-delc]').forEach(b => b.onclick = async () => { if (await confirmar('¿Borrar esta comida?')) { S.comidas[fc].splice(+b.dataset.delc, 1); guardar(); vComida(); } });
   cablearDeslizar();
   cablearGraficas($('#app'));
+  cifraHoyGf();
 }
+// La cifra de hoy encima de su barra (como en la maqueta); se recoloca si cambia el ancho
+function cifraHoyGf() {
+  const z = $('.com-graf .cg-z'), b = z && $('.gf-bar.hoy', z); if (!z) return;
+  let e = $('.cg-hoy', z); if (!b) { if (e) e.remove(); return; }
+  const r = b.getBBox(), v = sumar((S.comidas || {})[hoy()] || []).kcal;
+  if (!e) { e = document.createElement('em'); e.className = 'cg-hoy'; z.appendChild(e); }
+  e.textContent = miles(v); e.style.left = (r.x + r.width / 2) + 'px'; e.style.top = ($('.gf', z).offsetTop + r.y) + 'px';
+}
+addEventListener('resize', () => requestAnimationFrame(cifraHoyGf));
 // Deslizar un plato a la izquierda enseña "Borrar" (como en iOS); en reposo no hay nada. El toque normal abre el editor.
 function cablearDeslizar() {
   const ABIERTO = 84; let abierta = null;
   $$('.plato-sw').forEach(w => {
     const f = $('.plato', w), d = $('.plato-del', w); let x0 = null, y0 = 0, dx = 0, base = 0, h = false;
-    const poner = (x, anima) => { f.style.transition = anima ? 'transform .24s cubic-bezier(.2,.8,.2,1)' : 'none'; f.style.transform = x ? `translateX(${x}px)` : ''; d.style.opacity = Math.min(1, -x / 40); };
+    const poner = (x, anima) => { f.style.transition = anima ? 'transform .24s cubic-bezier(.2,.8,.2,1)' : 'none'; f.style.transform = x ? `translateX(${x}px)` : ''; d.style.opacity = Math.min(1, -x / 40); w.classList.toggle('mueve', !!x); };
     w._cerrar = () => { w._abierto = false; if (abierta === w) abierta = null; poner(0, true); };
     f.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; if (abierta && abierta !== w) abierta._cerrar(); x0 = e.clientX; y0 = e.clientY; base = w._abierto ? -ABIERTO : 0; h = false; });
     f.addEventListener('pointermove', e => { if (x0 == null) return; dx = e.clientX - x0; if (!h && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - y0)) h = true; if (h) { w._mov = true; poner(Math.max(-ABIERTO - 24, Math.min(0, base + dx))); } });
