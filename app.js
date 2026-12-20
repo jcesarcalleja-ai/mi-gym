@@ -914,7 +914,7 @@ function detalleDia(f) {
   const marcar = `<div class="row" style="gap:8px"><button class="btn sp" id="mf">Fui</button><button class="btn sp" id="mn" style="margin:0">No fui</button>${x ? `<button class="icono" id="mb" aria-label="Quitar marca" style="width:50px;height:50px;border-radius:var(--r-m)">${ic('x', 18)}</button>` : ''}</div>`;
   const fb = fbonita(f); hoja(`<div class="eyebrow">${fb[0].toUpperCase() + fb.slice(1)}</div><div class="t2" style="margin:2px 0 16px">Resumen del día</div>
     <div class="dia-et">${etiquetaWidget('var(--fuego)', 'pesa', 'Entreno', `<span class="mut sm">${x && x.estado === 'fui' ? esc(nombreDia(x.rutina)) : x && x.estado === 'no' ? 'No fuiste' : planFuturo(f)[f] ? `Toca ${esc(nombreDia(planFuturo(f)[f]).toLowerCase())}` : 'Sin marcar'}</span>`)}</div>
-    ${hechos.length ? `<div class="card" style="padding:2px 14px">${hechos.map(([id, lg]) => `<div class="it">${foto(id)}<div class="sp"><div class="t4">${esc(ej(id).nombre)}</div><div class="mut xs">${lg.find(e => e.fecha === f).sets.map(z => `${kg(z.kg)}×${z.reps}`).join(' · ')}</div></div></div>`).join('')}</div>
+    ${hechos.length ? `<div class="card" style="padding:2px 14px">${hechos.map(([id, lg]) => `<div class="it" data-info="${esc(id)}" role="button" tabindex="0">${foto(id)}<div class="sp"><div class="t4">${esc(ej(id).nombre)}</div><div class="mut xs">${lg.find(e => e.fecha === f).sets.map(z => `${kg(z.kg)}×${z.reps}`).join(' · ')}</div></div></div>`).join('')}</div>
       <button class="btn pri" style="margin-top:10px" id="mver">${ic('pesa', 18)}Ver entreno</button>` : ''}
     ${x ? `<div id="mcambia"><button class="enlace" id="mcam" style="margin-top:${hechos.length ? 12 : 0}px">Cambiar marca</button></div>` : marcar}
     <div class="dia-et" style="margin-top:24px">${etiquetaWidget('var(--acc)', 'comida', 'Comida', ec ? `<span class="row xs" style="gap:6px;color:${COLOR_COMIDA[ec]};font-weight:600"><i class="pc-l" style="background:${COLOR_COMIDA[ec]};margin:0"></i>${{ ok: 'Cumplida', casi: 'Cerca', mal: 'Lejos', curso: 'En curso' }[ec]}</span>` : '')}</div>
@@ -922,6 +922,7 @@ function detalleDia(f) {
       <div class="card" style="padding:2px 14px;margin-top:10px">${MOMENTOS.map(([k, n]) => { const it = l.filter(c => momentoDe(c) === k); return it.length ? it.map(c => `<div class="it">${c.foto ? `<img src="${c.foto}" style="width:44px;height:44px;border-radius:12px;object-fit:cover;flex:none">` : `<span class="icono">${ic('comida', 16)}</span>`}<div class="sp"><div class="xs t-ter">${n}${c.h ? ' · ' + c.h : ''}</div><div class="sm" style="font-weight:600">${esc(c.n)}</div></div><span class="mut xs">${c.kcal} kcal · ${c.p} g</span></div>`).join('') : ''; }).join('')}</div>`
       : `<div class="mut sm">${textoComida}</div>`}`, null, sh => {
     const mv = $('#mver', sh); if (mv) mv.onclick = () => abrirSesion(f, 'cal');
+    $$('[data-info]', sh).forEach(b => b.onclick = () => ficha(b.dataset.info, () => detalleDia(f)));
     const cablear = () => {
       $('#mf', sh).onclick = () => { S.dias[f] = Object.assign(S.dias[f] || {}, { estado: 'fui' }); guardar(); cerrarHoja(); vCal(); };
       $('#mn', sh).onclick = () => { S.dias[f] = Object.assign(S.dias[f] || {}, { estado: 'no' }); guardar(); cerrarHoja(); vCal(); };
@@ -939,8 +940,8 @@ function detalleFuturo(f) {
   const id = planFuturo(f)[f], d = id && diaRutina(id), fb = fbonita(f);
   hoja(`<div class="eyebrow">${fb[0].toUpperCase() + fb.slice(1)}</div><div class="t2" style="margin:2px 0 4px">${d ? esc(d.nombre) : 'Descanso'}</div>
     <div class="mut sm" style="margin-bottom:16px">${d ? `Te toca este día · ${d.ejercicios.length} ejercicios · ~${minutos(d)} min` : 'No te toca entrenar. Tus días de gym se cambian en Ajustes.'}</div>
-    ${d ? `<div class="card" style="padding:2px 14px">${d.ejercicios.map(x => { const sg = sugerencia(x); return `<div class="it">${foto(x.ej)}<div class="sp"><div class="t4">${esc(ej(x.ej).nombre)}</div><div class="mut xs">${x.s} series × ${x.r[0]}-${x.r[1]} reps</div></div>${sg.kg != null && sg.kg !== '' ? `<div class="peso">${kg(sg.kg)}<small>kg</small></div>` : ''}</div>`; }).join('')}</div>
-      <p class="mut xs" style="margin-top:10px">Si un día no vas, el resto se recoloca solo: siempre sigues por el siguiente entreno de la rotación.</p>` : ''}`);
+    ${d ? `<div class="card" style="padding:2px 14px">${d.ejercicios.map(x => { const sg = sugerencia(x); return `<div class="it" data-info="${esc(x.ej)}" role="button" tabindex="0">${foto(x.ej)}<div class="sp"><div class="t4">${esc(ej(x.ej).nombre)}</div><div class="mut xs">${x.s} series × ${x.r[0]}-${x.r[1]} reps</div></div>${sg.kg != null && sg.kg !== '' ? `<div class="peso">${kg(sg.kg)}<small>kg</small></div>` : ''}</div>`; }).join('')}</div>
+      <p class="mut xs" style="margin-top:10px">Si un día no vas, el resto se recoloca solo: siempre sigues por el siguiente entreno de la rotación.</p>` : ''}`, null, sh => $$('[data-info]', sh).forEach(b => b.onclick = () => ficha(b.dataset.info, () => detalleFuturo(f))));
 }
 
 // ================= Progreso =================
@@ -971,13 +972,13 @@ function vPesos() {
 }
 
 // Ficha de ejercicio: foto grande, tu máximo, la curva de tus sesiones y el historial
-function ficha(id) {
+function ficha(id, atras) {
   const e = ej(id), l = (S.logs[id] || []).filter(x => x.sets && x.sets.length);
   const pts = l.map(x => { const kgs = x.sets.map(s => +s.kg || 0), top = Math.max(...kgs); return { f: x.fecha, v: top, reps: Math.max(...x.sets.filter(s => (+s.kg || 0) === top).map(s => +s.reps || 0)), n: x.sets.length }; });
   const best = l.flatMap(x => x.sets).reduce((a, s) => Math.max(a, e1rm(s)), 0), mx = pts.length ? Math.max(...pts.map(p => p.v)) : 0, d0 = pts.length ? mx - pts[0].v : 0;
   const falta = 3 - pts.length;
-  hoja(`<div id="fichaVid">${e.video ? `<button class="fotogrande ficha-foto con-video" aria-label="Ver el vídeo de cómo se hace">${e.img ? `<img src="fotos/${e.img}" alt="">` : ''}<span class="ficha-play">${ic('play', 26)}</span><span class="ficha-play-t">Ver cómo se hace</span></button>`
-      : `<div class="fotogrande ficha-foto">${e.img ? `<img src="fotos/${e.img}" alt="">` : ''}</div>`}</div>
+  hoja(`<div class="ficha-top">${atras ? `<button class="ficha-atras" aria-label="Volver">${ic('izq', 16)}Volver</button>` : ''}<div id="fichaVid">${e.video ? `<button class="fotogrande ficha-foto con-video" aria-label="Ver el vídeo de cómo se hace">${e.img ? `<img src="fotos/${e.img}" alt="">` : ''}<span class="ficha-play">${ic('play', 26)}</span><span class="ficha-play-t">Ver cómo se hace</span></button>`
+      : `<div class="fotogrande ficha-foto">${e.img ? `<img src="fotos/${e.img}" alt="">` : ''}</div>`}</div></div>
     <div class="ficha-cab"><div class="eyebrow">${esc(e.grupo)} · ${esc(e.tipo)}</div><div class="t2">${esc(e.nombre)}</div></div><div class="row" style="margin:0 0 16px;gap:8px;flex-wrap:wrap">${ajusteHTML(id)}</div>
     ${l.length ? `<div class="ficha-kpi"><div class="sp"><div class="n-xl">${kg(mx)}<small> kg</small>${d0 > 0 && pts.length > 1 ? `<span class="delta ok" title="Desde el ${fcorta(pts[0].f)}">${ic('sube', 11)}${kg(d0)} kg</span>` : ''}</div><div class="mut sm">Tu máximo${d0 > 0 && pts.length > 1 ? ` · desde el ${fcorta(pts[0].f)}` : ''}</div></div>
       <div class="ficha-sec"><b>~${kg(Math.round(best * 2) / 2)}</b><span>a 1 rep</span></div><div class="ficha-sec"><b>${l.length}</b><span>${l.length === 1 ? 'sesión' : 'sesiones'}</span></div></div>
@@ -988,7 +989,8 @@ function ficha(id) {
       : `<p class="mut">Todavía no lo has hecho.${e.ori ? ` Peso orientativo para empezar: <b class="lima">${kg(e.ori)} kg</b>${porLado(e, e.ori)}.` : ''}</p>`}`, null, sh => {
     cablearGraficas(sh);
     const fv = $('#fichaVid .con-video', sh); if (fv) fv.onclick = () => { $('#fichaVid', sh).innerHTML = videoHTML(e); };
-    $$('[data-ajuste]', sh).forEach(b => b.onclick = () => editarAjuste(id, () => ficha(id)));
+    const at = $('.ficha-atras', sh); if (at) at.onclick = () => atras();
+    $$('[data-ajuste]', sh).forEach(b => b.onclick = () => editarAjuste(id, () => ficha(id, atras)));
   });
 }
 
@@ -1093,7 +1095,7 @@ function refrescarHojaAjuste() {
 function editarDia(i) {
   const d = S.rutina[i];
   const pintar = () => hoja(`<div class="eyebrow">Editar entreno</div><input class="campo" id="dn" value="${esc(d.nombre)}" style="margin:8px 0 14px;font-weight:700;font-size:17px">
-    <div class="ejs">${d.ejercicios.map((x, k) => `<div class="ejr" style="flex-wrap:wrap;padding:10px">${foto(x.ej)}<div class="sp"><div class="t4">${esc(ej(x.ej).nombre)}</div></div>
+    <div class="ejs">${d.ejercicios.map((x, k) => `<div class="ejr" style="flex-wrap:wrap;padding:10px"><button class="ed-ver" data-info="${esc(x.ej)}" aria-label="Ver ${esc(ej(x.ej).nombre)} y su vídeo">${foto(x.ej)}${ej(x.ej).video ? `<span class="ed-play">${ic('play', 10)}</span>` : ''}</button><div class="sp" data-info="${esc(x.ej)}"><div class="t4">${esc(ej(x.ej).nombre)}</div></div>
       <button class="icono" data-up="${k}" style="transform:rotate(90deg)">${SVG.izq}</button><button class="icono" data-rm="${k}" style="color:var(--mal)">${ic('x', 16)}</button>
       <div class="row xs mut" style="width:100%;gap:8px 6px;flex-wrap:wrap;margin-top:8px">Series<input type="number" class="num" data-s="${k}" value="${x.s}"> Reps<input type="number" class="num" data-r0="${k}" value="${x.r[0]}">–<input type="number" class="num" data-r1="${k}" value="${x.r[1]}"><span class="row" style="gap:6px">Desc.<input type="number" class="num" data-d="${k}" value="${x.d}">s</span></div></div>`).join('')}</div>
     <button class="btn pri" id="addej" style="margin-top:12px">Añadir ejercicio</button>
@@ -1101,6 +1103,7 @@ function editarDia(i) {
     $('#dn', sh).oninput = e => { d.nombre = e.target.value; guardarLuego(); };
     const num = (sel, fn) => $$(sel, sh).forEach(n => n.oninput = () => { fn(d.ejercicios[n.getAttribute(sel.slice(1, -1))], +n.value); guardarLuego(); });
     num('[data-s]', (x, v) => x.s = Math.max(1, v || 1)); num('[data-r0]', (x, v) => x.r[0] = v || 1); num('[data-r1]', (x, v) => x.r[1] = v || 1); num('[data-d]', (x, v) => x.d = v || 60);
+    $$('[data-info]', sh).forEach(b => b.onclick = () => ficha(b.dataset.info, () => editarDia(i)));
     $$('[data-rm]', sh).forEach(b => b.onclick = () => { d.ejercicios.splice(+b.dataset.rm, 1); guardar(); pintar(); });
     $$('[data-up]', sh).forEach(b => b.onclick = () => { const k = +b.dataset.up; if (k > 0) { [d.ejercicios[k - 1], d.ejercicios[k]] = [d.ejercicios[k], d.ejercicios[k - 1]]; guardar(); pintar(); } });
     $('#addej', sh).onclick = () => elegirEjercicio(id => { d.ejercicios.push({ ej: id, s: 3, r: [6, 8], d: 90 }); guardar(); pintar(); });

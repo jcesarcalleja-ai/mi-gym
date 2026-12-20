@@ -1216,7 +1216,14 @@ button.ficha-foto{display:block;width:100%}
 .ficha-play svg{margin-left:3px}
 .ficha-play-t{position:absolute;top:12px;right:12px;z-index:1;padding:6px 12px;border-radius:99px;background:rgba(0,0,0,.55);font-size:var(--f5);font-weight:600;color:var(--txt)}
 #fichaVid .video{margin-bottom:0}
-#fichaVid:has(.video)+.ficha-cab{margin-top:16px}
+.ficha-top{position:relative}
+.ficha-top:has(.video)+.ficha-cab{margin-top:16px}
+.ficha-atras{position:absolute;top:12px;left:12px;z-index:2;display:inline-flex;align-items:center;gap:2px;min-height:36px;padding:0 14px 0 8px;border-radius:99px;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-size:var(--f5);font-weight:600;color:var(--txt)}
+.ficha-top:has(.video) .ficha-atras{position:static;margin:0 0 10px}
+.ed-ver{position:relative;flex:none;padding:0;border-radius:12px}
+.ed-play{position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:99px;display:grid;place-items:center;background:var(--acc-grad);color:var(--on-acc);box-shadow:0 0 0 2px #111}
+.ed-play svg{margin-left:1px}
+.sheet .it[data-info]{cursor:pointer}
 .ficha-sec{text-align:right}
 .ficha-sec b{display:block;font:600 var(--f3)/1.2 var(--num)}
 .ficha-sec span{font-size:var(--f5);color:var(--sec)}
