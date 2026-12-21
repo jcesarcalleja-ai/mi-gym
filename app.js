@@ -553,7 +553,14 @@ function vEntreno() {
   };
   // Cablea los controles de una tarjeta (o de toda la pantalla): así +Serie, Nota, Cambiar máquina… repintan solo su tarjeta
   const cablear = R => {
-  $$('input[data-k]', R).forEach(inp => inp.oninput = () => { a.items[inp.dataset.i].sets[inp.dataset.j][inp.dataset.k] = leerNum(inp.value); guardarLuego(); });
+  $$('input[data-k]', R).forEach(inp => inp.oninput = () => {
+    const it = a.items[inp.dataset.i], j = +inp.dataset.j, k = inp.dataset.k, viejo = it.sets[j][k], nuevo = leerNum(inp.value);
+    it.sets[j][k] = nuevo;
+    // Al poner el peso de una serie, las siguientes sin hacer que estaban vacías, a 0 o con el mismo peso se ponen igual
+    if (k === 'kg') it.sets.forEach((x, m) => { if (m > j && !x.hecho && (x.kg === '' || x.kg == null || +x.kg === 0 || String(x.kg) === String(viejo))) {
+      x.kg = nuevo; const e = $(`input[data-i="${inp.dataset.i}"][data-j="${m}"][data-k=kg]`, R); if (e) e.value = verNum(nuevo); } });
+    guardarLuego();
+  });
   $$('.chk', R).forEach(b => b.onclick = () => {
     const i = +b.dataset.i, it = a.items[i], j = +b.dataset.j, s = it.sets[j], acabado0 = it.sets.every(x => x.hecho);
     if (!s.hecho && s.reps === '') s.reps = String(s.ph);
