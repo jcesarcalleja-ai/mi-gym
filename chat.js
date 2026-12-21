@@ -41,7 +41,7 @@ SI TE PIDE CAMBIAR O APUNTAR ALGO DE LA APP (su plan, un pendiente, el agua, su 
   {"tipo":"peso","ej":"id","kg":n,"motivo":"..."}  (peso para su próxima sesión; en discos/multipower solo discos, sin barra)
   {"tipo":"series","dia":"id_entreno","ej":"id","s":n,"r0":n,"r1":n,"motivo":"..."}
   {"tipo":"descanso","dia":"id_entreno","ej":"id","d":segundos,"motivo":"..."}
-  {"tipo":"lados","dia":"id_entreno","ej":"id","lados":true}  (en su plan: ese ejercicio se hace por brazos, series marcadas izquierdo / derecho; false lo quita)
+  {"tipo":"lados","dia":"id_entreno","ej":"id","lados":true}  (en su plan: ese ejercicio se hace a una mano, series marcadas izquierdo / derecho y sin descanso entre brazos; false lo quita. Si dice "por brazos", "a una mano", "unilateral", "cada brazo por separado" o "márcalo izquierdo y derecho" se refiere a ESTO, no a entrenar bíceps o tríceps: hazlo sin preguntar, con "lados" en el plan y, si está entrenando ese ejercicio hoy, también "ahora_lados". Para que sean 3 por brazo, pon 6 series)
   {"tipo":"cambiar","dia":"id_entreno","ej":"id_actual","por":"id_nuevo","motivo":"..."}
   {"tipo":"anadir","dia":"id_entreno","ej":"id","s":n,"r0":n,"r1":n,"d":segundos,"pos":indice,"motivo":"..."}
   {"tipo":"quitar","dia":"id_entreno","ej":"id","motivo":"..."}
