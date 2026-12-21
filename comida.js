@@ -41,6 +41,8 @@ async function analizarComida(res, files, texto, despues, elegido, fecha) {
   cargando(`Analizando${files.length > 1 ? ` ${files.length} fotos` : ''}…`, files.length > 1 ? 'Leyendo etiquetas y cantidades' : 'Midiendo la ración y los ingredientes');
   try {
     const fotos = await Promise.all(files.map(x => prepararFoto(x))), f = fotos[0] || null, b64 = fotos.map(x => x.b64);
+    // Todas las fotos (no solo la primera), a tamaño medio y fuera del almacenamiento de datos, para que el entrenador las vea luego
+    if (f) { f.ids = []; for (const [i, x] of fotos.entries()) { try { const id = "cf" + Date.now() + i; await idb.put(id, "data:image/jpeg;base64," + await reducirFoto(x.b64, 1000)); f.ids.push(id); } catch (e) {} } }
     // Una pasada (y otra con búsqueda si hay marca o cadena). corr = {previo, notas} cuando él corrige a la IA.
     const pasada = async corr => {
       let d = validarComida(await preguntarIA(promptComida(texto, fecha, '', corr), b64, false, OP_COMIDA));
@@ -101,7 +103,7 @@ function pintarAnalisis(res, d, f, despues, elegido, fecha, corr) {
   res.querySelector('[data-r="ok"]').onclick = () => {
     const momento = elegido(), nombre = d.nombre || 'Comida';
     S.comidas = S.comidas || {};
-    (S.comidas[fecha] = S.comidas[fecha] || []).push({ n: nombre, t: momento, kcal: v('kcal'), p: v('p'), carb: v('carb'), grasa: v('grasa'), foto: f && f.mini, consejo: d.consejo || '', h: fecha === hoy() ? new Date().toTimeString().slice(0, 5) : HORA_MOMENTO[momento] || '14:00' });
+    (S.comidas[fecha] = S.comidas[fecha] || []).push({ n: nombre, t: momento, kcal: v('kcal'), p: v('p'), carb: v('carb'), grasa: v('grasa'), foto: f && f.mini, fotosId: f && f.ids, consejo: d.consejo || '', h: fecha === hoy() ? new Date().toTimeString().slice(0, 5) : HORA_MOMENTO[momento] || '14:00' });
     // Solo se aprende lo que él corrigió (gramos, ración o totales): si guarda tal cual, es la estimación de la IA, no una referencia suya.
     if (ing.some(x => x.g && Math.round(x.ahora) !== x.g) || K.some((k, j) => v(R[j]) !== t0[k]))
       aprenderPlato(nombre, ing.filter(x => x.g && x.ahora).map(x => ({ n: x.nombre, g: Math.round(x.ahora) })), v('kcal'), fecha);

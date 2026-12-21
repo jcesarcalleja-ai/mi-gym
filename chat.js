@@ -134,7 +134,14 @@ async function usarHerramienta(n, inp) {
     }
     if (n === 'ver_fotos_comida') {
       const f = inp.fecha || hoy(), l = (S.comidas || {})[f] || [], c = [];
-      l.forEach(x => { if (x.foto && String(x.foto).startsWith('data:')) { c.push({ type: 'text', text: `${x.n} (${x.t || ''}, ${x.kcal} kcal, ${x.p} g prot)` }); c.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64DeURL(x.foto) } }); } });
+      for (const x of l) {
+        const us = [];
+        for (const id of x.fotosId || []) { const u = await idb.get(id).catch(() => null); if (u) us.push(u); }
+        if (!us.length && x.foto && String(x.foto).startsWith('data:')) us.push(x.foto);
+        if (!us.length) continue;
+        c.push({ type: 'text', text: `${x.n} (${x.t || ''}, ${x.kcal} kcal, ${x.p} g prot)${us.length > 1 ? ` · ${us.length} fotos` : ''}` });
+        us.forEach(u => c.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64DeURL(u) } }));
+      }
       return c.length ? { nota: `las fotos de comida del ${f}`, content: c.slice(0, 16) } : txt(`El ${f} no tiene fotos de comida${l.length ? ` (apuntó: ${l.map(x => x.n).join(', ')})` : ''}.`);
     }
   } catch (e) { return txt('No se ha podido leer: ' + e.message); }
@@ -660,6 +667,9 @@ let voz = null, hablando = false, porVozPend = false, hablaLista = false;
 // Un único AudioContext para siempre: creado en un toque sigue vivo, y así el modo conversación puede volver a escuchar
 // solo (en el iPhone un AudioContext nuevo fuera de un toque nace parado y no se oiría nada)
 let ctxVoz = null;
+const pararAudio = () => { try { if (ctxVoz && ctxVoz.state === 'running' && ctxVoz.suspend) ctxVoz.suspend().catch(() => {}); } catch (e) {} };
+// Si la app se va a segundo plano mientras escucha, se corta y se suelta el micro
+document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (voz && voz.fase === 'escucha') cerrarVoz(true); pararAudio(); });
 const qVoz = () => $('#chQ');
 function ponerTexto(t, previa) { const q = qVoz(); if (!q) return; q.value = t; q.classList.toggle('previa', !!previa); if (q.oninput) q.oninput(); actualizarMic(); }
 // Micro en el sitio de Enviar cuando no hay nada que mandar (como WhatsApp)
@@ -679,7 +689,7 @@ async function escuchar() {
   pintarVoz();
   if (v.gem) {
     try { await abrirMicro(v); }
-    catch (e) { if (voz !== v) return soltarMicro(v); if (/NotAllowed|Security/.test(e.name)) { cerrarVoz(true); return micBloqueado(); } v.gem = false; pintarVoz(); }
+    catch (e) { if (voz !== v) return soltarMicro(v); if (/NotAllowed|Security/.test(e.name)) { cerrarVoz(true); return micBloqueado(); } if (!SRVoz()) { cerrarVoz(true); return avisoVoz(`No he podido abrir el micro (${e.name || e.message}). Vuelve a tocarlo.`, 6000); } v.gem = false; pintarVoz(); }
   }
   if (voz !== v) return soltarMicro(v);
   if (SRVoz()) iniciarSR(v);
@@ -691,7 +701,7 @@ async function abrirMicro(v) {
   v.stream = await navigator.mediaDevices.getUserMedia({ audio: { noiseSuppression: true, echoCancellation: true, autoGainControl: true, channelCount: 1 } });
   if (voz !== v) return;
   const C = window.AudioContext || window.webkitAudioContext, ctx = v.ctx = ctxVoz && ctxVoz.state !== 'closed' ? ctxVoz : (ctxVoz = new C());
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {}); // fuera de un toque puede seguir parado: lo despierta el siguiente toque
+  if (ctx.state === 'suspended') await Promise.race([ctx.resume().catch(() => {}), new Promise(ok => setTimeout(ok, 400))]); // se paró al soltar el micro; fuera de un toque puede seguir parado: lo despierta el siguiente toque
   const src = v.src = ctx.createMediaStreamSource(v.stream), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), dest = ctx.createMediaStreamDestination();
   hp.type = 'highpass'; hp.frequency.value = 100; lp.type = 'lowpass'; lp.frequency.value = 7000;
   v.puerta = ctx.createGain(); v.an = ctx.createAnalyser(); v.an.fftSize = 1024;
@@ -755,6 +765,8 @@ function soltarMicro(v) {
   if (v.stream) v.stream.getTracks().forEach(t => t.stop());
   if (v.src) try { v.src.disconnect(); } catch (e) {}
   v.stream = v.ctx = v.an = v.src = null;
+  // Suelta el micrófono del iPhone del todo: con el audio vivo, otras apps (dictado, T3, WhatsApp…) se quedan sin micro
+  pararAudio();
 }
 // Se acabó de hablar (silencio o segundo toque): texto final y cuenta atrás para mandarlo
 async function terminarVoz() {
@@ -770,7 +782,7 @@ async function terminarVoz() {
       if (voz !== v) return;
       await new Promise(ok => setTimeout(ok, 300)); // Web Speech puede mandar aún su resultado final
       txt = v.srTxt; nota = NOTA_VOZ[e.message] || NOTA_VOZ.fallo;
-      if (!txt) { cerrarVoz(true); return dictado(nota); }
+      if (!txt) { ponerTexto(v.base); return avisoVoz(`${nota}. Vuelve a tocar el micro y repítelo.`, 6000); }
       nota += ': uso el dictado del iPhone';
     }
   } else if (blob) txt = '';
@@ -792,7 +804,7 @@ function cerrarVoz(restaurar) {
   const q = qVoz(); if (q) q.classList.remove('previa');
   pintarVoz();
 }
-function avisoVoz(txt) { cerrarVoz(); const v = voz = { fase: 'aviso', txt }; pintarVoz(); v.tAviso = setTimeout(() => { if (voz === v) cerrarVoz(); }, 3000); }
+function avisoVoz(txt, ms = 3000) { cerrarVoz(); const v = voz = { fase: 'aviso', txt }; pintarVoz(); v.tAviso = setTimeout(() => { if (voz === v) cerrarVoz(); }, ms); }
 // Plan B: el dictado del teclado (funciona en todas partes). Se manda al cerrar el teclado tras 1,5 s sin cambios.
 function dictado(nota) {
   const q = qVoz(); if (!q) return;
