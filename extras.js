@@ -457,3 +457,24 @@ function pajaroMaquina(dentro) {
   }
   if (!dentro) guardar();
 }
+
+// Una sola vez (21-12-2026): la «extensora de hombros» era la máquina de aperturas inversas. Su historial pasa a
+// pajaro_maq, sale del catálogo propio y su hueco en hombro lo ocupa el face pull (posterior y trapecio medio).
+function extensoraEsPajaro() {
+  const id = 'extensora2112'; S.correcciones = S.correcciones || [];
+  if (S.correcciones.includes(id)) return;
+  S.correcciones.push(id);
+  const EXT = 'p_extensora_hombros', P = 'pajaro_maq';
+  if (S.logs[EXT]) { S.logs[P] = (S.logs[P] || []).concat(S.logs[EXT]).sort((a, b) => a.fecha < b.fecha ? -1 : 1); delete S.logs[EXT]; }
+  if ((S.ajustes || {})[EXT] && !S.ajustes[P]) S.ajustes[P] = S.ajustes[EXT];
+  S.rutina.forEach(d => {
+    const i = d.ejercicios.findIndex(x => x.ej === EXT); if (i < 0) return;
+    if (d.ejercicios.some(x => x.ej === P)) { if (d.ejercicios.some(x => x.ej === 'facepull')) d.ejercicios.splice(i, 1); else d.ejercicios[i].ej = 'facepull'; }
+    else d.ejercicios[i].ej = P;
+  });
+  if (S.activa) S.activa.items.forEach(it => { if (it.ej === EXT && !S.activa.items.some(x => x.ej === P)) it.ej = P; });
+  S.propios = S.propios.filter(e => e.id !== EXT);
+  (S.memoria = S.memoria || []).push({ f: hoy(), t: 'La «Life Fitness Extensora de hombros» de su gimnasio es la misma máquina que las aperturas inversas en máquina (pajaro_maq)' });
+  (S.cambiosHechos = S.cambiosHechos || []).push({ f: hoy(), t: 'Extensora de hombros = Aperturas inversas en máquina: historial unido; en hombro entra el face pull en polea' });
+  guardar();
+}
