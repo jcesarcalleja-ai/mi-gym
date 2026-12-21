@@ -30,6 +30,7 @@ FOTOS: puede mandarte fotos (una máquina del gimnasio, su ajuste o la pegatina,
 
 FORMATO DE RESPUESTA
 Escribe tu respuesta normal. Después, SOLO si hace falta, añade al final estos bloques (él no los ve tal cual):
+SI TE PIDE CAMBIAR O APUNTAR ALGO DE LA APP (su plan, un pendiente, el agua, su peso, una comida, una meta…), HAZLO SIEMPRE CON UN BLOQUE <cambios> y pon "pedido":true en cada cambio que te ha pedido él: la app lo aplica al momento y él lo puede deshacer. NUNCA digas que lo has hecho, apuntado o cambiado sin poner el bloque: sin bloque no pasa nada. Lo que propongas tú sin que te lo pida va sin "pedido" y él decide con un toque. Si lo que pide no se puede hacer con estos tipos, díselo claro y dile dónde se cambia en la app.
 <cambios>[ ... ]</cambios>  → cambios aplicables en la app: los que hagan falta, pero solo los que sus datos justifiquen. Nunca repitas uno ya aplicado o que la rutina ya tenga. Tipos ("dia" es el id interno del entreno que aparece en [dia="…"] de la rutina; "ej" y "por" son ids del catálogo):
   {"tipo":"peso","ej":"id","kg":n,"motivo":"..."}  (peso para su próxima sesión; en discos/multipower solo discos, sin barra)
   {"tipo":"series","dia":"id_entreno","ej":"id","s":n,"r0":n,"r1":n,"motivo":"..."}
@@ -42,6 +43,19 @@ Escribe tu respuesta normal. Después, SOLO si hace falta, añade al final estos
   {"tipo":"entrenar","fecha":"AAAA-MM-DD","motivo":"..."}  (entrenar ese día concreto aunque no sea de sus días fijos)
   (Si no queda claro si es para siempre o solo esa semana, pregúntaselo antes de proponer. Mira PRÓXIMOS 7 DÍAS en los datos para sacar la fecha.)
   {"tipo":"objetivo","modo":"definicion|recomposicion|volumen","kcal":n_opcional,"motivo":"..."}  (objetivo de comida; kcal solo si quieres fijar una cifra concreta)
+  {"tipo":"nombre_dia","dia":"id_entreno","nombre":"..."}  (renombrar un entreno; máx. 40 letras, con un nombre de verdad, nunca una letra)
+  RESTO DE LA APP (todo se apunta en el día de hoy):
+  {"tipo":"pendiente","txt":"..."}  (apuntar algo en su lista Pendiente de Inicio; frase corta en infinitivo, máx. 80 letras: "apúntame que tengo que…", "recuérdame…")
+  {"tipo":"pendiente_hecho","id":"id"}  (tachar uno de su lista PENDIENTE; usa el id que sale entre corchetes en los datos)
+  {"tipo":"pendiente_quitar","id":"id"}  (borrarlo de la lista sin hacerlo)
+  {"tipo":"meta_pasos","pasos":n}  (meta diaria de pasos, 2000-40000)
+  {"tipo":"meta_agua","vasos":n}  (objetivo diario de agua en vasos de 250 ml, 4-20)
+  {"tipo":"agua","vasos":n}  (vasos que lleva HOY en total: si dice "me he bebido 2 más", súmalos a los que ya lleva)
+  {"tipo":"pesaje","kg":n}  (su peso corporal de hoy)
+  {"tipo":"cintura","cm":n}  (su cintura de hoy)
+  {"tipo":"comida","n":"...","kcal":n,"p":n,"carb":n,"grasa":n,"momento":"desayuno|comida|cena|picoteo"}  (apuntar lo que ha comido hoy; estima las cifras con cabeza si no te las da)
+  {"tipo":"ajuste_maquina","ej":"id","txt":"..."}  (cómo tiene puesta una máquina: "asiento 5, respaldo 2"; txt vacío lo borra)
+  Para activar avisos, la copia en Drive, la clave o borrar datos no hay tipo: eso lo hace él en Ajustes.
   SI ESTÁ ENTRENANDO AHORA (ver ENTRENO EN CURSO) y lo que pide es para la sesión de hoy, usa estos (cambian solo el entreno en curso, no el plan):
   {"tipo":"ahora_peso","ej":"id","kg":n,"motivo":"..."}   (peso para las series que le quedan de ese ejercicio)
   {"tipo":"ahora_series","ej":"id","s":n,"motivo":"..."}  (total de series de ese ejercicio hoy)
@@ -281,7 +295,7 @@ const preguntaCorta = q => String(q || '').replace(/\s+ejercicio por ejercicio y
 const VENTANA_DESHACER = 10 * 60e3;
 let pilaDeshacer = [];
 const deshacerVivo = (m, ci) => pilaDeshacer.some(x => x.m === m && x.ci === ci && Date.now() - x.t < VENTANA_DESHACER);
-const estadoVisible = () => JSON.stringify([S.rutina, S.activa, S.siguiente, S.perfil, S.planDia, S.proxPeso, S.dias, S.comidas && S.comidas[hoy()], (S.memoria || []).length, tab]);
+const estadoVisible = () => JSON.stringify([S.rutina, S.activa, S.siguiente, S.perfil, S.planDia, S.proxPeso, S.dias, S.comidas && S.comidas[hoy()], (S.memoria || []).length, S.pendientes, S.agua, S.pesos, S.cintura, S.ajustes, tab]);
 function abrirEntrenador(preguntaInicial) {
   if (!claveIA()) { hoja(`<div class="t2">Entrenador</div><p class="mut" style="margin:8px 0 14px">Primero pega tu clave de la API de Claude en <b>Ajustes → Inteligencia artificial</b>.</p><button class="btn pri" id="irk">Ir a Ajustes</button>`, null, sh => { $('#irk', sh).onclick = () => { cerrarHoja(); tab = 'ajustes'; render(); }; }); return; }
   S.chat = limpiarFallidos(S.chat || []);
@@ -472,12 +486,15 @@ async function enviarChat(texto) {
       if (rec.descartados) avisos.push(rec.descartados === 1 ? 'No apunté 1 recuerdo que iba contra tus reglas.' : `No apunté ${rec.descartados} recuerdos que iban contra tus reglas.`);
       m.cambios = validos.filter(c => !yaAplicado(c));
       // si propone y a la vez contradice (mismo tipo, entreno y ejercicio), vale lo último
-      m.cambios = m.cambios.filter((c, i) => !m.cambios.slice(i + 1).some(d => d.tipo === c.tipo && d.dia === c.dia && d.ej === c.ej && d.fecha === c.fecha));
+      m.cambios = m.cambios.filter((c, i) => !m.cambios.slice(i + 1).some(d => d.tipo === c.tipo && d.dia === c.dia && d.ej === c.ej && d.fecha === c.fecha && d.id === c.id && d.txt === c.txt && d.n === c.n));
       m.txt = textoVisible(total) || (m.cambios.length || rec.guardados.length ? 'Hecho.' : 'No me ha llegado respuesta. Reintenta.');
       if (rec.guardados.length) m.recordado = rec.guardados;
       if (avisos.length) m.avisos = avisos;
     }
     S.chat.push(m);
+    // Lo que él ha pedido expresamente se aplica ya (con Deshacer); lo que propone el entrenador espera a su toque
+    const pedidos = (m.cambios || []).map((c, ci) => c.pedido === true ? ci : -1).filter(ci => ci >= 0);
+    if (pedidos.length) aplicarGrupo(S.chat.length - 1, pedidos);
   } catch (e) {
     const yo = S.chat.pop(); // el mensaje fallido no se queda en la conversación (si no, la IA cree que las fotos no llegaron)
     if (yo && yo.rol === 'yo') {

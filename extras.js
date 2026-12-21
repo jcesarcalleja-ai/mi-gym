@@ -306,9 +306,24 @@ function cablearCopia() {
   const r = $('#cpRest'); if (r) r.onclick = restaurarCopia;
 }
 
-// ---------- Pendiente (avisos de tareas en Inicio) ----------
+// ---------- Pendiente (Inicio) ----------
+// Dos cosas mezcladas en la misma lista: lo que apunta él (a mano o pidiéndoselo al entrenador IA) en
+// S.pendientes = [{id, txt, creado, hecho?, accion?, de?}], que se tacha con el círculo, y los avisos que calcula la app,
+// que se ocultan solo por hoy con la ✕. Lo suyo va primero (lo último apuntado arriba).
+const MAX_PEND_TXT = 80;
+// accion 'sueno': tocarlo abre la guía del atajo en la parte del sueño; se da por hecho solo en cuanto llega el primer dato
+const pendientesPropios = () => (S.pendientes || []).filter(p => !p.hecho && !(p.accion === 'sueno' && ultimoSueno()));
+function nuevoPendiente(txt, de, accion) {
+  const t = String(txt == null ? '' : txt).replace(/\s+/g, ' ').trim().slice(0, MAX_PEND_TXT); if (!t) return null;
+  const p = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), txt: t, creado: hoy() };
+  if (de) p.de = de; if (accion) p.accion = accion;
+  S.pendientes = (S.pendientes || []).concat(p); return p;
+}
+const subPendiente = p => p.accion === 'sueno' ? 'Toca y te enseño cómo, paso a paso'
+  : `${p.de === 'ia' ? 'Lo apuntó tu entrenador' : 'Lo apuntaste'} ${p.creado === hoy() ? 'hoy' : p.creado === fMenos(hoy(), 1) ? 'ayer' : `el ${fcorta(p.creado)}`}`;
 function pendientesHoy() {
-  const f = hoy(), l = [], ocult = (S.avisosOcultos || {})[f] || [];
+  const f = hoy(), ocult = (S.avisosOcultos || {})[f] || [];
+  const l = pendientesPropios().slice().reverse().map(p => ({ id: 'u:' + p.id, propio: p.id, txt: p.txt, sub: subPendiente(p), accion: p.accion === 'sueno' ? abrirGuiaSueno : hojaPendientes }));
   const add = (id, icono, txt, sub, accion) => { if (!ocult.includes(id)) l.push({ id, icono, txt, sub, accion }); };
   if (tocaPrueba()) add('prueba', 'grafica', 'Prueba de composición', ultimaPrueba() ? `Toca repetirla (hace ${diasDesdePrueba()} días)` : 'Pídela en el gym: báscula de bioimpedancia', () => nuevaPrueba(render));
   const ff = fechasFotos()[0], dFotos = ff ? Math.floor((fdate(f) - fdate(ff)) / 864e5) : null;
@@ -323,22 +338,82 @@ function pendientesHoy() {
   if (confCopia() && Date.now() - ultimaCopia() > 3 * 864e5) add('copia', 'aviso', 'Copia de seguridad', 'Hace más de 3 días de la última copia en Drive', async () => { await hacerCopia(true); render(); });
   return l;
 }
-// Widget de Inicio: los 2 primeros avisos a la vista; la cabecera abre la hoja con todos (y su "Hoy no")
-function tarjetaPendientes() {
-  const l = pendientesHoy(); if (!l.length) return '';
-  const fila = p => `<button class="pend-it" data-pend="${p.id}"><span class="pend-ic">${ic(p.icono, 17)}</span><span class="sp"><b>${p.txt}</b><span>${p.sub}</span></span></button>`;
-  return `<section class="card ini-w peq ini-pend"><div class="ini-et"><button class="ini-ver" id="pendTodo" aria-label="Ver todo lo pendiente">Pendiente<span class="pend-n">${l.length}</span>${ic('der', 14)}</button></div>
-    ${l.slice(0, 2).map(fila).join('')}${l.length > 2 ? `<button class="pend-mas" id="pendMas">Ver ${l.length - 2} más</button>` : l.length === 1 ? `<span class="pend-ok">${ic('checkC', 14)}Lo demás, al día</span>` : ''}</section>`;
+// Una fila: lo suyo lleva el círculo para tacharlo (y el texto abre su guía, si tiene); los avisos, su icono
+function filaPendiente(p, enHoja) {
+  const txt = `<b>${esc(p.txt)}</b><span>${esc(p.sub)}</span>`;
+  if (!p.propio) return `<button class="pend-it" data-pend="${p.id}"><span class="pend-ic">${ic(p.icono, 17)}</span><span class="sp">${txt}</span></button>`;
+  const toca = !enHoja || p.accion !== hojaPendientes;
+  return `<div class="pend-it pend-u" data-pendu="${p.propio}"><button class="pend-c" data-pendok="${p.propio}" aria-label="Marcar como hecho: ${esc(p.txt)}"><i>${ic('check', 13)}</i></button>
+    ${toca ? `<button class="sp pend-t" data-pend="${p.id}">${txt}</button>` : `<span class="sp pend-t">${txt}</span>`}</div>`;
 }
-function hojaPendientes() {
-  const l = pendientesHoy(); if (!l.length) { cerrarHoja(); return; }
-  hoja(`<div class="t2 hoja-t">Pendiente</div><div class="pend-l">${l.map(p => `<div class="pend-h"><button class="pend-it" data-pend="${p.id}"><span class="pend-ic">${ic(p.icono, 17)}</span><span class="sp"><b>${p.txt}</b><span>${p.sub}</span></span></button><button class="icono" data-pendx="${p.id}" aria-label="Hoy no: ${p.txt}" title="Ocultar hoy">${ic('x', 14)}</button></div>`).join('')}</div>
-    <p class="mut xs" style="margin-top:12px">Con la ✕ lo quitas solo por hoy.</p>`, null, sh => cablearPendientes(sh));
+// Widget de Inicio: los 2 primeros a la vista; la cabecera abre la hoja con todos. Sin nada, "Todo al día" y Añadir.
+function tarjetaPendientes() {
+  const l = pendientesHoy();
+  return `<section class="card ini-w peq ini-pend${l.length ? '' : ' vacia'}"><div class="ini-et"><button class="ini-ver" id="pendTodo" aria-label="Ver todo lo pendiente">Pendiente${l.length ? `<span class="pend-n">${l.length}</span>` : ''}${ic('der', 14)}</button></div>
+    ${l.length ? l.slice(0, 2).map(p => filaPendiente(p)).join('') + (l.length > 2 ? `<button class="pend-mas" id="pendMas">Ver ${l.length - 2} más</button>` : l.length === 1 ? `<span class="pend-ok">${ic('checkC', 14)}Lo demás, al día</span>` : '')
+      : `<span class="pend-ok">${ic('checkC', 14)}Todo al día</span><button class="pend-mas" id="pendAdd">${ic('mas', 14)}Apuntar algo</button>`}</section>`;
+}
+// escribir: abre directamente el campo para apuntar uno a mano
+function hojaPendientes(escribir) {
+  const l = pendientesHoy(), auto = l.filter(p => !p.propio).length;
+  hoja(`<div class="t2 hoja-t">Pendiente</div>
+    ${l.length ? `<div class="pend-l">${l.map(p => `<div class="pend-h">${filaPendiente(p, true)}${p.propio ? '' : `<button class="icono" data-pendx="${p.id}" aria-label="Hoy no: ${esc(p.txt)}" title="Ocultar hoy">${ic('x', 14)}</button>`}</div>`).join('')}</div>`
+      : `<div class="pend-vacio"><span>${ic('checkC', 22)}</span><div class="t3">Todo al día</div><div class="mut sm">Apunta lo que no quieras olvidar o pídeselo a tu entrenador.</div></div>`}
+    <div class="pend-nuevo" id="pendNuevo"${escribir ? '' : ' hidden'}><input class="campo sp" id="pendTxt" maxlength="${MAX_PEND_TXT}" autocomplete="off" enterkeyhint="done" placeholder="¿Qué tienes que hacer?" aria-label="Nuevo pendiente"><button class="mini l" id="pendOk">Añadir</button></div>
+    <button class="btn" id="pendAbrir"${escribir ? ' hidden' : ''}>${ic('mas', 18)}Añadir</button>
+    ${l.length ? `<p class="mut xs" style="margin-top:12px">${l.some(p => p.propio) ? 'Toca el círculo cuando lo hagas. ' : ''}${auto ? 'Con la ✕ quitas un aviso solo por hoy.' : ''}</p>` : ''}`, null, sh => {
+    cablearPendientes(sh);
+    const caja = $('#pendNuevo', sh), inp = $('#pendTxt', sh), abrir = $('#pendAbrir', sh);
+    const anadir = () => { const p = nuevoPendiente(inp.value); if (!p) { inp.focus(); return; } guardar(); render(); hojaPendientes(); toast('Apuntado en Pendiente'); };
+    abrir.onclick = () => { abrir.hidden = true; caja.hidden = false; inp.focus(); };
+    $('#pendOk', sh).onclick = anadir;
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); anadir(); } };
+    if (escribir) inp.focus();
+  });
+}
+// Tachar uno suyo: el círculo se llena, el texto se tacha y la fila se recoge; "Deshacer" en el aviso de abajo
+function marcarPendiente(id, fila, enHoja) {
+  const p = (S.pendientes || []).find(x => x.id === id); if (!p || p.hecho) return;
+  p.hecho = hoy();
+  const corte = fMenos(hoy(), 30); S.pendientes = S.pendientes.filter(x => !x.hecho || x.hecho >= corte); // los hechos, 30 días como mucho
+  guardar();
+  const repinta = () => { if (tab === 'inicio') render(); if (enHoja && hojaAbierta()) hojaPendientes(); };
+  if (fila) { fila.classList.add('hecha'); const b = $('[data-pendok]', fila); if (b) { b.disabled = true; b.setAttribute('aria-label', 'Hecho: ' + p.txt); } }
+  setTimeout(() => {
+    if (!fila || !fila.isConnected || reducido() || !fila.animate) { repinta(); return; }
+    const caja = fila.closest('.pend-h') || fila;
+    caja.animate([{ height: caja.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0, paddingTop: 0, paddingBottom: 0, marginTop: 0, borderTopWidth: 0 }], { duration: 280, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }).onfinish = repinta;
+  }, 650);
+  avisoDeshacerPend(`Hecho: ${p.txt}`, () => { delete p.hecho; if (!S.pendientes.includes(p)) S.pendientes.push(p); guardar(); repinta(); });
+}
+// Aviso con botón Deshacer (5 s), abajo, encima de la barra: no choca con los avisos normales de arriba
+function avisoDeshacerPend(texto, fn) {
+  $$('.toast.desh').forEach(x => x.remove());
+  const t = document.createElement('div'); t.className = 'toast ok desh'; t.setAttribute('role', 'status');
+  t.innerHTML = `<span class="toast-ic">${ic('check', 15)}</span><span class="toast-t"></span><button class="mini">Deshacer</button>`; $('.toast-t', t).textContent = texto;
+  let fuera = false; const quita = () => { if (fuera) return; fuera = true; if (reducido()) t.remove(); else { t.classList.add('sale'); setTimeout(() => t.remove(), 200); } };
+  $('button', t).onclick = () => { quita(); fn(); };
+  document.body.appendChild(t); setTimeout(quita, 5000);
 }
 function cablearPendientes(raiz) {
   const l = pendientesHoy(), r = raiz || $('#app');
   // Desde la hoja: la acción abre su propia hoja en el sitio; si no abre ninguna (copia), la de Pendiente se cierra
   $$('[data-pend]', r).forEach(b => b.onclick = () => { const p = l.find(x => x.id === b.dataset.pend); if (!p) return; const antes = hojaAbierta(); p.accion(); if (raiz && hojaAbierta() === antes) cerrarHoja(); });
+  $$('[data-pendok]', r).forEach(b => b.onclick = () => marcarPendiente(b.dataset.pendok, b.closest('.pend-u'), !!raiz));
   $$('[data-pendx]', r).forEach(b => b.onclick = () => { const f = hoy(); S.avisosOcultos = { [f]: [...((S.avisosOcultos || {})[f] || []), b.dataset.pendx] }; guardar(); render(); if (raiz) hojaPendientes(); });
-  [$('#pendTodo'), $('#pendMas')].forEach(b => { if (b && !raiz) b.onclick = hojaPendientes; });
+  if (!raiz) { [$('#pendTodo'), $('#pendMas')].forEach(b => { if (b) b.onclick = () => hojaPendientes(); }); const a = $('#pendAdd'); if (a) a.onclick = () => hojaPendientes(true); }
+}
+// Para el entrenador IA: lo suyo con id (para marcarlo o quitarlo) y los avisos que pone la app
+function contextoPendientes() {
+  const pr = pendientesPropios(), auto = pendientesHoy().filter(p => !p.propio);
+  return `PENDIENTE (su lista de Inicio; para marcar o quitar uno usa su id): ${pr.length ? pr.map(p => `[${p.id}] ${p.txt}`).join('; ') : 'nada apuntado'}.${auto.length ? ` Avisos que pone la app sola (no los toques): ${auto.map(p => p.txt).join(', ')}.` : ''}`;
+}
+// Una sola vez (21-12-2026): le pidió al entrenador apuntar "añadir el sueño al atajo" y no se apuntó. Si tiene Salud
+// conectada y aún no llega el sueño, queda en Pendiente; si lo borra o lo hace, no vuelve (S.correcciones).
+function pendienteSueno() {
+  const id = 'pendSueno2112'; S.correcciones = S.correcciones || [];
+  if (S.correcciones.includes(id)) return;
+  S.correcciones.push(id);
+  if ((confCopia() || saludDias().length) && !ultimoSueno() && !(S.pendientes || []).some(p => p.accion === 'sueno')) nuevoPendiente('Añadir el sueño al atajo de Salud', 'ia', 'sueno');
+  guardar();
 }

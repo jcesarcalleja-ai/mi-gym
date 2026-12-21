@@ -1251,6 +1251,7 @@ async function comprobarVersion() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; comprobarVersion(); if (!hojaAbierta() && !$('#chatp')) entrenoOlvidado(); });
 setInterval(comprobarVersion, 5 * 60 * 1000);
 
+pendienteSueno(); // una sola vez (extras.js)
 render();
 // Descanso que iba en marcha antes de recargar: sigue donde estaba
 if (S.activa && S.activa.descansoFin) { if (S.activa.descansoFin > Date.now()) iniciarTimer((S.activa.descansoFin - Date.now()) / 1000, S.activa.descansoTot); else { delete S.activa.descansoFin; delete S.activa.descansoTot; guardar(); } }
