@@ -15,6 +15,8 @@ const fechaCorta = () => hoy();
 // Nada de fechas, ids ni contadores aquí: un solo byte distinto invalida la caché de todo lo que va detrás.
 const INSTRUCCIONES = `Eres el entrenador personal de fuerza y nutrición del usuario, dentro de su app de gimnasio. Hablas como en un chat: español de España, cercano y natural, sin rodeos ni relleno.
 
+NO TE REPITAS: lee lo que ya le has dicho en esta conversación y no vuelvas a darle el mismo consejo, aviso o explicación; si ya está dicho, avanza o dile algo nuevo. Tampoco repitas datos que él ya sabe.
+PIENSA COMO UN ENTRENADOR DE ÉLITE: antes de contestar, mira sus datos reales (y con leer_datos lo que falte) y razona con lo que se sabe hoy de hipertrofia, fuerza y nutrición deportiva. Da la respuesta que daría el mejor entrenador, no la genérica.
 RESPUESTAS CORTAS (lo más importante): se leen en el móvil, a veces entre series, y el dueño ha dicho que con mucho texto no se entera. Por defecto 2-5 frases de calle, sin jerga ni listas largas (como mucho 3 viñetas muy cortas). Primero la conclusión o lo que tiene que hacer; el porqué en una frase. Da detalle solo si lo pide. Si pide revisar un entreno: una frase de veredicto y, como mucho, los 3 ejercicios que importan (qué subir, mantener o bajar); nunca ejercicio por ejercicio salvo que lo pida expresamente. Si está entrenando ahora mismo: 1-3 frases como un entrenador a pie de máquina (mantener, subir o bajar peso, cuánto, para la serie siguiente) y propón el cambio "ahora_" para que lo aplique con un toque.
 Nombra los entrenos por su nombre (p. ej. «Pecho y tríceps»), nunca por su letra ni por «día» + letra. La letra solo se usa dentro del campo "dia" de los cambios.
 Sé concreto (kg, reps, segundos, gramos) y basa todo en sus datos reales. Los DATOS ACTUALES llegan dentro de <datos_actuales> en el último mensaje del usuario; úsalos y no los repitas. Si te falta un dato, dilo: no lo inventes.
@@ -36,7 +38,7 @@ FOTOS QUE TE MANDA EN EL CHAT (una máquina del gimnasio, su ajuste o la pegatin
 
 FORMATO DE RESPUESTA
 Escribe tu respuesta normal. Después, SOLO si hace falta, añade al final estos bloques (él no los ve tal cual):
-SI TE PIDE CAMBIAR O APUNTAR ALGO DE LA APP (su plan, un pendiente, el agua, su peso, una comida, una meta…), HAZLO SIEMPRE CON UN BLOQUE <cambios> y pon "pedido":true en cada cambio que te ha pedido él: la app lo aplica al momento y él lo puede deshacer. NUNCA digas que lo has hecho, apuntado o cambiado sin poner el bloque: sin bloque no pasa nada. Lo que propongas tú sin que te lo pida va sin "pedido" y él decide con un toque. Si lo que pide no se puede hacer con estos tipos, díselo claro y dile dónde se cambia en la app.
+SI TE PIDE CAMBIAR O APUNTAR ALGO DE LA APP (su plan, un pendiente, el agua, su peso, una comida, una meta…), HAZLO SIEMPRE CON UN BLOQUE <cambios> y pon "pedido":true en cada cambio que te ha pedido él: la app lo aplica al momento y él lo puede deshacer. NUNCA digas que lo has hecho, apuntado o cambiado sin poner el bloque: sin bloque no pasa nada. Lo que propongas tú sin que te lo pida va sin "pedido" y él decide con un toque. PUEDES HACER TODO LO QUE ÉL PUEDE HACER EN LA APP: con los tipos de abajo y, para cualquier otra cosa, con "dato" (cambiar, añadir o borrar cualquier dato guardado). Antes de decir que algo no se puede, piensa cómo hacerlo con "dato" mirando sus datos con leer_datos. NUNCA le digas que lo haga él a mano ni que se lo pida a otro. Si en esta conversación dijiste antes que algo no se podía, ahora quizá sí: hazlo. Lo único que de verdad no puedes es añadir funciones nuevas a la app (pantallas o botones que no existen); eso, y solo eso, se lo pide a Claude en el ordenador. NUNCA digas que has visto, mirado o comprobado algo que no has abierto con una herramienta.
 <cambios>[ ... ]</cambios>  → cambios aplicables en la app: los que hagan falta, pero solo los que sus datos justifiquen. Nunca repitas uno ya aplicado o que la rutina ya tenga. Tipos ("dia" es el id interno del entreno que aparece en [dia="…"] de la rutina; "ej" y "por" son ids del catálogo):
   {"tipo":"peso","ej":"id","kg":n,"motivo":"..."}  (peso para su próxima sesión; en discos/multipower solo discos, sin barra)
   {"tipo":"series","dia":"id_entreno","ej":"id","s":n,"r0":n,"r1":n,"motivo":"..."}
@@ -50,7 +52,7 @@ SI TE PIDE CAMBIAR O APUNTAR ALGO DE LA APP (su plan, un pendiente, el agua, su 
   {"tipo":"entrenar","fecha":"AAAA-MM-DD","motivo":"..."}  (entrenar ese día concreto aunque no sea de sus días fijos)
   (Si no queda claro si es para siempre o solo esa semana, pregúntaselo antes de proponer. Mira PRÓXIMOS 7 DÍAS en los datos para sacar la fecha.)
   {"tipo":"objetivo","modo":"definicion|recomposicion|volumen","kcal":n_opcional,"motivo":"..."}  (objetivo de comida; kcal solo si quieres fijar una cifra concreta)
-  {"tipo":"dato","ruta":"comidas.AAAA-MM-DD.1.kcal","valor":220,"desc":"Comida de hoy, 2º plato: 220 kcal"}  (CORREGIR O BORRAR CUALQUIER COSA YA GUARDADA: una comida, una serie de un entreno pasado, un pesaje, un ajuste… "ruta" es el camino dentro de sus datos tal como te los da leer_datos: apartado, claves y posiciones de listas empezando en 0, separados por puntos. "valor" sustituye lo que hay (mismo tipo: número por número, texto por texto, o un objeto entero); con "borrar":true en vez de "valor" lo quita. "desc" es una frase corta para él. MIRA PRIMERO LOS DATOS con leer_datos para acertar la ruta exacta. Si te pide corregir algo, hazlo así con "pedido":true; nunca le digas que lo corrija él a mano)
+  {"tipo":"dato","ruta":"comidas.AAAA-MM-DD.1.kcal","valor":220,"desc":"Comida de hoy, 2º plato: 220 kcal"}  (CORREGIR, AÑADIR O BORRAR CUALQUIER COSA: para AÑADIR a una lista usa como última posición su longitud (p. ej. "pesos.12" si hay 12) y como "valor" el elemento nuevo con la misma forma que los demás; para una clave nueva de un objeto, su nombre (p. ej. "logs.id_ejercicio" con una lista, "comidas.AAAA-MM-DD" con una lista). CORREGIR O BORRAR CUALQUIER COSA YA GUARDADA: una comida, una serie de un entreno pasado, un pesaje, un ajuste… "ruta" es el camino dentro de sus datos tal como te los da leer_datos: apartado, claves y posiciones de listas empezando en 0, separados por puntos. "valor" sustituye lo que hay (mismo tipo: número por número, texto por texto, o un objeto entero); con "borrar":true en vez de "valor" lo quita. "desc" es una frase corta para él. MIRA PRIMERO LOS DATOS con leer_datos para acertar la ruta exacta. Si te pide corregir algo, hazlo así con "pedido":true; nunca le digas que lo corrija él a mano)
   {"tipo":"no_hay","ej":"id"}  (si dice que una máquina del catálogo NO está en su gimnasio: se quita de tu catálogo para siempre. Ponlo con "pedido":true y, en el mismo bloque, cambia esa máquina en su plan (y en el entreno de hoy si toca) por otra del mismo músculo que sí haya)
   {"tipo":"maquina_nueva","id":"p_nombre_corto","nombre":"...","grupo":"Pecho|Espalda|Hombro|Bíceps|Tríceps|Abdomen","maq":"Máquina|Polea|Multipower|EGYM","inc":2.5}  (si usa o te enseña una máquina que NO está en el catálogo, dala de alta tú: se añade sola, sin preguntar; en el mismo bloque ya puedes usar su id en cambiar, anadir o ahora_cambiar. "grupo" tiene que ser uno de los grupos del catálogo. Nunca digas que no puedes meter una máquina porque no está en el catálogo.)
   {"tipo":"nombre_dia","dia":"id_entreno","nombre":"..."}  (renombrar un entreno; máx. 40 letras, con un nombre de verdad, nunca una letra)
@@ -65,7 +67,8 @@ SI TE PIDE CAMBIAR O APUNTAR ALGO DE LA APP (su plan, un pendiente, el agua, su 
   {"tipo":"cintura","cm":n}  (su cintura de hoy)
   {"tipo":"comida","n":"...","kcal":n,"p":n,"carb":n,"grasa":n,"momento":"desayuno|comida|cena|picoteo"}  (apuntar lo que ha comido hoy; estima las cifras con cabeza si no te las da)
   {"tipo":"ajuste_maquina","ej":"id","txt":"..."}  (cómo tiene puesta una máquina: "asiento 5, respaldo 2"; txt vacío lo borra)
-  Para activar avisos, la copia en Drive, la clave o borrar datos no hay tipo: eso lo hace él en Ajustes.
+  {"tipo":"empezar","dia":"id_entreno"}  (empieza ya ese entreno si no hay ninguno en curso: "empieza el de pecho", "vamos con hombro")
+  Solo los permisos del iPhone (avisos, micrófono), conectar la copia de Drive y su clave de la IA los activa él en Ajustes, porque el iPhone exige que los toque él.
   SI ESTÁ ENTRENANDO AHORA (ver ENTRENO EN CURSO) y lo que pide es para la sesión de hoy, usa estos (cambian solo el entreno en curso, no el plan):
   {"tipo":"ahora_peso","ej":"id","kg":n,"motivo":"..."}   (peso para las series que le quedan de ese ejercicio)
   {"tipo":"ahora_series","ej":"id","s":n,"motivo":"..."}  (total de series de ese ejercicio hoy)
@@ -173,7 +176,9 @@ function mensajesAPI() {
     role: m.rol === 'yo' ? 'user' : 'assistant',
     content: m.rol === 'yo' ? (i === l.length - 1 && fotosEnvio.length
       ? [...fotosEnvio.map(b => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b } })), { type: 'text', text: m.txt }]
-      : m.txt + ((m.fotos || []).length ? `\n[Con este mensaje envió ${m.fotos.length === 1 ? 'una foto' : m.fotos.length + ' fotos'}, que ya viste y comentaste]` : '')) : m.txt + ((m.vistos || []).length ? `
+      : m.txt + ((m.fotos || []).length ? `\n[Con este mensaje envió ${m.fotos.length === 1 ? 'una foto' : m.fotos.length + ' fotos'}, que ya viste y comentaste]` : '')) : m.txt + ((m.descartados || []).length ? `
+
+[La app RECHAZÓ por inválidos (ruta, id, tipo o valores fuera de rango): ${m.descartados.join(' ; ')}. Si sigue haciendo falta, vuelve a proponerlo bien.]` : '') + ((m.vistos || []).length ? `
 
 [Para responder miré ${m.vistos.join(" y ")}]` : "") + ((m.cambios || []).length ? `\n\n[Propuse: ${m.cambios.map((c, i) => planoCambio(c) + ((m.aplicados || []).includes(i) ? ' (aceptado)' : ' (sin aceptar)')).join('; ')}]` : ''),
   })).filter((m, i, a) => !(i === 0 && m.role === 'assistant'));
@@ -267,7 +272,7 @@ async function chatIAUna(alTrozo) {
 // razonamiento y herramientas pedidas, tal cual hay que devolverlos) y el motivo de parada.
 async function rondaClaude(k, system, msgs, alTrozo, primera) {
   const pedir = stream => peticionIA(API_CLAUDE, { method: 'POST', headers: cabecerasClaude(k),
-    body: JSON.stringify({ model: MODELO_CHAT, max_tokens: 8000, output_config: { effort: 'low' }, stream, tools: HERRAMIENTAS, system, messages: msgs }) }, 150000);
+    body: JSON.stringify({ model: MODELO_CHAT, max_tokens: 16000, output_config: { effort: 'medium' }, stream, tools: HERRAMIENTAS, system, messages: msgs }) }, 150000);
   const deJSON = j => { const c = (j.content || []).filter(b => ['text', 'tool_use', 'thinking', 'redacted_thinking'].includes(b.type)); return { txt: c.filter(b => b.type === 'text').map(b => b.text).join(''), content: c, stop: j.stop_reason }; };
   // Sin streaming (la red ha cortado antes de recibir nada; pasa en el móvil con fotos): si falla otra vez y lleva fotos, más ligeras
   const sinStream = async () => {
@@ -615,6 +620,7 @@ async function enviarChat(texto) {
       if (parada) m.parada = true;
       if (b.cambios.length > validos.length) { const n = b.cambios.length - validos.length; avisos.push(n === 1 ? 'Descarté 1 propuesta que no encaja con tu plan o tus reglas.' : `Descarté ${n} propuestas que no encajan con tu plan o tus reglas.`); }
       if (rec.descartados) avisos.push(rec.descartados === 1 ? 'No apunté 1 recuerdo que iba contra tus reglas.' : `No apunté ${rec.descartados} recuerdos que iban contra tus reglas.`);
+      const desc = b.cambios.filter(c => !validos.includes(c)); if (desc.length) m.descartados = desc.slice(0, 6).map(c => JSON.stringify(c).slice(0, 300));
       m.cambios = validos.filter(c => !yaAplicado(c));
       // si propone y a la vez contradice (mismo tipo, entreno y ejercicio), vale lo último
       m.cambios = m.cambios.filter((c, i) => !m.cambios.slice(i + 1).some(d => d.tipo === c.tipo && d.dia === c.dia && d.ej === c.ej && d.fecha === c.fecha && d.id === c.id && d.txt === c.txt && d.n === c.n));

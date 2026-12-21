@@ -171,7 +171,7 @@ function validoDato(c) {
   if (c.borrar === true) return r.k in r.o;
   if (!('valor' in c) || JSON.stringify(c.valor).length > 4000) return false;
   const v = r.o[r.k]; if (v !== undefined && v !== null && c.valor !== null && typeof v !== typeof c.valor) return false; // mismo tipo que lo que había
-  return r.k in r.o || !Array.isArray(r.o);
+  return r.k in r.o || !Array.isArray(r.o) || r.k === r.o.length; // posición = longitud: añade al final
 }
 function validoCambio(c, hasta = (S.chat || []).length) {
   if (!c || typeof c !== 'object' || typeof c.tipo !== 'string') return false;
@@ -198,6 +198,7 @@ function validoCambio(c, hasta = (S.chat || []).length) {
   // El resto de la app: Pendiente, Salud, agua, cuerpo, comida y ajustes de máquina
   if (c.tipo === 'no_hay') return existeEj(c.ej) && !noHay(c.ej);
   if (c.tipo === 'dato') return validoDato(c);
+  if (c.tipo === 'empezar') return !S.activa && S.rutina.some(x => x.id === c.dia);
   if (c.tipo === 'pendiente') return textoOk(c.txt, MAX_PEND_TXT);
   if (c.tipo === 'pendiente_hecho' || c.tipo === 'pendiente_quitar') return !!pendienteDe(c);
   if (c.tipo === 'meta_pasos') return entero(c.pasos, 2000, 40000);
@@ -247,6 +248,7 @@ function textoCambio(c) {
     ahora_lados: () => `Ahora · ${n(c.ej)}: <b>${c.lados ? 'series por brazo (I / D)' : 'sin separar brazos'}</b>`,
     lados: () => `${dia()} · ${n(c.ej)}: <b>${c.lados ? 'series por brazo (I / D)' : 'sin separar brazos'}</b>`,
     no_hay: () => `No hay en tu gimnasio: <b>${n(c.ej)}</b>`,
+    empezar: () => `Empezar ya: <b>${dia()}</b>`,
     dato: () => `${c.borrar ? 'Borrar' : 'Corregir'}: <b>${esc(limpio(c.desc))}</b>`,
     pendiente: () => `Pendiente: <b>${esc(limpio(c.txt))}</b>`,
     pendiente_hecho: () => `Hecho en Pendiente: <b>${esc(limpio(c.txt))}</b>`,
@@ -267,6 +269,7 @@ const planoCambio = c => textoCambio(c).replace(/<[^>]+>/g, '').replace(/&(lt|gt
 function aplicarCambio(c) {
   if (c.tipo === 'peso') { S.proxPeso = S.proxPeso || {}; S.proxPeso[c.ej] = +c.kg; return; }
   if (c.tipo === 'no_hay') { S.noHay = [...new Set((S.noHay || []).concat(c.ej))]; return; }
+  if (c.tipo === 'empezar') { const i = S.rutina.findIndex(x => x.id === c.dia); setTimeout(() => { if (!S.activa && i >= 0) { tab = 'hoy'; empezar(i); } }, 0); return; }
   if (c.tipo === 'dato') { const r = rutaDato(c.ruta); if (c.borrar) { if (Array.isArray(r.o)) r.o.splice(r.k, 1); else delete r.o[r.k]; } else r.o[r.k] = JSON.parse(JSON.stringify(c.valor)); refrescar(); return; }
   if (c.tipo === 'dias_gym') { const d = [...new Set(c.dias.map(Number))].sort((a, b) => a - b); S.perfil = Object.assign(S.perfil || {}, { diasGym: d, objetivoSemanal: d.length }); refrescar(); return; }
   if (c.tipo === 'descansar' || c.tipo === 'entrenar') { S.planDia = S.planDia || {}; S.planDia[c.fecha] = c.tipo === 'descansar' ? 'descanso' : 'entreno'; refrescar(); return; }
@@ -319,6 +322,7 @@ const trozoCambio = c => {
   if (t === 'peso') return { k: 'peso', ej: c.ej, v: (S.proxPeso || {})[c.ej] };
   if (t === 'dias_gym' || t === 'objetivo' || t === 'meta_pasos' || t === 'meta_agua') return { k: 'perfil', v: S.perfil || {} };
   if (CAMPO_CAMBIO[t]) return { k: 'campo', c: CAMPO_CAMBIO[t], v: S[CAMPO_CAMBIO[t]] };
+  if (t === 'empezar') return { k: 'nada' };
   if (t === 'dato') { const top = String(c.ruta || '').split('.')[0]; return { k: 'campo', c: top, v: S[top] }; }
   if (t === 'comida') return { k: 'comidas', f: hoy(), v: (S.comidas || {})[hoy()] };
   if (t === 'nombre_dia') { const d = S.rutina.find(x => x.id === c.dia); return { k: 'nombre', dia: c.dia, v: d ? d.nombre : null }; }
@@ -382,6 +386,7 @@ function yaAplicado(c) {
   if (c.tipo === 'entrenar') return (S.planDia || {})[c.fecha] === 'entreno';
   if (c.tipo === 'peso') return (S.proxPeso || {})[c.ej] === +c.kg;
   if (c.tipo === 'no_hay') return noHay(c.ej);
+  if (c.tipo === 'empezar') return !!S.activa && S.activa.rutina === c.dia;
   if (c.tipo === 'dato') { const r = rutaDato(c.ruta); return !r ? false : c.borrar ? !(r.k in r.o) : JSON.stringify(r.o[r.k]) === JSON.stringify(c.valor); }
   if (c.tipo === 'pendiente') return pendientesPropios().some(p => sinAcentos(p.txt) === sinAcentos(limpio(c.txt)));
   if (c.tipo === 'pendiente_hecho' || c.tipo === 'pendiente_quitar') return !pendienteDe(c);

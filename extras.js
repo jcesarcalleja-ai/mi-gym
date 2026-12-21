@@ -492,3 +492,17 @@ function corregirPlatos2112() {
   if (a || b) (S.cambiosHechos = S.cambiosHechos || []).push({ f: hoy(), t: 'Comida del 21/12 corregida: 1er plato 650 kcal y 40 g; 2º plato 220 kcal y 14 g' });
   guardar();
 }
+
+// Una sola vez (21-12-2026): en hombro, el face pull repetía músculo con las aperturas inversas (y con los remos del día
+// de espalda): fuera, para no saturar el deltoides posterior. Queda: press, laterales por brazos, inversas, encogimientos y abdomen.
+function sinFacepull2112() {
+  const id = 'sinFacepull2112'; S.correcciones = S.correcciones || [];
+  if (S.correcciones.includes(id)) return;
+  S.correcciones.push(id);
+  const d = (S.rutina || []).find(x => /hombro/i.test(x.nombre));
+  if (d && d.ejercicios.some(x => x.ej === 'pajaro_maq') && d.ejercicios.some(x => x.ej === 'facepull')) {
+    d.ejercicios = d.ejercicios.filter(x => x.ej !== 'facepull');
+    (S.cambiosHechos = S.cambiosHechos || []).push({ f: hoy(), t: `${d.nombre}: quitado el face pull (repetía deltoides posterior con las aperturas inversas)` });
+  }
+  guardar();
+}
