@@ -49,6 +49,7 @@ SI TE PIDE CAMBIAR O APUNTAR ALGO DE LA APP (su plan, un pendiente, el agua, su 
   {"tipo":"entrenar","fecha":"AAAA-MM-DD","motivo":"..."}  (entrenar ese día concreto aunque no sea de sus días fijos)
   (Si no queda claro si es para siempre o solo esa semana, pregúntaselo antes de proponer. Mira PRÓXIMOS 7 DÍAS en los datos para sacar la fecha.)
   {"tipo":"objetivo","modo":"definicion|recomposicion|volumen","kcal":n_opcional,"motivo":"..."}  (objetivo de comida; kcal solo si quieres fijar una cifra concreta)
+  {"tipo":"maquina_nueva","id":"p_nombre_corto","nombre":"...","grupo":"Pecho|Espalda|Hombro|Bíceps|Tríceps|Abdomen","maq":"Máquina|Polea|Multipower|EGYM","inc":2.5}  (si usa o te enseña una máquina que NO está en el catálogo, dala de alta tú: se añade sola, sin preguntar; en el mismo bloque ya puedes usar su id en cambiar, anadir o ahora_cambiar. "grupo" tiene que ser uno de los grupos del catálogo. Nunca digas que no puedes meter una máquina porque no está en el catálogo.)
   {"tipo":"nombre_dia","dia":"id_entreno","nombre":"..."}  (renombrar un entreno; máx. 40 letras, con un nombre de verdad, nunca una letra)
   RESTO DE LA APP (todo se apunta en el día de hoy):
   {"tipo":"pendiente","txt":"..."}  (apuntar algo en su lista Pendiente de Inicio; frase corta en infinitivo, máx. 80 letras: "apúntame que tengo que…", "recuérdame…")
@@ -563,6 +564,27 @@ function deshacer(filtro) {
   pintarChat();
 }
 
+// Máquinas que no están en el catálogo: el entrenador las da de alta él solo (solo se añaden al catálogo, no cambian el plan),
+// y en el mismo bloque ya puede usarlas por su id en "cambiar", "anadir", "ahora_cambiar"…
+const TIPOS_MAQ = ['Máquina', 'Polea', 'Multipower', 'EGYM'];
+function registrarMaquinas(l, m) {
+  const grupos = [...new Set(CATALOGO.map(e => e.grupo))];
+  return l.filter(c => {
+    if (!c || c.tipo !== 'maquina_nueva') return true;
+    const nombre = limpio(c.nombre || '');
+    if (nombre.length < 3 || nombre.length > 50 || !grupos.includes(c.grupo)) return false;
+    const ya = catalogo().find(e => sinAcentos(e.nombre) === sinAcentos(nombre));
+    if (ya) { if (c.id && c.id !== ya.id) l.forEach(d => { if (d && d !== c) ['ej', 'por'].forEach(k => { if (d[k] === c.id) d[k] = ya.id; }); }); return false; }
+    const id = /^p_[a-z0-9_]{3,40}$/.test(c.id || '') && !existeEj(c.id) ? c.id : 'p_' + Date.now();
+    if (c.id && c.id !== id) l.forEach(d => { if (d && d !== c) ['ej', 'por'].forEach(k => { if (d[k] === c.id) d[k] = id; }); });
+    const inc = enRango(c.inc, 0.5, 10) ? +c.inc : 2.5;
+    S.propios.push({ id, nombre, grupo: c.grupo, tipo: TIPOS_MAQ.includes(c.maq) ? c.maq : 'Máquina', inc });
+    (S.cambiosHechos = S.cambiosHechos || []).push({ f: hoy(), t: `Máquina nueva en el catálogo: ${nombre} (${c.grupo})` });
+    (m.avisos = m.avisos || []).push(`Añadida a tus máquinas: ${nombre}`);
+    return false;
+  });
+}
+
 function pararChat() { if (enviando && abortChat) abortChat.abort(); }
 async function enviarChat(texto) {
   let q = (texto || '').trim(); if ((!q && !adjuntos.length) || enviando) return;
@@ -582,6 +604,7 @@ async function enviarChat(texto) {
     else {
       const b = bloques(total), sesion = S.activa ? S.activa.inicio : null;
       // las propuestas "ahora_" quedan ligadas a este entreno: en otro no se pueden aplicar
+      b.cambios = registrarMaquinas(b.cambios, m);
       b.cambios.forEach(c => { normalizarDia(c); if (c && typeof c === 'object' && typeof c.tipo === 'string' && c.tipo.startsWith('ahora_')) c.sesion = sesion; });
       const validos = b.cambios.filter(c => validoCambio(c)), rec = recordar(b.recordar);
       const parada = stop === 'parada', avisos = stop === 'max_tokens' ? ['Respuesta cortada: pídeme que siga o reintenta.'] : parada ? [] : b.avisos;
@@ -593,7 +616,7 @@ async function enviarChat(texto) {
       m.cambios = m.cambios.filter((c, i) => !m.cambios.slice(i + 1).some(d => d.tipo === c.tipo && d.dia === c.dia && d.ej === c.ej && d.fecha === c.fecha && d.id === c.id && d.txt === c.txt && d.n === c.n));
       m.txt = textoVisible(total) || (m.cambios.length || rec.guardados.length ? 'Hecho.' : 'No me ha llegado respuesta. Reintenta.');
       if (rec.guardados.length) m.recordado = rec.guardados;
-      if (avisos.length) m.avisos = avisos;
+      if (avisos.length) m.avisos = (m.avisos || []).concat(avisos);
     }
     S.chat.push(m);
     // Lo que él ha pedido expresamente se aplica ya (con Deshacer); lo que propone el entrenador espera a su toque
