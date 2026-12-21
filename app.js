@@ -422,7 +422,8 @@ function estadoEj(it, k) {
 const filaEj = (it, k) => `${foto(it.ej)}<div class="sp"><div class="ej-nom">${esc(ej(it.ej).nombre)}</div><div class="ej-res">${resumenEj(it)}</div></div>${estadoEj(it, k)}`;
 const IC_ABAJO = '<path d="M6 9.5l6 6 6-6"/>', IC_SALTAR = '<path d="M6 6l8.5 6L6 18z"/><path d="M18 6v12"/>';
 const verAnt = a => a && a !== '—' ? esc(a).replace('×', ' × ') : '—';
-const numSerie = (s, j) => s.pr ? `<span class="n-pr" title="Récord">${ic('trofeo', 16)}</span>` : j + 1;
+// Ejercicios a una mano (lados): 1I, 1D, 2I, 2D… para saber qué brazo toca
+const numSerie = (s, j, lados) => s.pr ? `<span class="n-pr" title="Récord">${ic('trofeo', 16)}</span>` : lados ? `${Math.floor(j / 2) + 1}<small class="n-lado">${j % 2 ? 'D' : 'I'}</small>` : j + 1;
 
 // Entreno en curso: el ejercicio que toca en grande (foto, descanso, series y consejo) y debajo lo que viene y lo hecho.
 // ejAbierto = el ejercicio en foco (−1 con todo hecho). Tocar una fila de la lista lo pone en foco.
@@ -437,7 +438,7 @@ function vEntreno() {
       <div class="ent-tit"><div class="ent-nom">${esc(d.nombre)}</div><div class="ent-sub"><span class="crono" id="crono"></span><span class="ent-pt">·</span><span id="eCuenta"><span class="gira" id="eHechas">${hechas}</span> de <span id="eTot">${tot}</span> series</span></div></div>
       <button class="ent-fin ${tot && hechas === tot ? 'listo' : ''}" id="fin">Terminar</button></div>
     <div class="segs" id="eProg" role="progressbar" aria-label="Series hechas" aria-valuemin="0" aria-valuemax="${tot}" aria-valuenow="${hechas}">${a.items.map(seg).join('')}</div></div>`;
-  const filaSerie = (i, s, j, jA) => `<div class="fila ${s.hecho ? 'hecha' : j === jA ? 'ahora' : 'luego'}" data-f="${i}:${j}"><span class="n" data-n="${i}:${j}">${numSerie(s, j)}</span><span class="ant">${verAnt(s.ant)}</span>
+  const filaSerie = (i, s, j, jA) => `<div class="fila ${s.hecho ? 'hecha' : j === jA ? 'ahora' : 'luego'}" data-f="${i}:${j}"><span class="n" data-n="${i}:${j}"${a.items[i].lados ? ` aria-label="Serie ${Math.floor(j / 2) + 1}, brazo ${j % 2 ? 'derecho' : 'izquierdo'}"` : ''}>${numSerie(s, j, a.items[i].lados)}</span><span class="ant">${verAnt(s.ant)}</span>
       <div class="celda ${s.hecho ? 'ok' : ''}" data-c="${i}:${j}"><input type="text" inputmode="decimal" autocomplete="off" value="${verNum(s.kg)}" placeholder="0" data-i="${i}" data-j="${j}" data-k="kg" aria-label="Kilos serie ${j + 1}"></div>
       <div class="celda ${s.hecho ? 'ok' : ''}" data-c="${i}:${j}"><input type="number" inputmode="numeric" value="${s.reps}" placeholder="${s.ph}" data-i="${i}" data-j="${j}" data-k="reps" aria-label="Repeticiones serie ${j + 1}"></div>
       <button class="chk ${s.hecho ? 'on' : ''}" data-i="${i}" data-j="${j}" aria-label="Serie ${j + 1} hecha" aria-pressed="${!!s.hecho}">${SVG.check}</button></div>`;
@@ -495,7 +496,7 @@ function vEntreno() {
         const k = $(`input[data-i="${i}"][data-j="${j}"][data-k=kg]`, card); if (k && document.activeElement !== k && leerNum(k.value) !== String(s.kg ?? '')) k.value = verNum(s.kg);
         const r = $(`input[data-i="${i}"][data-j="${j}"][data-k=reps]`, card); if (r && document.activeElement !== r && r.value !== String(s.reps ?? '')) r.value = s.reps ?? '';
         const b = $(`.chk[data-i="${i}"][data-j="${j}"]`, card); if (b) { b.classList.toggle('on', !!s.hecho); b.setAttribute('aria-pressed', !!s.hecho); }
-        const nn = $(`[data-n="${i}:${j}"]`, card); if (nn) nn.innerHTML = numSerie(s, j);
+        const nn = $(`[data-n="${i}:${j}"]`, card); if (nn) nn.innerHTML = numSerie(s, j, a.items[i].lados);
       });
       const pc = $('[data-prc]', card); if (pc) pc.classList.toggle('on', it.sets.some(s => s.pr));
       const av = $(`[data-av="${i}"]`, card); if (av) av.innerHTML = it.aviso || '';
@@ -588,7 +589,9 @@ function vEntreno() {
       const nx = $(`.chk[data-i="${i}"][data-j="${it.sets.findIndex(x => !x.hecho)}"]`);
       setTimeout(() => { if (!nx || !nx.isConnected) return; const lim = innerHeight - parseFloat(getComputedStyle(document.body).paddingBottom) - 70, r = nx.getBoundingClientRect(); if (r.bottom > lim) irA(nx, r.bottom - lim + 8); }, 60);
     }
-    if (sig < 0) pararTimer(); else iniciarTimer(it.d + (sugerencia(it, a.fecha).masDescanso || 0));
+    // Por brazos: tras el izquierdo va directo el derecho; el descanso, después de los dos
+    const entreBrazos = s.hecho && it.lados && j % 2 === 0 && j + 1 < it.sets.length && !it.sets[j + 1].hecho;
+    if (sig < 0) pararTimer(); else if (!entreBrazos) iniciarTimer(it.d + (sugerencia(it, a.fecha).masDescanso || 0));
   });
   $$('[data-add]', R).forEach(b => b.onclick = () => accAdd(+b.dataset.add));
   $$('[data-abrir]', R).forEach(b => b.onclick = () => abrir(+b.dataset.abrir));

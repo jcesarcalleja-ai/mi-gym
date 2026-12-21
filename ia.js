@@ -169,6 +169,7 @@ function validoCambio(c, hasta = (S.chat || []).length) {
     if (c.tipo === 'ahora_series') return entero(c.s, 1, 8) && +c.s >= it.sets.filter(s => s.hecho).length;
     if (c.tipo === 'ahora_reps') return entero(c.r, 3, 20) && pendientes(it).length > 0;
     if (c.tipo === 'ahora_descanso') return enRango(c.d, 30, 300);
+    if (c.tipo === 'ahora_lados') return typeof c.lados === 'boolean';
     if (c.tipo === 'ahora_fallo') return pendientes(it).length > 0;
     if (c.tipo === 'ahora_cambiar') return sd(c.por) && !itemActivo(c.por) && !it.sets.some(s => s.hecho);
     if (c.tipo === 'ahora_quitar') return !it.sets.some(s => s.hecho);
@@ -193,6 +194,7 @@ function validoCambio(c, hasta = (S.chat || []).length) {
   if (c.tipo === 'cambiar') return sd(c.por) && !tiene(c.por);
   if (c.tipo === 'series') return entero(c.s, 1, 8) && repsOk(c);
   if (c.tipo === 'descanso') return enRango(c.d, 30, 300);
+  if (c.tipo === 'lados') return typeof c.lados === 'boolean';
   return c.tipo === 'quitar';
 }
 // Las propuestas caducan: las de "ahora" solo valen en el entreno en que se hicieron; el resto, 7 días.
@@ -221,6 +223,8 @@ function textoCambio(c) {
     ahora_fallo: () => `Ahora · ${n(c.ej)}: <b>última serie al fallo</b>`,
     ahora_cambiar: () => `Ahora · ${n(c.ej)} → <b>${n(c.por)}</b>`,
     ahora_quitar: () => `Ahora · quitar <b>${n(c.ej)}</b> de hoy`,
+    ahora_lados: () => `Ahora · ${n(c.ej)}: <b>${c.lados ? 'series por brazo (I / D)' : 'sin separar brazos'}</b>`,
+    lados: () => `${dia()} · ${n(c.ej)}: <b>${c.lados ? 'series por brazo (I / D)' : 'sin separar brazos'}</b>`,
     pendiente: () => `Pendiente: <b>${esc(limpio(c.txt))}</b>`,
     pendiente_hecho: () => `Hecho en Pendiente: <b>${esc(limpio(c.txt))}</b>`,
     pendiente_quitar: () => `Quitar de Pendiente: <b>${esc(limpio(c.txt))}</b>`,
@@ -262,6 +266,7 @@ function aplicarCambio(c) {
     if (c.tipo === 'ahora_series') { const n = Math.max(1, +c.s); while (it.sets.length < n) { const l = it.sets[it.sets.length - 1]; it.sets.push({ kg: l ? l.kg : '', reps: '', hecho: false, ant: '—', ph: it.r[1] }); } while (it.sets.length > n && !it.sets[it.sets.length - 1].hecho) it.sets.pop(); }
     if (c.tipo === 'ahora_reps') pendientes(it).forEach(s => { s.ph = +c.r; });
     if (c.tipo === 'ahora_descanso') it.d = Math.round(+c.d);
+    if (c.tipo === 'ahora_lados') it.lados = c.lados;
     if (c.tipo === 'ahora_fallo') { const p = pendientes(it); p[p.length - 1].fallo = true; }
     if (c.tipo === 'ahora_cambiar') { it.ej = c.por; const o = ej(c.por).ori; it.sets.forEach(s => { s.kg = o ?? ''; s.ant = '—'; }); }
     if (c.tipo === 'ahora_quitar') a.items.splice(a.items.indexOf(it), 1);
@@ -272,6 +277,7 @@ function aplicarCambio(c) {
   if (c.tipo === 'nombre_dia') { d.nombre = limpio(c.nombre); refrescar(); return; }
   if (c.tipo === 'series') Object.assign(d.ejercicios[i], { s: Math.max(1, +c.s || 3), r: [+c.r0 || 6, +c.r1 || 8] });
   if (c.tipo === 'descanso') d.ejercicios[i].d = Math.max(30, +c.d || 90);
+  if (c.tipo === 'lados') { if (c.lados) d.ejercicios[i].lados = true; else delete d.ejercicios[i].lados; if (S.activa && S.activa.rutina === d.id) { const it = itemActivo(c.ej); if (it) it.lados = c.lados; } }
   if (c.tipo === 'cambiar') d.ejercicios[i].ej = c.por;
   if (c.tipo === 'quitar') d.ejercicios.splice(i, 1);
   if (c.tipo === 'anadir') d.ejercicios.splice(Math.min(d.ejercicios.length, Math.max(0, c.pos ?? d.ejercicios.length)), 0, { ej: c.ej, s: +c.s || 3, r: [+c.r0 || 6, +c.r1 || 8], d: +c.d || 90 });
@@ -362,6 +368,7 @@ function yaAplicado(c) {
   const x = d.ejercicios.find(e => e.ej === c.ej);
   if (c.tipo === 'series') return !!x && x.s === +c.s && x.r[0] === +c.r0 && x.r[1] === +c.r1;
   if (c.tipo === 'descanso') return !!x && x.d === +c.d;
+  if (c.tipo === 'lados') return !!x && !!x.lados === c.lados;
   if (c.tipo === 'cambiar') return !x && d.ejercicios.some(e => e.ej === c.por);
   if (c.tipo === 'anadir') return d.ejercicios.some(e => e.ej === c.ej);
   return false;
@@ -373,7 +380,7 @@ function entrenoEnCurso() {
   const min = Math.round((Date.now() - a.inicio) / 60000);
   const filas = ordenReal(a.items).map(([it]) => {
     const h = it.sets.filter(s => s.hecho), p = pendientes(it);
-    return `- ${it.ej} (${ej(it.ej).nombre}) objetivo ${it.sets.length}x${it.r[1]}: hechas ${h.length ? h.map(s => `${s.kg}x${s.reps}`).join(', ') : 'ninguna'}; quedan ${p.length}${p.length ? ` a ${p[0].kg || '?'} kg` : ''}${it.nota ? ` [nota: ${it.nota}]` : ''}`;
+    return `- ${it.ej} (${ej(it.ej).nombre}) objetivo ${it.sets.length}x${it.r[1]}${it.lados ? ' (por brazos: impares izquierdo, pares derecho)' : ''}: hechas ${h.length ? h.map(s => `${s.kg}x${s.reps}`).join(', ') : 'ninguna'}; quedan ${p.length}${p.length ? ` a ${p[0].kg || '?'} kg` : ''}${it.nota ? ` [nota: ${it.nota}]` : ''}`;
   }).join('\n');
   const ult = a.items.flatMap(it => it.sets.filter(s => s.hecho && s.t).map(s => ({ it, t: s.t }))).sort((x, y) => y.t - x.t)[0];
   return `ENTRENO EN CURSO AHORA (${nombreDia(a.rutina)}, lleva ${min} min)${ult ? `; está con: ${ej(ult.it.ej).nombre}` : ''}:\n${filas}`;

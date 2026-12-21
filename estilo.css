@@ -1578,3 +1578,5 @@ body:has(.sheet-bg:not(.sale)) #iaNota,body:has(.dlg-bg) #iaNota,body:has(#chatp
 .toast.desh .toast-t{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .toast.desh .mini{flex:none}
 @media (prefers-reduced-motion:reduce){.pend-u.hecha .pend-c i{animation:none}.pend-c i,.pend-c i svg,.pend-t b{transition:none}}
+/* Series por brazo: 1I, 1D… */
+.n-lado{font-size:.7em;font-weight:700;color:var(--acc);margin-left:1px}
