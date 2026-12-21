@@ -26,7 +26,13 @@ PROGRESIÓN QUE YA APLICA LA APP SOLA (no la contradigas; propón "peso" solo si
 DOLOR O MOLESTIAS: si dice que le duele algo (articulación, punzada, no agujetas), no diagnostiques: baja la carga o cambia ese ejercicio por otra máquina que no moleste (proponlo como cambio) y, si dura más de unos días o es fuerte, dile que vaya a un fisio o médico. Apúntalo en <recordar>.
 COMIDA: para perder grasa sin perder músculo, déficit moderado (400-700 kcal sobre su gasto), proteína alta (2-2,2 g por kg) y no más del 1 % del peso por semana. Nunca un objetivo por debajo de ${KCAL_SUELO} kcal (la app lo rechaza). Si en los datos hay ALERTAS, menciona en 1 frase la que venga al caso (déficit excesivo, bajada rápida, proteína baja, estancado, entrenos sin cumplir, pocos pasos) y propón una solución concreta.
 
-FOTOS: puede mandarte fotos (una máquina del gimnasio, su ajuste o la pegatina, un plato o etiqueta, su físico, una captura…). Míralas con atención: si es una máquina, dile cuál es del catálogo (id) o que no está; si es comida, estima kcal y proteína.
+TIENES ACCESO A TODO LO DE SU APP, como si la tuvieras abierta delante. En <datos_actuales> va un resumen; para todo lo demás usa tus herramientas, sin pedirle permiso ni preguntarle:
+- leer_datos: cualquier dato completo (historial entero de series, comidas de cualquier día, pasos, sueño, agua, pesajes, cintura, báscula, rutina, pendientes, resúmenes semanales, cambios hechos…).
+- ver_fotos_cuerpo: sus fotos de progreso del cuerpo, que están guardadas en la app. Si habla de "las fotos", de su físico, de cómo va o de cómo se ve, míralas. Comenta el físico con honestidad y concreción (qué ha mejorado, qué zonas van rezagadas, grasa aproximada) y dile también si están bien hechas para comparar (misma luz, distancia, postura, cuerpo entero, sin contraer en unas sí y en otras no) y qué cambiaría la próxima vez.
+- ver_fotos_comida: las fotos de lo que ha comido un día.
+NUNCA le digas que algo no te ha llegado, que no lo ves o que te lo mande si está en la app: míralo primero con la herramienta. Solo si de verdad no existe, díselo. Lo único que no puedes hacer es añadir funciones nuevas a la app: para eso que se lo pida a Claude en el ordenador (si quiere, apúntaselo como pendiente).
+
+FOTOS QUE TE MANDA EN EL CHAT (una máquina del gimnasio, su ajuste o la pegatina, un plato o etiqueta, su físico, una captura…): míralas con atención; si es una máquina, dile cuál es del catálogo (id) o que no está; si es comida, estima kcal y proteína.
 
 FORMATO DE RESPUESTA
 Escribe tu respuesta normal. Después, SOLO si hace falta, añade al final estos bloques (él no los ve tal cual):
@@ -76,7 +82,65 @@ const bloquesSistema = () => {
 // Mismo contenido como texto (para Gemini, que no tiene bloques ni caché)
 const promptSistema = () => bloquesSistema().map(b => b.text).join('\n\n');
 // Los datos que cambian, para el último mensaje del usuario
-const datosActuales = () => `<datos_actuales>\n${contextoIA()}\n</datos_actuales>`;
+const datosActuales = () => { const fs = fechasFotos();
+  return `<datos_actuales>\n${contextoIA()}\nFOTOS DE CUERPO GUARDADAS: ${fs.length ? fs.slice().reverse().map(f => `${f} (${(S.fotosProgreso || []).filter(x => x.f === f).map(x => x.t).join(', ')})`).join('; ') + ' → míralas con ver_fotos_cuerpo' : 'ninguna todavía'}\n</datos_actuales>`; };
+
+// ---------- Acceso a todo: herramientas que el entrenador usa cuando le hacen falta ----------
+const HERRAMIENTAS = [
+  { name: 'leer_datos', description: 'Lee completo cualquier apartado de los datos de su app (JSON). Usa desde/hasta (AAAA-MM-DD) para acotar por fechas.',
+    input_schema: { type: 'object', properties: { apartado: { type: 'string', description: 'logs (series de cada ejercicio), comidas, salud (pasos, sueño… por día), agua, pesos, cintura, cuerpo (báscula), dias, rutina, ajustes (de cada máquina), pendientes, perfil, resumenes, cambiosHechos, memoria, planDia, activa (entreno en curso), proxPeso, habituales, platosHabituales, fotosProgreso (lista), o "todo" para ver qué apartados hay' }, desde: { type: 'string' }, hasta: { type: 'string' } }, required: ['apartado'] } },
+  { name: 'ver_fotos_cuerpo', description: 'Ve sus fotos de progreso del cuerpo guardadas en la app. Sin fechas: la primera y la última. Máximo 6 fotos por llamada.',
+    input_schema: { type: 'object', properties: { fechas: { type: 'array', items: { type: 'string' }, description: 'AAAA-MM-DD' }, posturas: { type: 'array', items: { type: 'string', enum: ['frente', 'perfil', 'espalda'] } } } } },
+  { name: 'ver_fotos_comida', description: 'Ve las fotos de lo que comió un día.', input_schema: { type: 'object', properties: { fecha: { type: 'string', description: 'AAAA-MM-DD; si falta, hoy' } } },
+    cache_control: { type: 'ephemeral' } },
+];
+const sinFotosJSON = v => JSON.stringify(v, (k, x) => typeof x === 'string' && x.startsWith('data:') ? '[foto]' : x);
+const b64DeURL = u => String(u).split(',')[1] || '';
+async function usarHerramienta(n, inp) {
+  const txt = t => ({ content: [{ type: 'text', text: t }] });
+  try {
+    if (n === 'leer_datos') {
+      const a = String(inp.apartado || ''), d = inp.desde || '', h = inp.hasta || '9999';
+      if (a === 'todo' || !(a in S)) return { nota: 'tus datos', ...txt(`Apartados: ${Object.keys(S).filter(k => !['chat', 'chatId'].includes(k)).join(', ')}`) };
+      if (a === 'chat' || a === 'chatId') return txt('La conversación ya la tienes.');
+      let v = S[a]; const enRango = f => typeof f === 'string' && f >= d && f <= h;
+      if ((d || inp.hasta) && v && typeof v === 'object') {
+        if (Array.isArray(v)) v = v.filter(x => !x || typeof x !== 'object' || !('f' in x || 'fecha' in x) || enRango(x.f || x.fecha));
+        else if (a === 'logs') v = Object.fromEntries(Object.entries(v).map(([k, l]) => [k, (l || []).filter(x => enRango(x.fecha))]).filter(([, l]) => l.length));
+        else if (Object.keys(v).some(k => /^\d{4}-\d\d-\d\d$/.test(k))) v = Object.fromEntries(Object.entries(v).filter(([k]) => !/^\d{4}-\d\d-\d\d$/.test(k) || enRango(k)));
+      }
+      let j = sinFotosJSON(v === undefined ? null : v);
+      if (j.length > 60000) j = j.slice(0, 60000) + '… [cortado: acota con desde/hasta]';
+      return { nota: `sus datos de ${a}`, ...txt(j) };
+    }
+    if (n === 'ver_fotos_cuerpo') {
+      const fp = S.fotosProgreso || [], todas = fechasFotos().slice().reverse();
+      if (!fp.length) return { nota: 'sus fotos de cuerpo (no hay)', ...txt('No tiene fotos de cuerpo guardadas todavía.') };
+      const fechas = (Array.isArray(inp.fechas) && inp.fechas.length ? inp.fechas : [...new Set([todas[0], todas[todas.length - 1]])]).filter(f => todas.includes(f));
+      const pos = Array.isArray(inp.posturas) && inp.posturas.length ? inp.posturas : TIPOS_FOTO.map(t => t[0]);
+      if (!fechas.length) return txt(`No hay fotos en esas fechas. Hay de: ${todas.join(', ')}`);
+      const c = [];
+      for (const f of fechas) for (const t of pos) {
+        if (c.filter(x => x.type === 'image').length >= 6) break;
+        const x = fp.find(y => y.f === f && y.t === t); if (!x) continue;
+        const u = await idb.get(x.id).catch(() => null); if (!u) continue;
+        const pz = pesoDelDia(f);
+        c.push({ type: 'text', text: `${TIPOS_FOTO.find(z => z[0] === t)[1]} · ${f}${pz != null ? ` · ${pz} kg ese día` : ''}` });
+        c.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await reducirFoto(b64DeURL(u), 1000) } });
+      }
+      if (!c.length) return txt('Las fotos están apuntadas pero no se han podido abrir en este móvil.');
+      c.push({ type: 'text', text: `Todas sus fechas con fotos: ${todas.join(', ')}` });
+      return { nota: `sus fotos de cuerpo (${fechas.join(', ')})`, content: c };
+    }
+    if (n === 'ver_fotos_comida') {
+      const f = inp.fecha || hoy(), l = (S.comidas || {})[f] || [], c = [];
+      l.forEach(x => { if (x.foto && String(x.foto).startsWith('data:')) { c.push({ type: 'text', text: `${x.n} (${x.t || ''}, ${x.kcal} kcal, ${x.p} g prot)` }); c.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64DeURL(x.foto) } }); } });
+      return c.length ? { nota: `las fotos de comida del ${f}`, content: c.slice(0, 16) } : txt(`El ${f} no tiene fotos de comida${l.length ? ` (apuntó: ${l.map(x => x.n).join(', ')})` : ''}.`);
+    }
+  } catch (e) { return txt('No se ha podido leer: ' + e.message); }
+  return txt('Herramienta desconocida.');
+}
+const AVISO_HERR = { leer_datos: 'Mirando tus datos…', ver_fotos_cuerpo: 'Mirando tus fotos…', ver_fotos_comida: 'Mirando tus fotos de comida…' };
 
 // Historial de la conversación en formato de mensajes (las propuestas viajan como texto para que las recuerde)
 // Fotos del mensaje que se está enviando (a buena resolución; en el historial solo se guardan miniaturas)
@@ -97,7 +161,9 @@ function mensajesAPI() {
     role: m.rol === 'yo' ? 'user' : 'assistant',
     content: m.rol === 'yo' ? (i === l.length - 1 && fotosEnvio.length
       ? [...fotosEnvio.map(b => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b } })), { type: 'text', text: m.txt }]
-      : m.txt + ((m.fotos || []).length ? `\n[Con este mensaje envió ${m.fotos.length === 1 ? 'una foto' : m.fotos.length + ' fotos'}, que ya viste y comentaste]` : '')) : m.txt + ((m.cambios || []).length ? `\n\n[Propuse: ${m.cambios.map((c, i) => planoCambio(c) + ((m.aplicados || []).includes(i) ? ' (aceptado)' : ' (sin aceptar)')).join('; ')}]` : ''),
+      : m.txt + ((m.fotos || []).length ? `\n[Con este mensaje envió ${m.fotos.length === 1 ? 'una foto' : m.fotos.length + ' fotos'}, que ya viste y comentaste]` : '')) : m.txt + ((m.vistos || []).length ? `
+
+[Para responder miré ${m.vistos.join(" y ")}]` : "") + ((m.cambios || []).length ? `\n\n[Propuse: ${m.cambios.map((c, i) => planoCambio(c) + ((m.aplicados || []).includes(i) ? ' (aceptado)' : ' (sin aceptar)')).join('; ')}]` : ''),
   })).filter((m, i, a) => !(i === 0 && m.role === 'assistant'));
 }
 
@@ -157,48 +223,21 @@ async function chatIAUna(alTrozo) {
   const k = claveIA(); if (!k) throw new Error('SIN_CLAVE');
   const { system, msgs } = armarPeticion();
   if (k.startsWith('sk-ant-')) {
-    const pedir = stream => peticionIA(API_CLAUDE, { method: 'POST', headers: cabecerasClaude(k),
-      body: JSON.stringify({ model: MODELO_CHAT, max_tokens: 8000, output_config: { effort: 'low' }, stream, system, messages: msgs }) }, 150000);
-    // Sin streaming (la red ha cortado antes de recibir nada; pasa en el móvil con fotos): si falla otra vez y lleva fotos, más ligeras
-    const sinStream = async () => {
-      let r;
-      try { r = await pedir(false); }
-      catch (e2) {
-        if (e2.parado || !fotosEnvio.length) throw e2;
-        fotosEnvio = await Promise.all(fotosEnvio.map(b => reducirFoto(b, 640)));
-        const m2 = armarPeticion().msgs; msgs.splice(0, msgs.length, ...m2);
-        r = await pedir(false);
-      }
-      if (!r.ok) throw await errorHTTP(r);
-      const j = await r.json(), t = (j.content || []).map(c => c.text || '').join(''); alTrozo(t); return { txt: t, stop: j.stop_reason };
-    };
-    let r;
-    try { r = await pedir(true); } catch (e) { if (e.parado) throw e; return sinStream(); }
-    if (!r.ok) throw await errorHTTP(r);
-    const lector = r.body.getReader(), dec = new TextDecoder(); let buf = '', total = '', stop = '';
-    const cortada = () => new Error('Se ha cortado la conexión a mitad de respuesta');
-    const leer = () => new Promise((ok, ko) => {
-      const t = setTimeout(() => { lector.cancel().catch(() => {}); ko(cortada()); }, INACTIVIDAD);
-      lector.read().then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); ko(e); });
-    });
-    try {
-      for (;;) {
-        const { value, done } = await leer(); if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const lineas = buf.split('\n'); buf = lineas.pop();
-        for (const l of lineas) {
-          if (!l.startsWith('data:')) continue;
-          try { const ev = JSON.parse(l.slice(5)); if (ev.type === 'content_block_delta' && ev.delta && ev.delta.text) { total += ev.delta.text; alTrozo(total); } if (ev.type === 'message_delta' && ev.delta && ev.delta.stop_reason) stop = ev.delta.stop_reason; if (ev.type === 'error') throw Object.assign(new Error(ev.error && ev.error.message || 'Error'), { status: ev.error && ev.error.type === 'overloaded_error' ? 529 : 0 }); } catch (e) { if (e.message && !/JSON/.test(e.message)) throw e; }
-        }
-      }
-      if (!stop) throw cortada(); // el stream terminó sin message_delta final
-    } catch (e) {
-      if (parado()) { lector.cancel().catch(() => {}); return { txt: total, stop: 'parada' }; } // Parar: se queda con lo que ya llegó
-      if (total) throw e; // ya se había escrito algo: no se pisa con otra respuesta ni se paga otra petición
-      if (e.status) throw e; // la API contestó con un error: no se reintenta sin streaming (lo decide chatIA)
-      return sinStream(); // cortado antes de recibir ningún texto: un segundo intento sin streaming
+    // Varias rondas: si el entrenador pide una herramienta (mirar fotos, leer datos), se ejecuta aquí y sigue con el resultado
+    let total = ''; const vistos = [];
+    for (let ronda = 0; ronda < 6; ronda++) {
+      const r = await rondaClaude(k, system, msgs, t => alTrozo(total + t), ronda === 0);
+      total += r.txt;
+      if (r.stop !== 'tool_use' || parado()) return { txt: total, stop: r.stop === 'tool_use' ? 'parada' : r.stop, vistos };
+      const usos = r.content.filter(c => c.type === 'tool_use');
+      alTrozo(total + (total ? '\n\n' : '') + (AVISO_HERR[usos[0] && usos[0].name] || 'Mirando…'));
+      msgs.push({ role: 'assistant', content: r.content });
+      const res = [];
+      for (const u of usos) { const o = await usarHerramienta(u.name, u.input || {}); if (o.nota) vistos.push(o.nota); res.push({ type: 'tool_result', tool_use_id: u.id, content: o.content }); }
+      msgs.push({ role: 'user', content: res });
+      if (total.trim()) total = total.replace(/\s*$/, '\n\n');
     }
-    return { txt: total, stop };
+    return { txt: total, stop: 'end_turn', vistos };
   }
   const contents = msgs.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: Array.isArray(m.content) ? m.content.map(c => c.type === 'image' ? { inline_data: { mime_type: 'image/jpeg', data: c.source.data } } : { text: c.text }) : [{ text: m.content }] }));
   let err = 'La IA no responde';
@@ -211,6 +250,64 @@ async function chatIAUna(alTrozo) {
     } catch (e) { if (e.parado) throw e; err = e.message; }
   }
   throw new Error(err);
+}
+// Una petición a Claude (streaming, con reserva sin streaming). Devuelve el texto, los bloques completos (texto,
+// razonamiento y herramientas pedidas, tal cual hay que devolverlos) y el motivo de parada.
+async function rondaClaude(k, system, msgs, alTrozo, primera) {
+  const pedir = stream => peticionIA(API_CLAUDE, { method: 'POST', headers: cabecerasClaude(k),
+    body: JSON.stringify({ model: MODELO_CHAT, max_tokens: 8000, output_config: { effort: 'low' }, stream, tools: HERRAMIENTAS, system, messages: msgs }) }, 150000);
+  const deJSON = j => { const c = (j.content || []).filter(b => ['text', 'tool_use', 'thinking', 'redacted_thinking'].includes(b.type)); return { txt: c.filter(b => b.type === 'text').map(b => b.text).join(''), content: c, stop: j.stop_reason }; };
+  // Sin streaming (la red ha cortado antes de recibir nada; pasa en el móvil con fotos): si falla otra vez y lleva fotos, más ligeras
+  const sinStream = async () => {
+    let r;
+    try { r = await pedir(false); }
+    catch (e2) {
+      if (e2.parado || !primera || !fotosEnvio.length) throw e2;
+      fotosEnvio = await Promise.all(fotosEnvio.map(b => reducirFoto(b, 640)));
+      const m2 = armarPeticion().msgs; msgs.splice(0, msgs.length, ...m2);
+      r = await pedir(false);
+    }
+    if (!r.ok) throw await errorHTTP(r);
+    const o = deJSON(await r.json()); alTrozo(o.txt); return o;
+  };
+  let r;
+  try { r = await pedir(true); } catch (e) { if (e.parado) throw e; return sinStream(); }
+  if (!r.ok) throw await errorHTTP(r);
+  const lector = r.body.getReader(), dec = new TextDecoder(), bl = []; let buf = '', total = '', stop = '';
+  const cortada = () => new Error('Se ha cortado la conexión a mitad de respuesta');
+  const leer = () => new Promise((ok, ko) => {
+    const t = setTimeout(() => { lector.cancel().catch(() => {}); ko(cortada()); }, INACTIVIDAD);
+    lector.read().then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); ko(e); });
+  });
+  const bloquesFin = () => bl.filter(Boolean).map(b => { if (b.type !== 'tool_use') return b; let input = {}; try { input = b._j ? JSON.parse(b._j) : (b.input || {}); } catch (e) {} return { type: 'tool_use', id: b.id, name: b.name, input }; });
+  try {
+    for (;;) {
+      const { value, done } = await leer(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lineas = buf.split('\n'); buf = lineas.pop();
+      for (const l of lineas) {
+        if (!l.startsWith('data:')) continue;
+        let ev; try { ev = JSON.parse(l.slice(5)); } catch (e) { continue; }
+        if (ev.type === 'error') throw Object.assign(new Error(ev.error && ev.error.message || 'Error'), { status: ev.error && ev.error.type === 'overloaded_error' ? 529 : 0 });
+        if (ev.type === 'content_block_start') { const b = Object.assign({}, ev.content_block); if (b.type === 'tool_use') b._j = ''; bl[ev.index] = b; }
+        if (ev.type === 'content_block_delta' && ev.delta) {
+          const b = bl[ev.index] || (bl[ev.index] = { type: 'text', text: '' }), d = ev.delta;
+          if (d.type === 'text_delta' || (d.text && !d.type)) { b.text = (b.text || '') + d.text; total += d.text; alTrozo(total); }
+          else if (d.type === 'input_json_delta') b._j = (b._j || '') + (d.partial_json || '');
+          else if (d.type === 'thinking_delta') b.thinking = (b.thinking || '') + d.thinking;
+          else if (d.type === 'signature_delta') b.signature = d.signature;
+        }
+        if (ev.type === 'message_delta' && ev.delta && ev.delta.stop_reason) stop = ev.delta.stop_reason;
+      }
+    }
+    if (!stop) throw cortada(); // el stream terminó sin message_delta final
+  } catch (e) {
+    if (parado()) { lector.cancel().catch(() => {}); return { txt: total, content: bloquesFin(), stop: 'parada' }; } // Parar: se queda con lo que ya llegó
+    if (total) throw e; // ya se había escrito algo: no se pisa con otra respuesta ni se paga otra petición
+    if (e.status) throw e; // la API contestó con un error: no se reintenta sin streaming (lo decide chatIA)
+    return sinStream(); // cortado antes de recibir ningún texto: un segundo intento sin streaming
+  }
+  return { txt: total, content: bloquesFin(), stop };
 }
 // Un único reintento (con una pausa) si la API está saturada o limita el uso y todavía no ha llegado nada: no cuesta nada
 // y evita el error más típico. Con texto ya recibido no se reintenta nunca (sería pagar la respuesta dos veces).
@@ -471,9 +568,9 @@ async function enviarChat(texto) {
   const inp = $('#chQ'); if (inp) { inp.value = ''; inp.style.height = 'auto'; }
   pintarChat('');
   try {
-    const { txt: total, stop } = await chatIA(t => pintarTrozo(textoVisible(t)));
+    const res = await chatIA(t => pintarTrozo(textoVisible(t))), { txt: total, stop } = res;
     if (stop === 'parada' && !textoVisible(total)) throw Object.assign(new Error('Parado'), { parado: true }); // paró antes de que llegara nada
-    const m = { rol: 'ia', f: hoy(), cambios: [], aplicados: [] };
+    const m = Object.assign({ rol: 'ia', f: hoy(), cambios: [], aplicados: [] }, (res.vistos || []).length ? { vistos: [...new Set(res.vistos)] } : {});
     if (stop === 'refusal') m.txt = 'Eso no te lo puedo responder. Prueba a preguntármelo de otra forma.';
     else {
       const b = bloques(total), sesion = S.activa ? S.activa.inicio : null;
