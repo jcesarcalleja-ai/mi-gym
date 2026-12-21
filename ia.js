@@ -104,6 +104,8 @@ function contextoIA() {
     `COMIDA ÚLTIMOS DÍAS:\n${dias}`,
     `COMIDA DE HOY: ${(S.comidas || {})[f0] && S.comidas[f0].length ? (() => { const s = sumar(S.comidas[f0]); return `${s.kcal} kcal y ${s.p} g de proteína en ${S.comidas[f0].length} comidas apuntadas hasta ahora (le quedan ${Math.max(0, o.kcal - s.kcal)} kcal y ${Math.max(0, o.prot - s.p)} g de proteína)`; })() : 'aún no ha apuntado nada'}.`,
     ajustes ? `AJUSTES DE MÁQUINAS: ${ajustes}` : '',
+    contextoPendientes(),
+    `METAS QUE PUEDES CAMBIAR: pasos ${META_PASOS()} al día; agua ${objetivoVasos()} vasos al día${(S.perfil || {}).metaVasos ? ' (la fijó él)' : ' (calculada por su peso)'}.`,
     `LO YA APLICADO (no lo repitas mientras siga vigente; si los datos de hoy lo justifican, sí puedes proponer algo nuevo): ${pendientesIA()}`,
     discos ? `MÁQUINAS DE TIPO DISCOS (solo las usa porque él las ha pedido ahora): ${discos}` : '',
   ].filter(Boolean).join('\n');
@@ -134,7 +136,21 @@ const KCAL_SUELO = 1800;
 // La IA a veces escribe el nombre del entreno en "dia" en vez de su id interno: se traduce al id
 function normalizarDia(c) {
   if (c && typeof c === 'object' && typeof c.dia === 'string' && !S.rutina.some(d => d.id === c.dia)) { const d = S.rutina.find(x => sinAcentos(x.nombre) === sinAcentos(c.dia)); if (d) c.dia = d.id; }
+  // y para marcar o quitar un pendiente puede dar su texto en vez del id: se fija el id (y el texto, para la tarjeta)
+  if (c && typeof c === 'object' && (c.tipo === 'pendiente_hecho' || c.tipo === 'pendiente_quitar')) { const p = pendienteDe(c); if (p) { c.id = p.id; c.txt = p.txt; } }
   return c;
+}
+// Texto corto de la IA: espacios juntos y sin los de los extremos
+const limpio = t => String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+const textoOk = (t, max) => typeof t === 'string' && limpio(t).length >= 1 && limpio(t).length <= max;
+// Pendiente propio activo al que se refiere el cambio: por id, o por su texto (igual, o que lo contenga) si solo hay uno así
+function pendienteDe(c) {
+  const l = pendientesPropios();
+  if (typeof c.id === 'string' && c.id) { const p = l.find(x => x.id === c.id); if (p) return p; }
+  const t = typeof c.txt === 'string' ? sinAcentos(limpio(c.txt)) : ''; if (!t) return null;
+  const igual = l.filter(p => sinAcentos(p.txt) === t); if (igual.length) return igual.length === 1 ? igual[0] : null;
+  const pareci = l.filter(p => { const q = sinAcentos(p.txt); return q.includes(t) || t.includes(q); });
+  return pareci.length === 1 ? pareci[0] : null;
 }
 const repsOk = (c, opcional) => entero(c.r0, 1, 30, opcional) && entero(c.r1, 1, 30, opcional) && (c.r0 == null || c.r1 == null || +c.r0 <= +c.r1);
 // hasta: nº de mensajes del chat que cuentan como "lo que pidió" (al aplicar, los anteriores a la propuesta).
@@ -159,7 +175,18 @@ function validoCambio(c, hasta = (S.chat || []).length) {
     return false;
   }
   if (c.tipo === 'peso') return existeEj(c.ej) && enRango(c.kg, 0, 400);
+  // El resto de la app: Pendiente, Salud, agua, cuerpo, comida y ajustes de máquina
+  if (c.tipo === 'pendiente') return textoOk(c.txt, MAX_PEND_TXT);
+  if (c.tipo === 'pendiente_hecho' || c.tipo === 'pendiente_quitar') return !!pendienteDe(c);
+  if (c.tipo === 'meta_pasos') return entero(c.pasos, 2000, 40000);
+  if (c.tipo === 'meta_agua') return entero(c.vasos, 4, 20);
+  if (c.tipo === 'agua') return entero(c.vasos, 0, 30);
+  if (c.tipo === 'pesaje') return enRango(c.kg, 30, 250);
+  if (c.tipo === 'cintura') return enRango(c.cm, 40, 200);
+  if (c.tipo === 'comida') return textoOk(c.n, 60) && enRango(c.kcal, 0, 3000) && enRango(c.p, 0, 300) && enRango(c.carb, 0, 600, true) && enRango(c.grasa, 0, 300, true) && (c.momento == null || MOMENTOS.some(m => m[0] === c.momento));
+  if (c.tipo === 'ajuste_maquina') return existeEj(c.ej) && typeof c.txt === 'string' && limpio(c.txt).length <= 80;
   const d = S.rutina.find(x => x.id === c.dia); if (!d) return false;
+  if (c.tipo === 'nombre_dia') return textoOk(c.nombre, 40) && !/^(d[ií]a\s*)?[a-z]$/i.test(limpio(c.nombre)); // nunca «Día A»
   const tiene = id => d.ejercicios.some(x => x.ej === id);
   if (c.tipo === 'anadir') return sd(c.ej) && !tiene(c.ej) && entero(c.s, 1, 8, true) && repsOk(c, true) && enRango(c.d, 30, 300, true) && entero(c.pos, 0, 50, true);
   if (!tiene(c.ej)) return false;
@@ -194,6 +221,17 @@ function textoCambio(c) {
     ahora_fallo: () => `Ahora · ${n(c.ej)}: <b>última serie al fallo</b>`,
     ahora_cambiar: () => `Ahora · ${n(c.ej)} → <b>${n(c.por)}</b>`,
     ahora_quitar: () => `Ahora · quitar <b>${n(c.ej)}</b> de hoy`,
+    pendiente: () => `Pendiente: <b>${esc(limpio(c.txt))}</b>`,
+    pendiente_hecho: () => `Hecho en Pendiente: <b>${esc(limpio(c.txt))}</b>`,
+    pendiente_quitar: () => `Quitar de Pendiente: <b>${esc(limpio(c.txt))}</b>`,
+    meta_pasos: () => `Meta de pasos: <b>${esc(miles(+c.pasos))}</b> al día`,
+    meta_agua: () => `Objetivo de agua: <b>${num(c.vasos)} vasos</b> al día`,
+    agua: () => `Agua de hoy: <b>${num(c.vasos)} ${+c.vasos === 1 ? 'vaso' : 'vasos'}</b>`,
+    pesaje: () => `Peso de hoy: <b>${num(c.kg)} kg</b>`,
+    cintura: () => `Cintura de hoy: <b>${num(c.cm)} cm</b>`,
+    comida: () => `${esc(nombreMomento(c.momento || momentoPorHora()))}: <b>${esc(limpio(c.n))}</b> · ${esc(Math.round(+c.kcal || 0))} kcal, ${esc(Math.round(+c.p || 0))} g proteína`,
+    ajuste_maquina: () => `${n(c.ej)}: ajuste <b>${esc(limpio(c.txt) || 'sin apuntar')}</b>`,
+    nombre_dia: () => `Entreno renombrado: <b>${esc(limpio(c.nombre))}</b>`,
   })[c.tipo];
   return f ? f() : '';
 }
@@ -204,6 +242,20 @@ function aplicarCambio(c) {
   if (c.tipo === 'dias_gym') { const d = [...new Set(c.dias.map(Number))].sort((a, b) => a - b); S.perfil = Object.assign(S.perfil || {}, { diasGym: d, objetivoSemanal: d.length }); refrescar(); return; }
   if (c.tipo === 'descansar' || c.tipo === 'entrenar') { S.planDia = S.planDia || {}; S.planDia[c.fecha] = c.tipo === 'descansar' ? 'descanso' : 'entreno'; refrescar(); return; }
   if (c.tipo === 'objetivo') { S.perfil = Object.assign(S.perfil || {}, { modo: c.modo, kcalManual: +c.kcal || 0 }); return; }
+  if (CAMPO_CAMBIO[c.tipo] || c.tipo === 'meta_pasos' || c.tipo === 'meta_agua' || c.tipo === 'comida') {
+    const f = hoy(), d10 = v => Math.round(+v * 10) / 10;
+    if (c.tipo === 'pendiente') nuevoPendiente(c.txt, 'ia');
+    if (c.tipo === 'pendiente_hecho') pendienteDe(c).hecho = f;
+    if (c.tipo === 'pendiente_quitar') { const p = pendienteDe(c); S.pendientes = S.pendientes.filter(x => x !== p); }
+    if (c.tipo === 'meta_pasos') S.perfil = Object.assign(S.perfil || {}, { metaPasos: +c.pasos });
+    if (c.tipo === 'meta_agua') S.perfil = Object.assign(S.perfil || {}, { metaVasos: +c.vasos });
+    if (c.tipo === 'agua') S.agua = Object.assign(S.agua || {}, { [f]: +c.vasos });
+    if (c.tipo === 'pesaje') S.pesos = (S.pesos || []).filter(x => x.f !== f).concat({ f, kg: d10(c.kg) }).slice(-400);
+    if (c.tipo === 'cintura') S.cintura = (S.cintura || []).filter(x => x.f !== f).concat({ f, cm: d10(c.cm) }).slice(-200);
+    if (c.tipo === 'comida') { const h = new Date().toTimeString().slice(0, 5); S.comidas = S.comidas || {}; (S.comidas[f] = S.comidas[f] || []).push({ n: limpio(c.n), t: c.momento || momentoPorHora(h), kcal: Math.round(+c.kcal), p: Math.round(+c.p), carb: Math.round(+c.carb || 0), grasa: Math.round(+c.grasa || 0), h }); }
+    if (c.tipo === 'ajuste_maquina') { const v = limpio(c.txt); if (v) S.ajustes[c.ej] = v; else delete S.ajustes[c.ej]; }
+    refrescar(); return;
+  }
   if (c.tipo.startsWith('ahora_')) { // solo el entreno de hoy; el plan no se toca
     const a = S.activa, it = itemActivo(c.ej);
     if (c.tipo === 'ahora_peso') pendientes(it).forEach(s => { s.kg = +c.kg; });
@@ -217,6 +269,7 @@ function aplicarCambio(c) {
     return;
   }
   const d = S.rutina.find(x => x.id === c.dia), i = d.ejercicios.findIndex(x => x.ej === c.ej);
+  if (c.tipo === 'nombre_dia') { d.nombre = limpio(c.nombre); refrescar(); return; }
   if (c.tipo === 'series') Object.assign(d.ejercicios[i], { s: Math.max(1, +c.s || 3), r: [+c.r0 || 6, +c.r1 || 8] });
   if (c.tipo === 'descanso') d.ejercicios[i].d = Math.max(30, +c.d || 90);
   if (c.tipo === 'cambiar') d.ejercicios[i].ej = c.por;
@@ -228,10 +281,15 @@ function aplicarCambio(c) {
 // ---------- Deshacer ----------
 // Cada cambio aplicado guarda cómo estaba lo que tocó (un trozo del estado, como JSON). Deshacer lo restaura, pero solo si
 // ese trozo sigue igual que justo después de aplicar: si el usuario lo ha vuelto a tocar, no se pisa su cambio.
+// Lo que guarda cada tipo de la app (no del plan) en S: se restaura entero (son listas o mapas pequeños)
+const CAMPO_CAMBIO = { pendiente: 'pendientes', pendiente_hecho: 'pendientes', pendiente_quitar: 'pendientes', agua: 'agua', pesaje: 'pesos', cintura: 'cintura', ajuste_maquina: 'ajustes' };
 const trozoCambio = c => {
   const t = c.tipo;
   if (t === 'peso') return { k: 'peso', ej: c.ej, v: (S.proxPeso || {})[c.ej] };
-  if (t === 'dias_gym' || t === 'objetivo') return { k: 'perfil', v: S.perfil || {} };
+  if (t === 'dias_gym' || t === 'objetivo' || t === 'meta_pasos' || t === 'meta_agua') return { k: 'perfil', v: S.perfil || {} };
+  if (CAMPO_CAMBIO[t]) return { k: 'campo', c: CAMPO_CAMBIO[t], v: S[CAMPO_CAMBIO[t]] };
+  if (t === 'comida') return { k: 'comidas', f: hoy(), v: (S.comidas || {})[hoy()] };
+  if (t === 'nombre_dia') { const d = S.rutina.find(x => x.id === c.dia); return { k: 'nombre', dia: c.dia, v: d ? d.nombre : null }; }
   if (t === 'descansar' || t === 'entrenar') return { k: 'plan', f: c.fecha, v: (S.planDia || {})[c.fecha] };
   if (t.startsWith('ahora_')) return { k: 'activa', ini: S.activa ? S.activa.inicio : 0, v: S.activa ? S.activa.items : null };
   const d = S.rutina.find(x => x.id === c.dia); return { k: 'rutina', dia: c.dia, v: d ? d.ejercicios : null };
@@ -242,6 +300,9 @@ function restaurarTrozo(z) {
   if (z.k === 'plan') { S.planDia = S.planDia || {}; if (z.v == null) delete S.planDia[z.f]; else S.planDia[z.f] = z.v; }
   if (z.k === 'activa' && S.activa && S.activa.inicio === z.ini && z.v) { S.activa.items = z.v; if (tab === 'hoy') setTimeout(() => { if (!$('#chatp')) render(); }, 0); }
   if (z.k === 'rutina') { const d = S.rutina.find(x => x.id === z.dia); if (d && z.v) d.ejercicios = z.v; }
+  if (z.k === 'campo') { if (z.v === undefined) delete S[z.c]; else S[z.c] = z.v; }
+  if (z.k === 'comidas') { S.comidas = S.comidas || {}; if (z.v == null) delete S.comidas[z.f]; else S.comidas[z.f] = z.v; }
+  if (z.k === 'nombre') { const d = S.rutina.find(x => x.id === z.dia); if (d && z.v != null) d.nombre = z.v; }
   refrescar();
 }
 // Deshace con lo que había antes y justo después de aplicar ('' si ha ido bien, o el motivo por el que ya no se puede).
@@ -288,7 +349,16 @@ function yaAplicado(c) {
   if (c.tipo === 'descansar') return (S.planDia || {})[c.fecha] === 'descanso';
   if (c.tipo === 'entrenar') return (S.planDia || {})[c.fecha] === 'entreno';
   if (c.tipo === 'peso') return (S.proxPeso || {})[c.ej] === +c.kg;
+  if (c.tipo === 'pendiente') return pendientesPropios().some(p => sinAcentos(p.txt) === sinAcentos(limpio(c.txt)));
+  if (c.tipo === 'pendiente_hecho' || c.tipo === 'pendiente_quitar') return !pendienteDe(c);
+  if (c.tipo === 'meta_pasos') return META_PASOS() === +c.pasos;
+  if (c.tipo === 'meta_agua') return (S.perfil || {}).metaVasos === +c.vasos;
+  if (c.tipo === 'agua') return vasosHoy() === +c.vasos;
+  if (c.tipo === 'pesaje') return (S.pesos || []).some(x => x.f === hoy() && x.kg === Math.round(+c.kg * 10) / 10);
+  if (c.tipo === 'cintura') return (S.cintura || []).some(x => x.f === hoy() && x.cm === Math.round(+c.cm * 10) / 10);
+  if (c.tipo === 'ajuste_maquina') return (S.ajustes[c.ej] || '') === limpio(c.txt);
   const d = S.rutina.find(x => x.id === c.dia); if (!d) return false;
+  if (c.tipo === 'nombre_dia') return d.nombre === limpio(c.nombre);
   const x = d.ejercicios.find(e => e.ej === c.ej);
   if (c.tipo === 'series') return !!x && x.s === +c.s && x.r[0] === +c.r0 && x.r[1] === +c.r1;
   if (c.tipo === 'descanso') return !!x && x.d === +c.d;

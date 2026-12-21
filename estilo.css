@@ -1545,3 +1545,30 @@ body:has(.sheet-bg:not(.sale)) #iaNota,body:has(.dlg-bg) #iaNota,body:has(#chatp
 .sem-lista{padding:2px 14px}
 .sem-lista .it{width:100%;text-align:left;min-height:56px}
 .sem-lista .sp>span{display:block}
+
+/* N6 · Pendiente propio: círculo para tacharlo (se llena, se tacha y se recoge), añadir a mano y aviso con Deshacer */
+.pend-u{gap:10px}
+.pend-c{position:relative;flex:none;width:32px;height:32px;display:grid;place-items:center}
+.pend-c::after{content:'';position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
+.pend-c i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 2px var(--ter);color:var(--on-acc);transition:background var(--d-2) var(--e-out),box-shadow var(--d-2) var(--e-out)}
+.pend-c i svg{opacity:0;transform:scale(.4);transition:opacity var(--d-2),transform var(--d-3) var(--e-spring)}
+.pend-u.hecha .pend-c i{background:var(--acc-grad);box-shadow:0 0 14px -2px rgba(212,242,74,.6);animation:pend-pop var(--d-3) var(--e-spring)}
+.pend-u.hecha .pend-c i svg{opacity:1;transform:none}
+.pend-t{display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:44px;text-align:left}
+.pend-t b{transition:color var(--d-2)}
+.pend-u.hecha .pend-t b{color:var(--ter);text-decoration:line-through;text-decoration-color:var(--acc)}
+@keyframes pend-pop{0%{transform:scale(.7)}55%{transform:scale(1.18)}100%{transform:scale(1)}}
+.pend-h{overflow:hidden}
+.pend-h>.pend-u{flex:1;min-width:0}
+.pend-nuevo{display:flex;align-items:center;gap:8px;margin-top:14px}
+.pend-nuevo .mini{height:50px;padding:0 18px}
+.pend-nuevo[hidden],#pendAbrir[hidden]{display:none}
+#pendAbrir{margin-top:14px}
+.pend-vacio{display:grid;justify-items:center;gap:4px;text-align:center;padding:14px 8px 4px}
+.pend-vacio>span{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;margin-bottom:6px;background:var(--ok-tint);color:var(--ok)}
+.ini-pend.vacia .pend-ok{margin-top:12px}
+.ini-pend.vacia .pend-mas{display:inline-flex;align-items:center;gap:4px;margin-top:6px}
+.toast.desh{padding-right:8px;gap:10px}
+.toast.desh .toast-t{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.toast.desh .mini{flex:none}
+@media (prefers-reduced-motion:reduce){.pend-u.hecha .pend-c i{animation:none}.pend-c i,.pend-c i svg,.pend-t b{transition:none}}

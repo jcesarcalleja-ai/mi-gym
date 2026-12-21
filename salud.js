@@ -99,7 +99,7 @@ const abrirGuiaSueno = () => confCopia() ? comoConectarSalud(true) : hojaAjuste(
 // ---------- Agua: vasos de 250 ml al día en S.agua = {fecha: vasos} ----------
 IC.menos = '<path d="M5 12h14"/>';
 const VASO_ML = 250;
-const objetivoVasos = () => Math.max(6, Math.round((pesoActual() || 75) * 35 / VASO_ML)); // ≈35 ml por kg
+const objetivoVasos = () => (S.perfil || {}).metaVasos || Math.max(6, Math.round((pesoActual() || 75) * 35 / VASO_ML)); // ≈35 ml por kg, o el que fije él (con el entrenador)
 const vasosHoy = () => +((S.agua || {})[hoy()] || 0);
 const litros = v => kg(v * VASO_ML / 1000);
 function cambiarAgua(d) {
