@@ -7,7 +7,9 @@
 // lo que cambia (contextoIA, abajo) viaja en el último mensaje del usuario, fuera del prefijo cacheado.
 
 // Catálogo para el prompt estable: sin los de tipo Discos (no se proponen salvo que él los pida; ver catalogoDiscosIA)
-const catalogoIA = () => catalogo().filter(e => e.tipo !== 'Discos').map(e => `${e.id}=${e.nombre} [${e.grupo}, ${e.tipo}]`).join('; ');
+// Máquinas que él ha dicho que NO hay en su gimnasio: fuera del catálogo que ve la IA y no se pueden proponer
+const noHay = id => (S.noHay || []).includes(id);
+const catalogoIA = () => catalogo().filter(e => e.tipo !== 'Discos' && !noHay(e.id)).map(e => `${e.id}=${e.nombre} [${e.grupo}, ${e.tipo}]`).join('; ');
 // ¿El último mensaje del usuario (antes de `hasta`) pide discos? (menciona discos sin negarlos)
 const niegaDiscos = t => /\b(sin|no|nada de|nunca|evita\w*)\b[^.!?\n]{0,25}\bdiscos?\b/.test(t);
 function mencionaDiscos(hasta) {
@@ -131,7 +133,7 @@ function pideDiscos(id, hasta) {
   const nombre = sinAcentos(ej(id).nombre).replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim();
   return /\bdiscos?\b/.test(t) || (!!nombre && t.includes(nombre)) || t.split(/[^a-z0-9_]+/).includes(id.toLowerCase());
 }
-const sinDiscos = (id, hasta) => existeEj(id) && (ej(id).tipo !== 'Discos' || pideDiscos(id, hasta));
+const sinDiscos = (id, hasta) => existeEj(id) && !noHay(id) && (ej(id).tipo !== 'Discos' || pideDiscos(id, hasta));
 const KCAL_SUELO = 1800;
 // La IA a veces escribe el nombre del entreno en "dia" en vez de su id interno: se traduce al id
 function normalizarDia(c) {
@@ -177,6 +179,7 @@ function validoCambio(c, hasta = (S.chat || []).length) {
   }
   if (c.tipo === 'peso') return existeEj(c.ej) && enRango(c.kg, 0, 400);
   // El resto de la app: Pendiente, Salud, agua, cuerpo, comida y ajustes de máquina
+  if (c.tipo === 'no_hay') return existeEj(c.ej) && !noHay(c.ej);
   if (c.tipo === 'pendiente') return textoOk(c.txt, MAX_PEND_TXT);
   if (c.tipo === 'pendiente_hecho' || c.tipo === 'pendiente_quitar') return !!pendienteDe(c);
   if (c.tipo === 'meta_pasos') return entero(c.pasos, 2000, 40000);
@@ -225,6 +228,7 @@ function textoCambio(c) {
     ahora_quitar: () => `Ahora · quitar <b>${n(c.ej)}</b> de hoy`,
     ahora_lados: () => `Ahora · ${n(c.ej)}: <b>${c.lados ? 'series por brazo (I / D)' : 'sin separar brazos'}</b>`,
     lados: () => `${dia()} · ${n(c.ej)}: <b>${c.lados ? 'series por brazo (I / D)' : 'sin separar brazos'}</b>`,
+    no_hay: () => `No hay en tu gimnasio: <b>${n(c.ej)}</b>`,
     pendiente: () => `Pendiente: <b>${esc(limpio(c.txt))}</b>`,
     pendiente_hecho: () => `Hecho en Pendiente: <b>${esc(limpio(c.txt))}</b>`,
     pendiente_quitar: () => `Quitar de Pendiente: <b>${esc(limpio(c.txt))}</b>`,
@@ -243,6 +247,7 @@ function textoCambio(c) {
 const planoCambio = c => textoCambio(c).replace(/<[^>]+>/g, '').replace(/&(lt|gt|quot|#39|amp);/g, (m, e) => ({ lt: '<', gt: '>', quot: '"', '#39': "'", amp: '&' })[e]);
 function aplicarCambio(c) {
   if (c.tipo === 'peso') { S.proxPeso = S.proxPeso || {}; S.proxPeso[c.ej] = +c.kg; return; }
+  if (c.tipo === 'no_hay') { S.noHay = [...new Set((S.noHay || []).concat(c.ej))]; return; }
   if (c.tipo === 'dias_gym') { const d = [...new Set(c.dias.map(Number))].sort((a, b) => a - b); S.perfil = Object.assign(S.perfil || {}, { diasGym: d, objetivoSemanal: d.length }); refrescar(); return; }
   if (c.tipo === 'descansar' || c.tipo === 'entrenar') { S.planDia = S.planDia || {}; S.planDia[c.fecha] = c.tipo === 'descansar' ? 'descanso' : 'entreno'; refrescar(); return; }
   if (c.tipo === 'objetivo') { S.perfil = Object.assign(S.perfil || {}, { modo: c.modo, kcalManual: +c.kcal || 0 }); return; }
@@ -288,7 +293,7 @@ function aplicarCambio(c) {
 // Cada cambio aplicado guarda cómo estaba lo que tocó (un trozo del estado, como JSON). Deshacer lo restaura, pero solo si
 // ese trozo sigue igual que justo después de aplicar: si el usuario lo ha vuelto a tocar, no se pisa su cambio.
 // Lo que guarda cada tipo de la app (no del plan) en S: se restaura entero (son listas o mapas pequeños)
-const CAMPO_CAMBIO = { pendiente: 'pendientes', pendiente_hecho: 'pendientes', pendiente_quitar: 'pendientes', agua: 'agua', pesaje: 'pesos', cintura: 'cintura', ajuste_maquina: 'ajustes' };
+const CAMPO_CAMBIO = { pendiente: 'pendientes', pendiente_hecho: 'pendientes', pendiente_quitar: 'pendientes', agua: 'agua', pesaje: 'pesos', cintura: 'cintura', ajuste_maquina: 'ajustes', no_hay: 'noHay' };
 const trozoCambio = c => {
   const t = c.tipo;
   if (t === 'peso') return { k: 'peso', ej: c.ej, v: (S.proxPeso || {})[c.ej] };
@@ -355,6 +360,7 @@ function yaAplicado(c) {
   if (c.tipo === 'descansar') return (S.planDia || {})[c.fecha] === 'descanso';
   if (c.tipo === 'entrenar') return (S.planDia || {})[c.fecha] === 'entreno';
   if (c.tipo === 'peso') return (S.proxPeso || {})[c.ej] === +c.kg;
+  if (c.tipo === 'no_hay') return noHay(c.ej);
   if (c.tipo === 'pendiente') return pendientesPropios().some(p => sinAcentos(p.txt) === sinAcentos(limpio(c.txt)));
   if (c.tipo === 'pendiente_hecho' || c.tipo === 'pendiente_quitar') return !pendienteDe(c);
   if (c.tipo === 'meta_pasos') return META_PASOS() === +c.pasos;

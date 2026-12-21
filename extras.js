@@ -418,3 +418,28 @@ function pendienteSueno() {
   if ((confCopia() || saludDias().length) && !ultimoSueno() && !(S.pendientes || []).some(p => p.accion === 'sueno')) nuevoPendiente('Añadir el sueño al atajo de Salud', 'ia', 'sueno');
   guardar();
 }
+
+// Una sola vez (21-12-2026): el día de hombro se quedó corto (en su gimnasio no hay EGYM Prensa de hombros, laterales en
+// máquina ni máquinas de abdominales). Se rehace con lo que sí hay: press en multipower, laterales en polea por brazos,
+// la extensora de hombros, aperturas inversas, encogimientos y abdomen en polea (antirrotación, suave para la lumbar).
+function hombroCompleto() {
+  const id = 'hombro2112'; S.correcciones = S.correcciones || [];
+  if (S.correcciones.includes(id)) return;
+  S.correcciones.push(id);
+  S.noHay = [...new Set((S.noHay || []).concat(['hombro_egym', 'lateral_maq', 'abs_maq', 'abs_egym']))]; // lo que dijo que no hay
+  const d = (S.rutina || []).find(x => /hombro/i.test(x.nombre)); if (!d) return guardar();
+  const EXT = 'p_extensora_hombros';
+  if (!S.propios.some(e => e.id === EXT)) S.propios.push({ id: EXT, nombre: 'Life Fitness Extensora de hombros', grupo: 'Hombro', tipo: 'Máquina', inc: 2.5 });
+  const viejo = id => d.ejercicios.find(x => x.ej === id) || {};
+  const nuevo = [
+    { ej: 'hombro_mp', s: 4, r: [6, 8], d: 120 },
+    { ej: 'lateral_polea', s: 6, r: [6, 8], d: 90, lados: true },
+    { ej: EXT, s: 3, r: [6, 8], d: 90 },
+    { ej: 'pajaro_polea', s: 3, r: [6, 8], d: 90 },
+    { ej: 'encogim_mp', s: 3, r: [6, 8], d: 90 },
+    { ej: 'rotacion_polea', s: 3, r: [10, 12], d: 60 },
+  ].map(x => ({ ...x, ...(viejo(x.ej).r ? { r: viejo(x.ej).r } : {}) }));
+  d.ejercicios = nuevo;
+  (S.cambiosHechos = S.cambiosHechos || []).push({ f: hoy(), t: `${d.nombre}: rehecho con las máquinas que sí hay (press en multipower, laterales en polea por brazos, extensora de hombros, aperturas inversas en polea, encogimientos y rotación con polea): 22 series` });
+  guardar();
+}

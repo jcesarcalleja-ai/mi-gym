@@ -50,6 +50,7 @@ SI TE PIDE CAMBIAR O APUNTAR ALGO DE LA APP (su plan, un pendiente, el agua, su 
   {"tipo":"entrenar","fecha":"AAAA-MM-DD","motivo":"..."}  (entrenar ese día concreto aunque no sea de sus días fijos)
   (Si no queda claro si es para siempre o solo esa semana, pregúntaselo antes de proponer. Mira PRÓXIMOS 7 DÍAS en los datos para sacar la fecha.)
   {"tipo":"objetivo","modo":"definicion|recomposicion|volumen","kcal":n_opcional,"motivo":"..."}  (objetivo de comida; kcal solo si quieres fijar una cifra concreta)
+  {"tipo":"no_hay","ej":"id"}  (si dice que una máquina del catálogo NO está en su gimnasio: se quita de tu catálogo para siempre. Ponlo con "pedido":true y, en el mismo bloque, cambia esa máquina en su plan (y en el entreno de hoy si toca) por otra del mismo músculo que sí haya)
   {"tipo":"maquina_nueva","id":"p_nombre_corto","nombre":"...","grupo":"Pecho|Espalda|Hombro|Bíceps|Tríceps|Abdomen","maq":"Máquina|Polea|Multipower|EGYM","inc":2.5}  (si usa o te enseña una máquina que NO está en el catálogo, dala de alta tú: se añade sola, sin preguntar; en el mismo bloque ya puedes usar su id en cambiar, anadir o ahora_cambiar. "grupo" tiene que ser uno de los grupos del catálogo. Nunca digas que no puedes meter una máquina porque no está en el catálogo.)
   {"tipo":"nombre_dia","dia":"id_entreno","nombre":"..."}  (renombrar un entreno; máx. 40 letras, con un nombre de verdad, nunca una letra)
   RESTO DE LA APP (todo se apunta en el día de hoy):
