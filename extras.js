@@ -151,7 +151,8 @@ function fechasFotos() { return [...new Set((S.fotosProgreso || []).map(x => x.f
 function seccionFotos() {
   const fs = fechasFotos();
   return `<div class="card fp-w" id="fpLista">${etiquetaWidget('var(--txt)', 'camara', 'Fotos de progreso', `<button class="mini${fs.length ? '' : ' toca'}" id="fpAdd">${ic('camara', 14)}Añadir</button>`)}
-    ${fs.length ? `${fs.slice(0, 6).map(f => `<div class="fp-dia"><div class="row xs mut" style="margin-bottom:6px"><span class="sp">${fcorta(f)}</span><button class="enlace" data-fpver="${f}">Ver</button></div><div class="fp-fila">${TIPOS_FOTO.map(([t]) => { const x = (S.fotosProgreso || []).find(y => y.f === f && y.t === t); return x ? `<img data-fpid="${x.id}" alt="">` : '<span></span>'; }).join('')}</div></div>`).join('')}
+    ${fs.length ? `<div class="fp-lista">${fs.slice(0, 6).map(f => { const n = (S.fotosProgreso || []).filter(y => y.f === f).length;
+        return `<button class="fp-dia" data-fpver="${f}" aria-label="Ver las fotos del ${fcorta(f)}"><span class="fp-ic">${ic('camara', 16)}</span><span class="sp"><b>${fcorta(f)}</b><small>${n} ${n === 1 ? 'foto' : 'fotos'} · ocultas</small></span>${ic('der', 14)}</button>`; }).join('')}</div>
       ${fs.length > 1 ? `<button class="btn" id="fpComp" style="margin-top:12px">${ic('galeria', 18)}Comparar antes y después</button>` : ''}`
       : `<div class="fp-fila fp-vacia">${TIPOS_FOTO.map(([, n]) => `<span>${ic('camara', 18)}${n}</span>`).join('')}</div><div class="ws" style="margin-top:10px">Una vez al mes: Inicio te avisa cuando toque. Se quedan solo en tu móvil.</div>`}</div>`;
 }

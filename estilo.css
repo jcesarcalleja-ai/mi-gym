@@ -1074,7 +1074,13 @@ svg.chart{width:100%;height:140px;display:block;margin:6px 0 10px}
 .ec-c:focus-within{box-shadow:inset 0 0 0 2px var(--acc)}
 
 /* Fotos de progreso */
-.fp-dia+.fp-dia{margin-top:14px;padding-top:12px;border-top:1px solid var(--sep)}
+.fp-lista{margin-top:12px;display:grid;gap:8px}
+.fp-dia{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border-radius:var(--r-m);background:var(--s2);color:var(--txt);text-align:left}
+.fp-dia .sp{display:flex;flex-direction:column;gap:2px}
+.fp-dia b{font-size:var(--f5);font-weight:600}
+.fp-dia small{font-size:var(--f6);color:var(--sec)}
+.fp-dia>svg{color:var(--ter)}
+.fp-ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--s3);color:var(--acc)}
 .fp-fila{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .fp-fila img,.fp-fila span{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:var(--r-s);background:var(--s2);display:block}
 .fp-hueco{aspect-ratio:3/4;border-radius:var(--r-m);border:1.5px dashed var(--s3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:var(--f5);color:var(--sec);background-size:cover;background-position:center}
@@ -1244,7 +1250,7 @@ button.ficha-foto{display:block;width:100%}
 .prueba-w>.mini{align-self:flex-start;margin-top:auto}
 .prueba-w .ws{margin-bottom:14px}
 .prueba-w.toca{box-shadow:var(--card-borde),inset 0 0 0 1.5px var(--acc-borde)}
-.fp-w>.wt+.fp-dia{margin-top:12px}
+
 .fp-vacia{margin-top:14px}
 .fp-fila.fp-vacia span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:none;border:1.5px dashed var(--s3);font-size:var(--f6);font-weight:600;color:var(--ter)}
 .delta.amb{color:var(--ambar);background:var(--ambar-tint)}
