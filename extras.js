@@ -440,6 +440,20 @@ function hombroCompleto() {
     { ej: 'rotacion_polea', s: 3, r: [10, 12], d: 60 },
   ].map(x => ({ ...x, ...(viejo(x.ej).r ? { r: viejo(x.ej).r } : {}) }));
   d.ejercicios = nuevo;
+  pajaroMaquina(true);
   (S.cambiosHechos = S.cambiosHechos || []).push({ f: hoy(), t: `${d.nombre}: rehecho con las máquinas que sí hay (press en multipower, laterales en polea por brazos, extensora de hombros, aperturas inversas en polea, encogimientos y rotación con polea): 22 series` });
   guardar();
+}
+
+// Una sola vez (21-12-2026): prefiere las aperturas inversas en máquina a las de polea (día de hombro)
+function pajaroMaquina(dentro) {
+  const id = 'pajaroMaq2112'; S.correcciones = S.correcciones || [];
+  if (S.correcciones.includes(id)) return;
+  S.correcciones.push(id);
+  const d = (S.rutina || []).find(x => /hombro/i.test(x.nombre)), x = d && d.ejercicios.find(e => e.ej === 'pajaro_polea');
+  if (x && !d.ejercicios.some(e => e.ej === 'pajaro_maq')) {
+    x.ej = 'pajaro_maq';
+    (S.cambiosHechos = S.cambiosHechos || []).push({ f: hoy(), t: `${d.nombre}: Aperturas inversas en polea → Aperturas inversas en máquina (las prefiere)` });
+  }
+  if (!dentro) guardar();
 }
