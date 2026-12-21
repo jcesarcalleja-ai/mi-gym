@@ -1235,16 +1235,17 @@ function importar(e) {
 
 // ================= Actualización automática =================
 // En el móvil la app se reanuda sin recargar: al abrirla o volver a ella mira si hay versión nueva y se recarga.
-// Nunca a mitad de algo (entreno en curso, hoja o chat abiertos, escribiendo): espera a que termine.
+// Nunca a mitad de algo (hoja o chat abiertos, escribiendo): espera a que lo cierre.
 let tReintento = null;
-const ocupado = () => !!(S.activa || hojaAbierta() || $('.dlg-bg') || $('#chatp') || $('#fin-ent') || (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)));
+// Con entreno en curso también se actualiza (el entreno y el descanso se guardan y vuelven tal cual), pero nunca con algo abierto
+const ocupado = () => !!(hojaAbierta() || $('.dlg-bg') || $('#chatp') || $('#fin-ent') || (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)));
 async function comprobarVersion() {
   try {
     const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) return;
     const v = (await r.text()).trim();
     if (!v || v === BUILD) return;
-    if (ocupado()) { clearTimeout(tReintento); if (!S.activa) tReintento = setTimeout(comprobarVersion, 30000); return; } // con entreno, al terminarlo
+    if (ocupado()) { clearTimeout(tReintento); tReintento = setTimeout(comprobarVersion, 30000); return; } // en cuanto cierre lo que tenga abierto
     const k = 'migym.recarga.' + v, n = +(sessionStorage.getItem(k) || 0);
     if (n >= 2) return; // evita bucles si GitHub aún sirve la versión vieja
     sessionStorage.setItem(k, n + 1);
