@@ -156,6 +156,23 @@ function pendienteDe(c) {
 }
 const repsOk = (c, opcional) => entero(c.r0, 1, 30, opcional) && entero(c.r1, 1, 30, opcional) && (c.r0 == null || c.r1 == null || +c.r0 <= +c.r1);
 // hasta: nº de mensajes del chat que cuentan como "lo que pidió" (al aplicar, los anteriores a la propuesta).
+// Cambio general: corregir o borrar CUALQUIER dato guardado por su ruta en S ("comidas.2026-12-21.1.kcal"). Siempre con Deshacer.
+const PROHIBIDOS_DATO = ['chat', 'chatId', 'correcciones', 'version'];
+function rutaDato(r) {
+  if (typeof r !== 'string' || r.length > 200) return null;
+  const p = r.split('.'); if (!p.length || p.some(x => !x) || PROHIBIDOS_DATO.includes(p[0]) || !(p[0] in S)) return null;
+  let o = S; for (const k of p.slice(0, -1)) { if (o == null || typeof o !== 'object' || !(k in o)) return null; o = o[k]; }
+  if (o == null || typeof o !== 'object') return null;
+  const ult = p[p.length - 1]; if (Array.isArray(o) && !/^\d+$/.test(ult)) return null;
+  return { o, k: Array.isArray(o) ? +ult : ult, top: p[0] };
+}
+function validoDato(c) {
+  const r = rutaDato(c.ruta); if (!r || !textoOk(c.desc, 120)) return false;
+  if (c.borrar === true) return r.k in r.o;
+  if (!('valor' in c) || JSON.stringify(c.valor).length > 4000) return false;
+  const v = r.o[r.k]; if (v !== undefined && v !== null && c.valor !== null && typeof v !== typeof c.valor) return false; // mismo tipo que lo que había
+  return r.k in r.o || !Array.isArray(r.o);
+}
 function validoCambio(c, hasta = (S.chat || []).length) {
   if (!c || typeof c !== 'object' || typeof c.tipo !== 'string') return false;
   if (c.ej != null && typeof c.ej !== 'string') return false;
@@ -180,6 +197,7 @@ function validoCambio(c, hasta = (S.chat || []).length) {
   if (c.tipo === 'peso') return existeEj(c.ej) && enRango(c.kg, 0, 400);
   // El resto de la app: Pendiente, Salud, agua, cuerpo, comida y ajustes de máquina
   if (c.tipo === 'no_hay') return existeEj(c.ej) && !noHay(c.ej);
+  if (c.tipo === 'dato') return validoDato(c);
   if (c.tipo === 'pendiente') return textoOk(c.txt, MAX_PEND_TXT);
   if (c.tipo === 'pendiente_hecho' || c.tipo === 'pendiente_quitar') return !!pendienteDe(c);
   if (c.tipo === 'meta_pasos') return entero(c.pasos, 2000, 40000);
@@ -229,6 +247,7 @@ function textoCambio(c) {
     ahora_lados: () => `Ahora · ${n(c.ej)}: <b>${c.lados ? 'series por brazo (I / D)' : 'sin separar brazos'}</b>`,
     lados: () => `${dia()} · ${n(c.ej)}: <b>${c.lados ? 'series por brazo (I / D)' : 'sin separar brazos'}</b>`,
     no_hay: () => `No hay en tu gimnasio: <b>${n(c.ej)}</b>`,
+    dato: () => `${c.borrar ? 'Borrar' : 'Corregir'}: <b>${esc(limpio(c.desc))}</b>`,
     pendiente: () => `Pendiente: <b>${esc(limpio(c.txt))}</b>`,
     pendiente_hecho: () => `Hecho en Pendiente: <b>${esc(limpio(c.txt))}</b>`,
     pendiente_quitar: () => `Quitar de Pendiente: <b>${esc(limpio(c.txt))}</b>`,
@@ -248,6 +267,7 @@ const planoCambio = c => textoCambio(c).replace(/<[^>]+>/g, '').replace(/&(lt|gt
 function aplicarCambio(c) {
   if (c.tipo === 'peso') { S.proxPeso = S.proxPeso || {}; S.proxPeso[c.ej] = +c.kg; return; }
   if (c.tipo === 'no_hay') { S.noHay = [...new Set((S.noHay || []).concat(c.ej))]; return; }
+  if (c.tipo === 'dato') { const r = rutaDato(c.ruta); if (c.borrar) { if (Array.isArray(r.o)) r.o.splice(r.k, 1); else delete r.o[r.k]; } else r.o[r.k] = JSON.parse(JSON.stringify(c.valor)); refrescar(); return; }
   if (c.tipo === 'dias_gym') { const d = [...new Set(c.dias.map(Number))].sort((a, b) => a - b); S.perfil = Object.assign(S.perfil || {}, { diasGym: d, objetivoSemanal: d.length }); refrescar(); return; }
   if (c.tipo === 'descansar' || c.tipo === 'entrenar') { S.planDia = S.planDia || {}; S.planDia[c.fecha] = c.tipo === 'descansar' ? 'descanso' : 'entreno'; refrescar(); return; }
   if (c.tipo === 'objetivo') { S.perfil = Object.assign(S.perfil || {}, { modo: c.modo, kcalManual: +c.kcal || 0 }); return; }
@@ -299,6 +319,7 @@ const trozoCambio = c => {
   if (t === 'peso') return { k: 'peso', ej: c.ej, v: (S.proxPeso || {})[c.ej] };
   if (t === 'dias_gym' || t === 'objetivo' || t === 'meta_pasos' || t === 'meta_agua') return { k: 'perfil', v: S.perfil || {} };
   if (CAMPO_CAMBIO[t]) return { k: 'campo', c: CAMPO_CAMBIO[t], v: S[CAMPO_CAMBIO[t]] };
+  if (t === 'dato') { const top = String(c.ruta || '').split('.')[0]; return { k: 'campo', c: top, v: S[top] }; }
   if (t === 'comida') return { k: 'comidas', f: hoy(), v: (S.comidas || {})[hoy()] };
   if (t === 'nombre_dia') { const d = S.rutina.find(x => x.id === c.dia); return { k: 'nombre', dia: c.dia, v: d ? d.nombre : null }; }
   if (t === 'descansar' || t === 'entrenar') return { k: 'plan', f: c.fecha, v: (S.planDia || {})[c.fecha] };
@@ -361,6 +382,7 @@ function yaAplicado(c) {
   if (c.tipo === 'entrenar') return (S.planDia || {})[c.fecha] === 'entreno';
   if (c.tipo === 'peso') return (S.proxPeso || {})[c.ej] === +c.kg;
   if (c.tipo === 'no_hay') return noHay(c.ej);
+  if (c.tipo === 'dato') { const r = rutaDato(c.ruta); return !r ? false : c.borrar ? !(r.k in r.o) : JSON.stringify(r.o[r.k]) === JSON.stringify(c.valor); }
   if (c.tipo === 'pendiente') return pendientesPropios().some(p => sinAcentos(p.txt) === sinAcentos(limpio(c.txt)));
   if (c.tipo === 'pendiente_hecho' || c.tipo === 'pendiente_quitar') return !pendienteDe(c);
   if (c.tipo === 'meta_pasos') return META_PASOS() === +c.pasos;

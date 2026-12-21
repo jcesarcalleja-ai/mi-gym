@@ -478,3 +478,17 @@ function extensoraEsPajaro() {
   (S.cambiosHechos = S.cambiosHechos || []).push({ f: hoy(), t: 'Extensora de hombros = Aperturas inversas en máquina: historial unido; en hombro entra el face pull en polea' });
   guardar();
 }
+
+// Una sola vez (21-12-2026): corrección de los dos platos de la comida de hoy que pidió (el entrenador aún no podía).
+// 1º: 560 kcal / 36 g → 650 / 40. 2º (un tercio del primero): 497 kcal / 33 g → 220 / 14. Carbos y grasa, en proporción.
+function corregirPlatos2112() {
+  const id = 'platos2112'; S.correcciones = S.correcciones || [];
+  if (S.correcciones.includes(id)) return;
+  const l = (S.comidas || {})['2026-12-21']; if (!l) return; // aún no ha llegado la comida a este móvil: se reintenta
+  const fix = (k0, p0, k1, p1) => { const c = l.find(x => +x.kcal === k0 && +x.p === p0); if (!c) return false; const f = k1 / k0;
+    c.kcal = k1; c.p = p1; if (c.carb != null) c.carb = Math.round(+c.carb * f); if (c.grasa != null) c.grasa = Math.round(+c.grasa * f); return true; };
+  const a = fix(560, 36, 650, 40), b = fix(497, 33, 220, 14);
+  S.correcciones.push(id);
+  if (a || b) (S.cambiosHechos = S.cambiosHechos || []).push({ f: hoy(), t: 'Comida del 21/12 corregida: 1er plato 650 kcal y 40 g; 2º plato 220 kcal y 14 g' });
+  guardar();
+}
