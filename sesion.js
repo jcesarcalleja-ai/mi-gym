@@ -18,7 +18,7 @@ function abrirSesion(f, volver) {
 function vSesion() {
   if (!vista) { tab = 'inicio'; return render(); }
   const f = vista.fecha, d = S.dias[f] || {}, r = diaRutina(d.rutina), ed = vista.editando, its = vista.items;
-  const series = its.reduce((a, it) => a + it.sets.length, 0), vol = its.reduce((a, it) => a + it.sets.reduce((x, s) => x + (+s.kg || 0) * (+s.reps || 0), 0), 0);
+  const series = its.reduce((a, it) => a + it.sets.length, 0), vol = Math.round(its.reduce((a, it) => a + kgMovidos(it.sets, it.ej), 0));
   const fd = fdate(f), fCorta = `${DIAS[fd.getDay()].slice(0, 3)} ${fd.getDate()} ${MESES[fd.getMonth()].slice(0, 3)}`;
   let h = `<div class="top ses-top"><div class="row"><button class="icono" id="sesVolver" aria-label="Volver">${ic('izq', 18)}</button><div class="sp eyebrow">${fCorta}</div>
       ${ed ? `<button class="ses-txt" id="sesCancel">Cancelar</button><button class="ses-txt lima" id="sesGuardar">Guardar</button>` : `<button class="mini" id="sesEditar">${ic('ajustes', 14)}Editar</button>`}</div>
@@ -69,7 +69,7 @@ function vSesion() {
       const antes = (S.logs[it.ej] || []).find(x => x.fecha === f); // hora, orden y lo que no se edita se conserva
       const l = S.logs[it.ej] = (S.logs[it.ej] || []).filter(x => x.fecha !== f);
       if (sets.length) { const reg = { ...antes, fecha: f, sets, nota: it.nota }; if (!it.nota) delete reg.nota; l.push(reg); l.sort((a, b) => a.fecha < b.fecha ? -1 : 1); }
-      series += sets.length; volumen += sets.reduce((x, s) => x + s.kg * s.reps, 0);
+      series += sets.length; volumen += kgMovidos(sets, it.ej);
     });
     S.dias[f] = Object.assign(S.dias[f] || { estado: 'fui' }, { series, volumen: Math.round(volumen) });
     guardar(); vista.editando = false; vista.items = itemsDeFecha(f); toast('Entreno actualizado'); vSesion();

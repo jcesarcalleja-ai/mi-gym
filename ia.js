@@ -73,7 +73,7 @@ function alertasIA() {
   const enRutina = new Set(S.rutina.flatMap(d => d.ejercicios.map(x => x.ej))), est = [];
   Object.entries(S.logs).forEach(([id, l]) => {
     if (!enRutina.has(id) || l.length < 4 || diasEntre(l[l.length - 1].fecha, f0) > 28) return;
-    const b = l.map(x => Math.max(0, ...x.sets.map(e1))), mx = Math.max(...b), desde = b.length - 1 - b.findIndex(v => v >= mx * 0.995);
+    const b = l.map(x => Math.max(0, ...x.sets.map(s => e1(s, id)))), mx = Math.max(...b), desde = b.length - 1 - b.findIndex(v => v >= mx * 0.995);
     if (mx > 0 && desde >= 3) est.push({ id, n: desde });
   });
   est.sort((a, b) => b.n - a.n).slice(0, 3).forEach(x => L.push({ k: 'estancado', ej: x.id, t: `${ej(x.id).nombre} estancado: ${x.n} sesiones sin subir su mejor marca` }));
@@ -89,48 +89,72 @@ function alertasIA() {
   return L;
 }
 
-// Solo los DATOS que cambian (el prompt estable está en chat.js). Cada bloque vacío se omite.
-function contextoIA() {
-  const o = objetivos(), p = perfil(), f0 = hoy();
-  const rutina = S.rutina.map(d => `"${d.nombre}" [dia="${d.id}"]: ` + d.ejercicios.map(x => `${x.ej} (${ej(x.ej).nombre}) ${x.s}x${x.r[0]}-${x.r[1]}, descanso ${x.d}s, sube de ${ej(x.ej).inc || 2.5} en ${ej(x.ej).inc || 2.5} kg`).join('; ')).join('\n');
-  const hist = Object.entries(S.logs).map(([id, l]) => `${id} (${ej(id).nombre}): ` + l.slice(-4).map(x => `${x.fecha}: ${x.sets.map(s => `${s.kg}x${s.reps}`).join(',')}${x.nota ? ` [comentario: ${x.nota}]` : ''}`).join(' | ')).join('\n') || 'sin entrenos aún';
+// Los datos van en dos partes (el prompt estable está en chat.js). Cada bloque vacío se omite.
+// FIJOS: solo cambian al entrenar, pesarse o editar; van cacheados en `system`, así que nada relativo a hoy («hace 3 días»).
+// DE HOY: viajan en el último mensaje. Lo que crece con los meses va acotado a lo reciente más una línea de tendencia.
+const contextoIA = () => `${contextoFijo()}\n${contextoHoy()}`;
+// "desde 2025-01-03: 86→82 kg (140 pesajes)" cuando solo se enseñan los últimos
+function tendencia(l, n, campos, que) {
+  if (l.length <= n) return '';
+  return ` · desde ${l[0].f || l[0].fecha}: ${campos.map(([k, ud]) => { const c = l.filter(x => x[k] != null); return c.length ? `${c[0][k]}→${c[c.length - 1][k]} ${ud}` : ''; }).filter(Boolean).join(', ')} (${l.length} ${que})`;
+}
+const RECIENTE_DIAS = 90;
+function contextoFijo() {
+  const p = perfil();
+  const rutina = S.rutina.map(d => `"${d.nombre}" [dia="${d.id}"]: ` + d.ejercicios.map(x => `${x.ej} (${ej(x.ej).nombre}${ej(x.ej).asistida ? '; asistida: los kg son AYUDA, menos es mejor' : ''}) ${x.s}x${x.r[0]}-${x.r[1]}, descanso ${x.d}s, sube de ${ej(x.ej).inc || 2.5} en ${ej(x.ej).inc || 2.5} kg`).join('; ')).join('\n');
+  // Ejercicios que importan ahora: los de la rutina y los entrenados en los últimos meses (el resto, con leer_datos)
+  const enPlan = new Set(S.rutina.flatMap(d => d.ejercicios.map(x => x.ej))), lim = fMenos(hoy(), RECIENTE_DIAS);
+  const vivos = Object.entries(S.logs).filter(([id, l]) => l.length && (enPlan.has(id) || l[l.length - 1].fecha >= lim));
+  const hist = vivos.map(([id, l]) => `${id} (${ej(id).nombre}): ` + l.slice(-4).map(x => `${x.fecha}: ${x.sets.map(s => `${s.kg}x${s.reps}`).join(',')}${x.nota ? ` [comentario: ${x.nota}]` : ''}`).join(' | ')).join('\n') || 'sin entrenos aún';
   // Orden real en que hizo los ejercicios los últimos días (importa: llega cansado a lo que hace después)
   const fechas = [...new Set(Object.values(S.logs).flatMap(l => l.map(x => x.fecha)))].sort().slice(-3);
   const ordenDias = fechas.map(f => { const xs = Object.entries(S.logs).map(([id, l]) => ({ id, x: l.find(z => z.fecha === f) })).filter(o => o.x).sort((a, b) => (a.x.orden || 99) - (b.x.orden || 99));
     return `${f}: ` + xs.map(o => `${ej(o.id).nombre}${o.x.hora ? ` (${o.x.hora})` : ''}`).join(' → '); }).join('\n');
-  const cuerpo = (S.cuerpo || []).map(x => `${x.fecha}: ` + CAMPOS.filter(([k]) => x[k] != null).map(([k, n, u]) => `${n} ${x[k]} ${u}`).join(', ')).join('\n');
-  const dias = Object.keys(S.comidas || {}).sort().slice(-7).map(f => { const s = sumar(S.comidas[f]); return `${f}: ${s.kcal} kcal, ${s.p} g proteína`; }).join('\n') || 'sin registros';
+  const pruebas = S.cuerpo || [];
+  const cuerpo = pruebas.slice(-4).map(x => `${x.fecha}: ` + CAMPOS.filter(([k]) => x[k] != null).map(([k, n, u]) => `${n} ${x[k]} ${u}`).join(', ')).join('\n')
+    + tendencia(pruebas, 4, [['peso', 'kg'], ['grasa', '% grasa'], ['musculo', 'kg de músculo']], 'pruebas');
   const asist = Object.entries(S.dias).filter(([, x]) => x.estado === 'fui').map(([f]) => f).sort().slice(-12).join(', ') || 'ninguno';
-  const alertas = alertasIA(), ajustes = Object.keys(S.ajustes || {}).length ? JSON.stringify(S.ajustes) : '';
-  const discos = mencionaDiscos() ? catalogo().filter(e => e.tipo === 'Discos').map(e => `${e.id}=${e.nombre} [${e.grupo}]`).join('; ') : '';
+  const conDatos = new Set([...enPlan, ...vivos.map(([id]) => id)]);
+  const ajustes = Object.entries(S.ajustes || {}).filter(([id]) => conDatos.has(id)).map(([id, t]) => `${id}: ${t}`).join('; ');
+  const pesos = pesosTodos(), cint = cinturas(), fotos = fechasFotos();
   return [
-    `HOY: ${f0} (${DIAS[new Date().getDay()]}).`,
     `PERFIL: hombre, ${p.edad} años, ${p.altura} cm, ${kg(pesoActual())} kg.`,
-    `OBJETIVO NUTRICIÓN: ${o.plan.nombre}, ${o.kcal} kcal y ${o.prot} g proteína al día (gasto estimado por fórmula ${Math.round(o.tmb.v * 1.55)} kcal, que ya incluye una actividad normal: no le sumes encima las kcal activas; metabolismo basal ${o.tmb.v}).`,
-    alertas.length ? `ALERTAS (calculadas por la app; si alguna es relevante para lo que te pregunta, menciónala en 1 frase): ${alertas.map(a => a.t).join('; ')}.` : '',
-    `PRÓXIMOS 7 DÍAS: ${calendarioIA()}.`,
-    `OBJETIVO SEMANAL: ${objetivoSemana()} entrenos; esta semana lleva ${entrenosSemana(lunes(f0))}. Días de gym fijos: ${diasGym().map(i => DIAS[(i + 1) % 7]).join(', ')}. Próximo entreno de la rotación: ${proximo().nombre}.`,
+    `DÍAS DE GYM FIJOS: ${diasGym().map(i => DIAS[(i + 1) % 7]).join(', ')}. Próximo entreno de la rotación: ${proximo().nombre}.`,
     `RUTINA ACTUAL (se rota por orden):\n${rutina}`,
     `ÚLTIMAS SESIONES POR EJERCICIO:\n${hist}`,
     ordenDias ? `ORDEN REAL DE LOS EJERCICIOS (lo de después se hace con más fatiga):\n${ordenDias}` : '',
     `DÍAS ENTRENADOS RECIENTES: ${asist}`,
     cuerpo ? `COMPOSICIÓN CORPORAL:\n${cuerpo}` : '',
-    `PESAJES RECIENTES: ${pesosTodos().slice(-10).map(x => `${x.f} ${x.kg} kg`).join(', ') || 'ninguno'}`,
+    `PESAJES RECIENTES: ${pesos.slice(-10).map(x => `${x.f} ${x.kg} kg`).join(', ') || 'ninguno'}${tendencia(pesos, 10, [['kg', 'kg']], 'pesajes')}`,
     `META DE PESO: ${iaMetaPeso()}`,
-    `GASTO REAL (comida apuntada + pesajes + pasos): ${iaGasto()}`,
     `RITMO DE PESO: ${iaRitmo()}`,
-    `CINTURA (cm): ${iaCintura()}`,
+    `CINTURA (cm): ${iaCintura()}${tendencia(cint, 8, [['cm', 'cm']], 'medidas')}`,
     `¿MANTIENE LA FUERZA? (mejor 1RM estimado, últimas 2 semanas vs hace 4-6): ${iaFuerza()}`,
-    `RÉCORDS: ${records().slice(0, 10).map(r => `${ej(r.id).nombre} ${r.s.kg}x${r.s.reps} (${r.fecha})`).join('; ') || 'ninguno'}`,
+    `RÉCORDS: ${records().slice(0, 10).map(r => `${ej(r.id).nombre} ${r.s.kg}${ej(r.id).asistida ? ' kg de ayuda ' : ''}x${r.s.reps} (${r.fecha})`).join('; ') || 'ninguno'}`,
+    ajustes ? `AJUSTES DE MÁQUINAS: ${ajustes}` : '',
+    `FOTOS DE CUERPO GUARDADAS: ${fotos.length ? fotos.slice(0, 6).reverse().map(f => `${f} (${(S.fotosProgreso || []).filter(x => x.f === f).map(x => x.t).join(', ')})`).join('; ') + (fotos.length > 6 ? ` y ${fotos.length - 6} días anteriores desde ${fotos[fotos.length - 1]}` : '') + ' → míralas con ver_fotos_cuerpo' : 'ninguna todavía'}`,
+    `METAS QUE PUEDES CAMBIAR: pasos ${META_PASOS()} al día; agua ${objetivoVasos()} vasos al día${(S.perfil || {}).metaVasos ? ' (la fijó él)' : ' (calculada por su peso)'}; tope de gasto de la IA ${topeEur()} € al mes (dato perfil.tope; 0 = sin tope).`,
+  ].filter(Boolean).join('\n');
+}
+function contextoHoy() {
+  const o = objetivos(), f0 = hoy();
+  const dias = Object.keys(S.comidas || {}).sort().slice(-7).map(f => { const s = sumar(S.comidas[f]); return `${f}: ${s.kcal} kcal, ${s.p} g proteína`; }).join('\n') || 'sin registros';
+  const alertas = alertasIA();
+  const discos = mencionaDiscos() ? catalogo().filter(e => e.tipo === 'Discos').map(e => `${e.id}=${e.nombre} [${e.grupo}]`).join('; ') : '';
+  return [
+    `HOY: ${f0} (${DIAS[new Date().getDay()]}).`,
+    `OBJETIVO NUTRICIÓN: ${o.plan.nombre}, ${o.kcal} kcal y ${o.prot} g proteína al día (gasto estimado por fórmula ${Math.round(o.tmb.v * 1.55)} kcal, que ya incluye una actividad normal: no le sumes encima las kcal activas; metabolismo basal ${o.tmb.v}).`,
+    `GASTO REAL (comida apuntada + pesajes + pasos): ${iaGasto()}`,
+    alertas.length ? `ALERTAS (calculadas por la app; si alguna es relevante para lo que te pregunta, menciónala en 1 frase): ${alertas.map(a => a.t).join('; ')}.` : '',
+    `PRÓXIMOS 7 DÍAS: ${calendarioIA()}.`,
+    `OBJETIVO SEMANAL: ${objetivoSemana()} entrenos; esta semana lleva ${entrenosSemana(lunes(f0))}.`,
     entrenoEnCurso(),
     contextoSalud(),
     contextoSueno(),
     contextoAgua(),
     `COMIDA ÚLTIMOS DÍAS:\n${dias}`,
     `COMIDA DE HOY: ${(S.comidas || {})[f0] && S.comidas[f0].length ? (() => { const s = sumar(S.comidas[f0]); return `${s.kcal} kcal y ${s.p} g de proteína en ${S.comidas[f0].length} comidas apuntadas hasta ahora (le quedan ${Math.max(0, o.kcal - s.kcal)} kcal y ${Math.max(0, o.prot - s.p)} g de proteína)`; })() : 'aún no ha apuntado nada'}.`,
-    ajustes ? `AJUSTES DE MÁQUINAS: ${ajustes}` : '',
     contextoPendientes(),
-    `METAS QUE PUEDES CAMBIAR: pasos ${META_PASOS()} al día; agua ${objetivoVasos()} vasos al día${(S.perfil || {}).metaVasos ? ' (la fijó él)' : ' (calculada por su peso)'}.`,
     `LO YA APLICADO (no lo repitas mientras siga vigente; si los datos de hoy lo justifican, sí puedes proponer algo nuevo): ${pendientesIA()}`,
     discos ? `MÁQUINAS DE TIPO DISCOS (solo las usa porque él las ha pedido ahora): ${discos}` : '',
   ].filter(Boolean).join('\n');
@@ -225,7 +249,7 @@ const FORMA = {
     tipo: (v, hasta) => TIPOS_MAQ.includes(v) && !vetado({ tipo: v }, hasta), inc: entre(0.25, 20) }, 'id', 'nombre', 'grupo', 'inc')),
   perfil: forma({ modo: v => Object.hasOwn(MODOS, v), kcalManual: v => v === 0 || entre(KCAL_SUELO, 4999)(v), diasGym: lista(v => Number.isInteger(v) && v >= 0 && v <= 6, 1, 7), objetivoSemanal: entre(1, 7),
     metaPeso: entre(40, 200), metaPasos: entre(2000, 40000), metaVasos: entre(4, 20), altura: entre(120, 230), edad: entre(14, 100), peso: entre(30, 250), cadaSemanas: entre(1, 52),
-    kcalAjuste: forma({ f: esFecha, antes: entre(0, 9999), de: entre(0, 9999), kcal: entre(KCAL_SUELO, 4999) }) }),
+    kcalAjuste: forma({ f: esFecha, antes: entre(0, 9999), de: entre(0, 9999), kcal: entre(KCAL_SUELO, 4999) }), tope: v => v === 0 || entre(0.5, 500)(v) }),
   cuerpo: lista(forma({ fecha: esFecha, peso: entre(30, 250), grasa: entre(2, 70), musculo: entre(10, 120), tmb: entre(1000, 4000), visceral: entre(0, 60), edadMet: entre(5, 120), agua: entre(20, 80) }, 'fecha')),
   ajustes: mapa(existeEj, cadena(200)),
   memoria: lista(forma({ t: (v, hasta) => cadena(200)(v) && memoriaOk(v, hasta), f: esFecha, chat: esClave }, 't', 'f')),
@@ -243,6 +267,8 @@ const FORMA = {
   habituales: lista(forma({ ...MACROS, id: esClave, n: cadena(200), usos: entre(0, 1e6) }, 'id', 'n', 'kcal')),
   platosHabituales: lista(forma({ n: cadena(200), ing: lista(forma({ n: cadena(100), g: entre(0, 5000) }, 'n', 'g')), kcal: entre(0, 20000), f: esFecha, veces: entre(0, 1e6) }, 'n', 'ing')),
   avisosOcultos: mapa(esFecha, lista(cadena(40))),
+  productos: lista(forma({ id: esClave, marca: cadena(40), producto: cadena(80), g: entre(0, 3000), kcal: entre(0, 5000), p: entre(0, 400), carb: entre(0, 700), grasa: entre(0, 400),
+    fuente: v => cadena(300)(v) && (v === '' || /^https?:\/\/[^\s"'<>]+$/.test(v)), est: siNo, usos: entre(0, 1e6), f: esFecha }, 'id', 'producto', 'kcal')),
 };
 function encaja(f, v, viejo, hasta) {
   if (viejo !== undefined && JSON.stringify(v) === JSON.stringify(viejo)) return true;
@@ -262,6 +288,14 @@ const formaDe = p => p.slice(1).reduce((f, k) => !f || typeof f === 'function' ?
 // "[foto]" es como la IA ve las imágenes al leer: si la devuelve, se queda la que había
 const conFotos = (v, viejo) => v === '[foto]' ? viejo : !v || typeof v !== 'object' ? v
   : Array.isArray(v) ? v.map((x, i) => conFotos(x, viejo && viejo[i])) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, conFotos(x, viejo && viejo[k])]).filter(([, x]) => x !== undefined));
+// leer_datos no manda las fotos ni el consejo: al sustituir una comida entera (o la lista del día) se conservan
+const OCULTOS = ['foto', 'fotosId', 'consejo'];
+function conOcultos(v, viejo) {
+  if (!v || !viejo || typeof v !== 'object') return v;
+  if (Array.isArray(v)) return v.map(x => conOcultos(x, Array.isArray(viejo) ? viejo.find(o => o && x && o.n === x.n && o.h === x.h) : null));
+  OCULTOS.forEach(k => { if (viejo[k] !== undefined && !(k in v)) v[k] = viejo[k]; });
+  return v;
+}
 function rutaDato(r) {
   if (typeof r !== 'string' || r.length > 200) return null;
   const p = r.split('.'); if (p.some(x => !x || PELIGROSAS.includes(x)) || !Object.hasOwn(FORMA, p[0]) || !Object.hasOwn(S, p[0])) return null;
@@ -449,8 +483,7 @@ function recalcular(antes) {
   });
   fechas.forEach(f => {
     const d = S.dias[f]; if (!d || d.estado !== 'fui') return;
-    const sets = Object.values(S.logs).flatMap(l => l.filter(x => x.fecha === f).flatMap(x => x.sets));
-    d.series = sets.length; d.volumen = Math.round(sets.reduce((t, s) => t + (+s.kg || 0) * (+s.reps || 0), 0));
+    d.series = Object.values(S.logs).flatMap(l => l.filter(x => x.fecha === f).flatMap(x => x.sets)).length; d.volumen = Math.round(volHecho(f));
   });
   new Set([...fechas].map(lunes)).forEach(lun => {
     const r = (S.resumenes || {})[lun]; if (!r) return;
@@ -536,7 +569,7 @@ function aplicarCambio(c) {
   if (c.tipo === 'borrar_entreno') { borrarEntreno(c.fecha); refrescar(); return; }
   if (c.tipo === 'dato') {
     const antes = /^logs(\.|$)/.test(c.ruta) ? clone(S.logs) : null, r = rutaDato(c.ruta);
-    if (c.borrar) { if (Array.isArray(r.o)) r.o.splice(r.k, 1); else delete r.o[r.k]; } else r.o[r.k] = JSON.parse(JSON.stringify(conFotos(c.valor, r.o[r.k])));
+    if (c.borrar) { if (Array.isArray(r.o)) r.o.splice(r.k, 1); else delete r.o[r.k]; } else r.o[r.k] = JSON.parse(JSON.stringify(conOcultos(conFotos(c.valor, r.o[r.k]), r.o[r.k])));
     if (antes) recalcular(antes);
     refrescar(); return;
   }
@@ -676,14 +709,22 @@ function seccionIA() {
     <div class="card"><div class="t3 row" style="gap:8px">${k ? `<span style="color:var(--ok)">${ic('checkC', 18)}</span>Activada con ${tipo}` : 'Sin activar'}</div>
     <p class="mut sm" style="margin:6px 0 10px">La usan el <b>entrenador</b> y las <b>fotos de comida</b>. Pega tu clave de la API de Claude (empieza por sk-ant-). Se guarda solo en este móvil.</p>
     <div class="row"><input class="campo sp" id="iaClave" type="password" autocomplete="off" placeholder="${k ? 'Nueva clave' : 'sk-ant-...'}"><button class="mini l" id="iaOk" style="height:50px">Guardar</button></div>
-    ${k ? '<div class="row" style="margin-top:8px"><button class="mini" id="iaTest">Probar</button><button class="mini" id="iaBorra" style="color:var(--mal)">Quitar clave</button></div>' : ''}${campoVoz()}</div>`;
+    ${k ? '<div class="row" style="margin-top:8px"><button class="mini" id="iaTest">Probar</button><button class="mini" id="iaBorra" style="color:var(--mal)">Quitar clave</button></div>' : ''}${campoVoz()}</div>${k || S.gasto ? seccionGastoIA() : ''}`;
 }
 function cablearIA() {
-  cablearVoz();
+  cablearVoz(); cablearGastoIA();
   const ok = $('#iaOk'); if (!ok) return;
   ok.onclick = () => { const v = $('#iaClave').value.trim(); if (!v) return; try { localStorage.setItem('migym.ia', v); } catch (e) {} toast('Clave guardada'); render(); };
   const bo = $('#iaBorra'); if (bo) bo.onclick = async () => { if (await confirmar('¿Quitar la clave de este móvil?', 'El entrenador y las fotos de comida dejarán de funcionar hasta que pongas otra.', 'Quitar')) { try { localStorage.removeItem('migym.ia'); } catch (e) {} render(); } };
-  const te = $('#iaTest'); if (te) te.onclick = async () => { te.textContent = 'Probando…'; try { const r = await preguntarIA('Responde solo con este JSON: {"ok":true}'); if (!r || r.ok !== true) throw new Error('respuesta rara'); toast('Funciona correctamente'); } catch (e) { toast('Error: ' + e.message.slice(0, 60)); } te.textContent = 'Probar'; };
+  const te = $('#iaTest'); if (te) te.onclick = async () => {
+    te.textContent = 'Probando…';
+    try {
+      const r = claveClaude() ? await pedirClaude({ model: MODELO_RAPIDO, max_tokens: 20, thinking: { type: 'disabled' }, output_config: { effort: 'low' }, messages: [{ role: 'user', content: 'Responde solo: ok' }] }, 20000, null, USO.entrenador)
+        : (await preguntarIA('Responde solo con este JSON: {"ok":true}')).ok;
+      if (!r) throw new Error('respuesta rara'); toast('Funciona correctamente');
+    } catch (e) { toast('Error: ' + e.message.slice(0, 60)); }
+    te.textContent = 'Probar';
+  };
 }
 
 // Lo ya hecho o pendiente, para que la IA no lo repita: el estado actual (pesos propuestos aún sin usar) y los cambios de los

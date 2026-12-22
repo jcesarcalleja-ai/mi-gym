@@ -7,6 +7,9 @@
 // Sin id (p. ej. dentro de un .map) se toma como máquina normal.
 const carga = (s, id) => typeof id === 'string' && ej(id).asistida ? (s.kg === '' || s.kg == null ? 0 : Math.max(1, pesoActual() - s.kg)) : +s.kg || 0;
 const e1 = (s, id) => carga(s, id) * (1 + (+s.reps || 0) / 30);
+// La serie más dura: el mayor peso o, en las asistidas, la menor ayuda
+const topKg = (sets, id) => (ej(id).asistida ? Math.min : Math.max)(...sets.map(s => +s.kg || 0));
+const kgMovidos = (sets, id) => sets.reduce((t, s) => t + carga(s, id) * (+s.reps || 0), 0);
 function mejorMarca(id, antesDe) {
   return (S.logs[id] || []).filter(x => !antesDe || x.fecha < antesDe).flatMap(x => x.sets).reduce((a, s) => Math.max(a, e1(s, id)), 0);
 }
@@ -361,9 +364,9 @@ async function restaurarCopia() {
     const d = await leerCopia(c);
     if (!d) { toast('No hay copia en Drive todavía'); return; }
     if (!await confirmar('¿Restaurar la copia de Drive?', 'Sustituye los datos de este móvil por los de tu copia. Las fotos de progreso no van en ella.', 'Restaurar')) return;
-    S = migrar(d); guardar(); ponerCopia('frena', null); ponerCopia('ref', JSON.stringify(cuentaDatos(S)));
+    cargarDatos(d); ponerCopia('frena', null); ponerCopia('ref', JSON.stringify(cuentaDatos(S)));
     if ($('#cpTraer')) cerrarHoja();
-    render(); toast('Copia restaurada'); hacerCopia(false).then(() => render());
+    render(); reanudarDescanso(); toast('Copia restaurada'); hacerCopia(false).then(() => render());
   } catch (e) { toast('No se pudo leer la copia: ' + errorEs(e.message)); }
 }
 // La copia parada: él elige. Cerrar la hoja no sube ni cambia nada.
@@ -512,7 +515,7 @@ function cablearPendientes(raiz) {
 // Para el entrenador IA: lo suyo con id (para marcarlo o quitarlo) y los avisos que pone la app
 function contextoPendientes() {
   const pr = pendientesPropios(), auto = pendientesHoy().filter(p => !p.propio);
-  return `PENDIENTE (su lista de Inicio; para marcar o quitar uno usa su id): ${pr.length ? pr.map(p => `[${p.id}] ${p.txt}`).join('; ') : 'nada apuntado'}.${auto.length ? ` Avisos que pone la app sola (no los toques): ${auto.map(p => p.txt).join(', ')}.` : ''}`;
+  return `PENDIENTE (su lista de Inicio; para marcar o quitar uno usa su id): ${pr.length ? pr.slice(-30).map(p => `[${p.id}] ${p.txt}`).join('; ') + (pr.length > 30 ? ` (y ${pr.length - 30} más antiguos: leer_datos pendientes)` : '') : 'nada apuntado'}.${auto.length ? ` Avisos que pone la app sola (no los toques): ${auto.map(p => p.txt).join(', ')}.` : ''}`;
 }
 // Una sola vez (21-12-2026): le pidió al entrenador apuntar "añadir el sueño al atajo" y no se apuntó. Si tiene Salud
 // conectada y aún no llega el sueño, queda en Pendiente; si lo borra o lo hace, no vuelve (S.correcciones).

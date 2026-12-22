@@ -196,7 +196,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-vide
 var colaToast; // var: guardar() puede avisar antes de llegar aquí
 function toast(m) { colaToast = colaToast || []; if (colaToast[colaToast.length - 1] === m) return; if (colaToast.push(m) === 1) verToast(); }
 // Pastilla con icono según el mensaje: ✓ (hecho), ⚠ (aviso o error) o trofeo (récord). Entra desde arriba con muelle y sale hacia arriba.
-const tipoToast = m => /r[ée]cord/i.test(m) ? 'record' : /no se pudo|error|falta|sin conexi|no parece|no es una|pon el|deja al menos|pégalo|vac[íi]o|no ha llegado/i.test(m) ? 'aviso' : 'ok';
+const tipoToast = m => /r[ée]cord/i.test(m) ? 'record' : /tope de|no se pudo|error|falta|sin conexi|no parece|no es una|pon el|deja al menos|pégalo|vac[íi]o|no ha llegado/i.test(m) ? 'aviso' : 'ok';
 function verToast() {
   const m = colaToast[0]; if (m == null) return;
   const tipo = tipoToast(m), t = document.createElement('div'); t.className = 'toast ' + tipo; t.setAttribute('role', 'status');
@@ -221,17 +221,17 @@ const MOLESTIA = /dolor|duele|molest|pincha|tir[oó]n|lesi/i;
 function sugerencia(item, fecha) {
   const e = ej(item.ej), logs = (S.logs[item.ej] || []).filter(x => !fecha || x.fecha < fecha), u = logs[logs.length - 1];
   const ia = (S.proxPeso || {})[item.ej];
-  if (ia != null) return { kg: ia, txt: `Tu entrenador IA propone <b>${kg(ia)} kg</b>${porLado(e, ia)}${u ? ` (la última vez: ${u.sets.map(s => +s.reps || 0).join(', ')} reps con ${kg(Math.max(...u.sets.map(s => s.kg)))} kg)` : ''}.` };
+  if (ia != null) return { kg: ia, txt: `Tu entrenador IA propone <b>${kg(ia)} kg</b>${porLado(e, ia)}${u ? ` (la última vez: ${u.sets.map(s => +s.reps || 0).join(', ')} reps con ${kg(topKg(u.sets, item.ej))} kg${e.asistida ? ' de ayuda' : ''})` : ''}.` };
   if (!u || !u.sets.length) return e.ori
     ? { kg: e.ori, txt: `Peso orientativo: <b>${kg(e.ori)} kg</b>${porLado(e, e.ori)}. Si sacas más de ${+item.r[1]} fácil, sube; si no llegas a ${+item.r[0]}, baja.` }
     : { kg: null, txt: `Primera vez: busca un peso con el que llegues <b>justo a ${+item.r[1]} reps</b>.` };
-  const [r0, r1] = item.r.map(Number), base = Math.max(...u.sets.map(s => +s.kg || 0));
+  const [r0, r1] = item.r.map(Number), base = topKg(u.sets, item.ej);
   const reps = u.sets.filter(s => (+s.kg || 0) === base).map(s => +s.reps || 0);
   const lista = reps.join(', '), extra = [];
   if (u.nota && MOLESTIA.test(u.nota)) extra.push(`Apuntaste «${esc(u.nota)}»: si sigue molestando, baja un 10 % y revisa la técnica en el vídeo.`);
   // Estancamiento: 3 sesiones con el mismo peso sin ganar reps
   const ult3 = logs.slice(-3);
-  if (ult3.length === 3 && ult3.every(x => Math.max(...x.sets.map(s => s.kg)) === base)) {
+  if (ult3.length === 3 && ult3.every(x => topKg(x.sets, item.ej) === base)) {
     const tot = ult3.map(x => x.sets.filter(s => s.kg === base).reduce((t, s) => t + s.reps, 0));
     if (tot[2] <= tot[0]) extra.push('Llevas 3 sesiones sin progresar con este peso: añade una serie o cambia a otra máquina del mismo músculo un par de semanas.');
   }
@@ -292,13 +292,6 @@ function render() {
 
 // ================= HOY =================
 function racha() { return rachaObjetivo(); }
-function rachaAntigua() {
-  const sem = new Set(Object.keys(S.dias).filter(f => S.dias[f].estado === 'fui').map(lunes));
-  let n = 0; const d = fdate(lunes(hoy()));
-  if (!sem.has(fstr(d))) d.setDate(d.getDate() - 7);
-  while (sem.has(fstr(d))) { n++; d.setDate(d.getDate() - 7); }
-  return n;
-}
 function tiraSemana() {
   const l = fdate(lunes(hoy())), f0 = hoy();
   return '<div class="semana">' + Array.from({ length: 7 }, (_, i) => {
@@ -325,7 +318,7 @@ function vHoy() {
     h += foco(sig, 'empezar', etiquetaHoy(dia)) + `
       <div class="plan-acc"><button class="btn" id="justo">${ic('reloj', 16)}Voy justo</button>${dia && dia.estado === 'no' ? '' : `<button class="btn" id="nofui">${ic('x', 16)}Hoy no voy</button>`}</div>
       <div class="sec"><span class="t2">Ejercicios</span><button class="mini" id="cambiar">Cambiar día</button></div>
-      <div class="card ent-lista">${sig.ejercicios.map((x, i) => { const u = ultimo(x.ej), e = ej(x.ej), p = u ? Math.max(...u.sets.map(s => s.kg)) : e.ori;
+      <div class="card ent-lista">${sig.ejercicios.map((x, i) => { const u = ultimo(x.ej), e = ej(x.ej), p = u ? topKg(u.sets, x.ej) : e.ori;
         return `<button class="ej-fila" data-info="${esc(x.ej)}">${foto(x.ej)}<div class="sp"><div class="ej-nom">${esc(e.nombre)}</div><div class="ej-res">${esc(x.s)} × ${esc(x.r[1])}${p ? ` · ${u ? '' : '~'}${kg(p)} kg` : ' · primera vez'}${S.ajustes[x.ej] ? ` · ${esc(S.ajustes[x.ej])}` : ''}</div></div><span class="ej-est num">${i + 1}</span></button>`; }).join('')}</div>`;
   }
   h += planHTML();
@@ -344,7 +337,7 @@ function vHoy() {
 const durMin = m => m >= 1 ? String(Math.round(m)) : '<1';
 // Récords de un día: ejercicios cuya mejor serie supera todo lo anterior (mismo criterio que esRecord, por 1RM estimado)
 function recordsDia(f) {
-  return Object.entries(S.logs).filter(([id, l]) => { const x = l.find(y => y.fecha === f); if (!x) return false; const prev = mejorMarca(id, f); return prev > 0 && Math.max(0, ...x.sets.map(e1)) > prev + 0.01; }).length;
+  return Object.entries(S.logs).filter(([id, l]) => { const x = l.find(y => y.fecha === f); if (!x) return false; const prev = mejorMarca(id, f); return prev > 0 && Math.max(0, ...x.sets.map(s => e1(s, id))) > prev + 0.01; }).length;
 }
 
 // El entreno en curso de un día del plan, sin tocar la pantalla (también sirve para comprobar lo que pide el chat)
@@ -412,12 +405,12 @@ function irA(el, delta, abajo) {
   const destino = () => Math.max(0, Math.min(document.documentElement.scrollHeight - innerHeight, delta != null ? y0 + delta
     : abajo != null ? scrollY + el.getBoundingClientRect().bottom - (innerHeight - abajo) : scrollY + el.getBoundingClientRect().top - top()));
   const y0 = scrollY, t0 = performance.now(), ms = 420, id = ++scrollAnim;
-  if (reducido()) { setTimeout(() => scrollTo(0, destino()), 340); return; }
+  if (reducido()) { setTimeout(() => moverA(destino()), 340); return; }
   const paso = t => {
     if (id !== scrollAnim) return;
     const p = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - p, 3);
-    scrollTo(0, y0 + (destino() - y0) * e);
-    if (p < 1) requestAnimationFrame(paso); else setTimeout(() => { if (id === scrollAnim) scrollTo(0, destino()); }, 0);
+    moverA(y0 + (destino() - y0) * e);
+    if (p < 1) requestAnimationFrame(paso); else setTimeout(() => { if (id === scrollAnim) moverA(destino()); }, 0);
   };
   requestAnimationFrame(paso);
 }
@@ -433,7 +426,14 @@ function girar(el, v) {
 function pesoSiguiente(it, s) {
   const inc = ej(it.ej).inc || 2.5, kg0 = +s.kg, r = +s.reps, [r0, r1] = it.r;
   const redondea = v => Math.max(0, Math.round(v / inc) * inc);
-  if (!kg0 || !r) return null;
+  const as = ej(it.ej).asistida;
+  if (!r || (as ? s.kg === '' || s.kg == null : !kg0)) return null;
+  if (as) { // el número es ayuda (puede ser 0): con reps de sobra se quita, y si no llega se pone más
+    const pasos = r >= r1 + 3 ? -2 : r > r1 ? -1 : r >= r0 ? 0 : r <= r0 - 3 ? 2 : 1, n = pasos ? redondea(kg0 + pasos * inc) : kg0;
+    return n === kg0 ? { kg: n, dir: 'igual', txt: `<b>Mantén ${kg(n)} kg de ayuda</b> en la siguiente` }
+      : n < kg0 ? { kg: n, dir: 'sube', txt: `Has hecho ${r}: <b>quita ayuda, ${kg(n)} kg</b>` }
+      : { kg: n, dir: 'baja', txt: `Solo ${r}: <b>sube la ayuda a ${kg(n)} kg</b> para llegar a ${r0}-${r1}` };
+  }
   if (r >= r1 + 3) return { kg: redondea(kg0 + 2 * inc), dir: 'sube', txt: `Has hecho ${r}, sobra peso: <b>sube a ${kg(redondea(kg0 + 2 * inc))} kg</b>` };
   if (r > r1) return { kg: redondea(kg0 + inc), dir: 'sube', txt: `Has hecho ${r}: <b>sube a ${kg(redondea(kg0 + inc))} kg</b>` };
   if (r >= r0) return { kg: kg0, dir: 'igual', txt: `<b>Mantén ${kg(kg0)} kg</b> en la siguiente` };
@@ -444,9 +444,12 @@ function pesoSiguiente(it, s) {
 function marcarSerie(a, i, j) {
   const it = a.items[i], s = it.sets[j];
   s.hecho = true; s.t = Date.now(); if (it.orden == null) it.orden = 1 + Math.max(0, ...a.items.map(x => x.orden || 0)); s.pr = esRecord(it, j, a.fecha) && e1(s, it.ej) > mejorMarca(it.ej) + 0.01; // con un entreno anterior hoy, también tiene que superarlo
-  const p = pesoSiguiente(it, s), quedan = it.sets.some((x, k) => k > j && !x.hecho);
-  it.sets.forEach((x, k) => { if (k > j && !x.hecho) x.kg = p ? String(p.kg) : s.kg; });
-  it.aviso = p && quedan && p.dir !== 'igual' ? `<span class="av-ic ${p.dir}">${ic(p.dir, 14)}</span><span>${p.txt}</span>` : '';
+  // por brazos manda el que menos reps ha hecho de los dos
+  const par = it.lados && j % 2 ? it.sets[j - 1] : null, peor = par && par.hecho && +par.reps < +s.reps ? par : s;
+  const p = pesoSiguiente(it, peor), quedan = it.sets.some((x, k) => k > j && !x.hecho);
+  const otro = it.lados && j % 2 === 0 && it.sets[j + 1] && !it.sets[j + 1].hecho; // por brazos: el derecho va con el mismo peso que el izquierdo; se ajusta después de los dos
+  it.sets.forEach((x, k) => { if (k > j && !x.hecho) x.kg = p && !otro ? String(p.kg) : s.kg; });
+  it.aviso = p && quedan && !otro && p.dir !== 'igual' ? `<span class="av-ic ${p.dir}">${ic(p.dir, 14)}</span><span>${p.txt}</span>` : '';
 }
 // Segundos de descanso tras esa serie: 0 si era la última de todo; null si va por brazos y toca el otro sin descansar
 function descansoTras(a, i, j) {
@@ -469,9 +472,11 @@ function consejoHTML(it, sg, fecha) {
 }
 // Calentamiento de los ejercicios pesados (descanso ≥ 2 min) en una línea: 50 % × 10 y 70 % × 5. No cuenta como serie.
 function calentamientoLinea(it) {
-  const base = +(it.sets[0] || {}).kg; if (it.d < 120 || !base) return '';
-  const e = ej(it.ej), paso = e.inc || 2.5, red = v => Math.max(paso, Math.round(v / paso) * paso);
-  const series = [[0.5, 10], [0.7, 5]].map(([p, r]) => { const k = red(base * p); return conDiscos(e) ? `${kg(k / 2)} por lado × ${r}` : `${kg(k)} kg × ${r}`; });
+  const e = ej(it.ej), k0 = (it.sets[0] || {}).kg, base = +k0; if (it.d < 120 || (e.asistida ? k0 === '' || k0 == null : !base)) return '';
+  const paso = e.inc || 2.5, red = v => Math.max(paso, Math.round(v / paso) * paso);
+  // En las asistidas calentar es MÁS ayuda: la que deja mover el 50 % y el 70 % de lo de hoy
+  const lleva = e.asistida ? pesoActual() - base : base; if (!(lleva > 0)) return '';
+  const series = [[0.5, 10], [0.7, 5]].map(([p, r]) => { const k = red(e.asistida ? pesoActual() - lleva * p : lleva * p); return e.asistida ? `${kg(k)} kg de ayuda × ${r}` : conDiscos(e) ? `${kg(k / 2)} por lado × ${r}` : `${kg(k)} kg × ${r}`; });
   return `<p class="cal-linea"${it.sets.some(s => s.hecho) ? ' hidden' : ''}>${ic('llama', 16)}<span>Calienta: <b>${series.join(' · ')}</b></span></p>`;
 }
 // Fila de "A continuación" / "Hechos": foto, nombre y resumen (hecho: "52,5 kg × 8, 8, 7")
@@ -550,7 +555,7 @@ function vEntreno() {
   const fila = k => `<div class="ej ej-li ${hechoEj(a.items[k]) ? 'hecho' : ''}" data-ej="${k}"><button class="ej-fila" data-abrir="${k}">${filaEj(a.items[k], k)}</button></div>`;
   if (i0 >= 0) h += tarjeta(a.items[i0], i0);
   else if (n) {
-    const vol = a.items.reduce((x, it) => x + it.sets.reduce((y, s) => y + (s.hecho ? (+s.kg || 0) * (+s.reps || 0) : 0), 0), 0);
+    const vol = a.items.reduce((x, it) => x + kgMovidos(it.sets.filter(s => s.hecho), it.ej), 0);
     h += `<section class="ent-todo"><span class="ent-todo-ok">${SVG.check}</span><div class="t2">Todo hecho</div><div class="mut">${hechas} ${hechas === 1 ? 'serie' : 'series'} · ${miles(Math.round(vol))} kg movidos</div><button class="btn pri" id="finTodo">Terminar entreno</button></section>`;
   } else h += vacio('pesa', 'Sin ejercicios', 'Este entreno se ha quedado sin ejercicios.', 'Salir del entreno', 'finVacio');
   // Lo que viene, en el orden en que toca después del que tienes en foco; y lo hecho, para corregirlo
@@ -773,7 +778,7 @@ function guardarSesion(a) {
   a.items.forEach(it => {
     const sets = it.sets.filter(s => s.hecho && s.kg !== '').map(s => ({ kg: +s.kg, reps: +s.reps || 0 }));
     if (!sets.length) return;
-    series += sets.length; vol += sets.reduce((x, s) => x + s.kg * s.reps, 0);
+    series += sets.length; vol += kgMovidos(sets, it.ej);
     if (S.proxPeso) delete S.proxPeso[it.ej]; // la propuesta de la IA ya se ha usado
     const l = S.logs[it.ej] = S.logs[it.ej] || [];
     const p = l.findIndex(x => x.fecha === a.fecha);
@@ -788,9 +793,9 @@ function guardarSesion(a) {
     const fin = a.fecha === hoy() ? Date.now() : Math.max(a.inicio, ...a.items.flatMap(it => it.sets.map(s => s.t || 0)));
     min = Math.round((fin - a.inicio) / 60000);
     // El día suma todos sus entrenos: series y kilos salen del historial (como recalcular en ia.js)
-    const todas = delDia().flatMap(x => x.sets), d = S.dias[a.fecha], otro = d && d.estado === 'fui';
+    const d = S.dias[a.fecha], otro = d && d.estado === 'fui';
     // `primera`: el entreno con el que empezó el día, adonde vuelve la rotación si se borra
-    S.dias[a.fecha] = { estado: 'fui', rutina: a.rutina, series: todas.length, volumen: Math.round(todas.reduce((t, s) => t + s.kg * s.reps, 0)), min: min + ((otro && d.min) || 0), ...(otro ? { primera: d.primera || d.rutina } : {}) };
+    S.dias[a.fecha] = { estado: 'fui', rutina: a.rutina, series: delDia().flatMap(x => x.sets).length, volumen: Math.round(volHecho(a.fecha)), min: min + ((otro && d.min) || 0), ...(otro ? { primera: d.primera || d.rutina } : {}) };
     S.siguiente = (a.idx + 1) % S.rutina.length;
   }
   return { series, vol, min };
@@ -799,7 +804,7 @@ function terminar(silencioso) {
   const a = S.activa, { series, vol, min } = guardarSesion(a);
   const hechos = a.items.filter(it => it.sets.some(s => s.hecho));
   // Récords de hoy: la mejor serie marcada como récord de cada ejercicio
-  const recs = hechos.map(it => { const b = it.sets.filter(s => s.hecho && s.pr).sort((x, y) => e1(y) - e1(x))[0]; return b && { ej: it.ej, kg: +b.kg, reps: +b.reps || 0 }; }).filter(Boolean);
+  const recs = hechos.map(it => { const b = it.sets.filter(s => s.hecho && s.pr).sort((x, y) => e1(y, it.ej) - e1(x, it.ej))[0]; return b && { ej: it.ej, kg: +b.kg, reps: +b.reps || 0 }; }).filter(Boolean);
   S.activa = null; ejAbierto = undefined; guardar(); pararTimer(); clearInterval(crono); render(); scrollTo(0, 0);
   if (!series) { entrenadorEnDirecto('nada'); toast('Entreno vacío, no se guardó nada'); return; }
   encolarAjuste(a.fecha, a.rutina, a.inicio); // la IA ajusta sola la próxima sesión, en segundo plano (auto.js)
@@ -853,7 +858,8 @@ function confetiFin(cv, n = 110) {
   requestAnimationFrame(paso);
 }
 // Volumen de un día (los días antiguos o editados a mano pueden no tenerlo guardado)
-const volDia = f => (S.dias[f] && S.dias[f].volumen) || Object.values(S.logs).reduce((t, l) => t + l.filter(x => x.fecha === f).reduce((a, x) => a + x.sets.reduce((b, s) => b + (+s.kg || 0) * (+s.reps || 0), 0), 0), 0);
+const volHecho = f => Object.entries(S.logs).reduce((t, [id, l]) => t + l.filter(x => x.fecha === f).reduce((a, x) => a + kgMovidos(x.sets, id), 0), 0);
+const volDia = f => (S.dias[f] && S.dias[f].volumen) || volHecho(f);
 // Pantalla completa al terminar: cifras que cuentan, comparación con la última vez, récords, confeti y la revisión del entrenador
 function pantallaFin(r) {
   const old = $('#fin-ent'); if (old) old.remove();
@@ -879,7 +885,7 @@ function pantallaFin(r) {
       <div class="fin-bar"><span class="xs">Hoy</span><div class="b"><i style="--p:${(r.vol / mx).toFixed(3)}"></i></div><b>${miles(r.vol)} kg</b></div>
       <div class="fin-bar ant"><span class="xs">${fcorta(prevF)}</span><div class="b"><i style="--p:${(prevV / mx).toFixed(3)}"></i></div><b>${miles(prevV)} kg</b></div></div>`
     : `<div class="fin-card fin-a fin-prim" ${A()}>${ic('rayo', 16)}<span>Primera vez con este entreno: la próxima podrás compararte.</span></div>`}
-    ${r.recs.length ? `<div class="fin-sec fin-a" ${A()}>${r.recs.length === 1 ? 'Récord de hoy' : `${r.recs.length} récords hoy`}</div>${r.recs.map(x => `<div class="fin-rec fin-a" ${A()}><span class="fin-rec-ic">${ic('trofeo', 20)}</span><div class="sp"><div class="t4">${esc(ej(x.ej).nombre)}</div><div class="xs mut">Nuevo mejor: ${kg(x.kg)} kg × ${esc(x.reps)}</div></div></div>`).join('')}` : ''}
+    ${r.recs.length ? `<div class="fin-sec fin-a" ${A()}>${r.recs.length === 1 ? 'Récord de hoy' : `${r.recs.length} récords hoy`}</div>${r.recs.map(x => `<div class="fin-rec fin-a" ${A()}><span class="fin-rec-ic">${ic('trofeo', 20)}</span><div class="sp"><div class="t4">${esc(ej(x.ej).nombre)}</div><div class="xs mut">Nuevo mejor: ${kg(x.kg)} kg${ej(x.ej).asistida ? ' de ayuda' : ''} × ${esc(x.reps)}</div></div></div>`).join('')}` : ''}
     <div class="fin-local fin-a" ${A()}><div class="fin-sec">Para la próxima</div><div class="fin-card">${cambios.map(({ e, sg }) => `<div class="fin-it"><span class="${sg.sube ? 'c-sube' : 'c-baja'}">${ic(sg.sube ? 'sube' : 'baja', 16)}</span><span class="sp">${esc(e.nombre)}</span><b>${e.asistida ? 'ayuda ' : ''}${kg(sg.kg)} kg</b></div>`).join('') || '<div class="fin-it"><span class="sp">Mismos pesos: a por más reps.</span></div>'}</div></div>
   </div>
   <div class="fin-pie"><button class="btn pri" id="finOk">Listo</button></div>`;
@@ -1073,6 +1079,8 @@ function detalleFuturo(f) {
 
 // ================= Progreso =================
 const e1rm = s => s.kg * (1 + s.reps / 30);
+// Músculos abiertos en Progreso (y 'rec': todos los récords); se quedan así al repintar
+const progAbiertos = new Set();
 function vPesos() {
   const ids = Object.keys(S.logs).filter(id => S.logs[id].length);
   let h = cabecera('Tus pesos', 'Progreso');
@@ -1084,33 +1092,36 @@ function vPesos() {
   // Arriba el volumen (cifra grande y curva en fuego); luego fuerza y récords en rejilla; después el detalle
   const rec = records(), rec30 = rec.filter(r => r.fecha > fMenos(hoy(), 30)).length;
   h += tarjetaVolumen() + `<div class="wg">${widgetFuerza()}<div class="card">${etiquetaWidget('var(--ambar)', 'trofeo', 'Récords')}<div class="wn${rec30 ? '' : ' cero'}"><span${rec30 ? ' data-cuenta' : ''}>${rec30}</span></div><div class="ws">${rec30 ? 'en los últimos 30 días' : 'Ninguno en 30 días'}</div></div></div>` + tarjetaFuerza();
-  if (rec.length) h += `<div class="card lista-w">${etiquetaWidget('var(--ambar)', 'trofeo', 'Tus récords', '<span class="t-ter xs">Máximo a 1 rep</span>')}<div class="lista">${rec.slice(0, 8).map(r => `<div class="it rec" data-info="${esc(r.id)}">${foto(r.id)}<div class="sp"><div class="t4 rec-n">${esc(ej(r.id).nombre)}</div><div class="mut xs">${fcorta(r.fecha)} · a 1 rep ~${kg(Math.round(e1(r.s) * 2) / 2)}</div></div><div class="peso rec-v">${kg(r.s.kg)}<small>× ${esc(r.s.reps)}</small></div></div>`).join('')}</div></div>`;
+  if (rec.length) h += `<div class="card lista-w">${etiquetaWidget('var(--ambar)', 'trofeo', 'Tus récords', '<span class="t-ter xs">Máximo a 1 rep</span>')}<div class="lista">${rec.slice(0, progAbiertos.has('rec') ? rec.length : 3).map(r => `<div class="it rec" data-info="${esc(r.id)}">${foto(r.id)}<div class="sp"><div class="t4 rec-n">${esc(ej(r.id).nombre)}</div><div class="mut xs">${fcorta(r.fecha)} · ${ej(r.id).asistida ? 'kg de ayuda' : `a 1 rep ~${kg(Math.round(e1(r.s, r.id) * 2) / 2)}`}</div></div><div class="peso rec-v">${kg(r.s.kg)}<small>× ${esc(r.s.reps)}</small></div></div>`).join('')}</div>${rec.length > 3 ? `<button class="mini" id="recTodos" aria-expanded="${progAbiertos.has('rec')}" style="margin:8px 0">${progAbiertos.has('rec') ? 'Ver menos' : `Ver los ${rec.length}`}</button>` : ''}</div>`;
   const gr = {}; ids.forEach(id => (gr[ej(id).grupo] = gr[ej(id).grupo] || []).push(id));
   Object.keys(gr).forEach(g => {
-    h += `<div class="card lista-w">${etiquetaWidget('var(--txt)', 'pesa', esc(g), `<span class="t-ter xs">${gr[g].length} ${gr[g].length === 1 ? 'máquina' : 'máquinas'}</span>`)}<div class="lista">` + gr[g].map(id => {
-      const l = S.logs[id], top = Math.max(...l[l.length - 1].sets.map(s => s.kg)), prim = Math.max(...l[0].sets.map(s => s.kg)), dif = top - prim;
+    h += `<details class="card lista-w pleg" data-pleg="${esc(g)}"${progAbiertos.has(g) ? ' open' : ''}><summary>${etiquetaWidget('var(--txt)', 'pesa', esc(g), `<span class="t-ter xs">${gr[g].length} ${gr[g].length === 1 ? 'máquina' : 'máquinas'}</span>${ic('der', 16)}`)}</summary><div class="lista">` + gr[g].map(id => {
+      const l = S.logs[id], as = ej(id).asistida, top = topKg(l[l.length - 1].sets, id), dif = top - topKg(l[0].sets, id); // en las asistidas, bajar es mejorar
       return `<div class="it" data-info="${esc(id)}">${foto(id)}<div class="sp"><div class="t4">${esc(ej(id).nombre)}</div><div class="mut xs">${l.length} ${l.length === 1 ? 'sesión' : 'sesiones'} · últ. ${fcorta(l[l.length - 1].fecha)}</div></div>
-        <div><div class="peso">${kg(top)}<small>kg</small></div>${dif ? `<div class="${dif > 0 ? 'sube' : 'baja'}" style="text-align:right">${dif > 0 ? '+' : '−'}${kg(Math.abs(dif))} kg</div>` : ''}</div></div>`;
-    }).join('') + '</div></div>';
+        <div><div class="peso">${kg(top)}<small>${as ? 'kg ayuda' : 'kg'}</small></div>${dif ? `<div class="${(dif > 0) !== !!as ? 'sube' : 'baja'}" style="text-align:right">${dif > 0 ? '+' : '−'}${kg(Math.abs(dif))} kg</div>` : ''}</div></div>`;
+    }).join('') + '</div></details>';
   });
   $('#app').innerHTML = h;
   $$('[data-info]').forEach(b => b.onclick = () => ficha(b.dataset.info));
+  $$('[data-pleg]').forEach(d => d.ontoggle = () => { if (d.open) progAbiertos.add(d.dataset.pleg); else progAbiertos.delete(d.dataset.pleg); });
+  const vt = $('#recTodos'); if (vt) vt.onclick = () => { if (progAbiertos.has('rec')) progAbiertos.delete('rec'); else progAbiertos.add('rec'); const y = scrollY; vPesos(); scrollTo(0, y); };
   cablearGraficas($('#app'));
 }
 
 // Ficha de ejercicio: foto grande, tu máximo, la curva de tus sesiones y el historial
 function ficha(id, atras) {
   const e = ej(id), l = (S.logs[id] || []).filter(x => x.sets && x.sets.length);
-  const pts = l.map(x => { const kgs = x.sets.map(s => +s.kg || 0), top = Math.max(...kgs); return { f: x.fecha, v: top, reps: Math.max(...x.sets.filter(s => (+s.kg || 0) === top).map(s => +s.reps || 0)), n: x.sets.length }; });
-  const best = l.flatMap(x => x.sets).reduce((a, s) => Math.max(a, e1rm(s)), 0), mx = pts.length ? Math.max(...pts.map(p => p.v)) : 0, d0 = pts.length ? mx - pts[0].v : 0;
+  const as = e.asistida, ud = as ? 'kg de ayuda' : 'kg';
+  const pts = l.map(x => { const top = topKg(x.sets, id); return { f: x.fecha, v: top, reps: Math.max(...x.sets.filter(s => (+s.kg || 0) === top).map(s => +s.reps || 0)), n: x.sets.length }; });
+  const best = l.flatMap(x => x.sets).reduce((a, s) => Math.max(a, e1rm(s)), 0), mx = pts.length ? (as ? Math.min : Math.max)(...pts.map(p => p.v)) : 0, d0 = pts.length ? Math.abs(mx - pts[0].v) * ((mx < pts[0].v) === !!as ? 1 : -1) : 0;
   const falta = 3 - pts.length;
   hoja(`<div class="ficha-top">${atras ? `<button class="ficha-atras" aria-label="Volver">${ic('izq', 16)}Volver</button>` : ''}<div id="fichaVid">${e.video ? `<button class="fotogrande ficha-foto con-video" aria-label="Ver el vídeo de cómo se hace">${e.img ? `<img src="fotos/${esc(e.img)}" alt="">` : ''}<span class="ficha-play">${ic('play', 26)}</span><span class="ficha-play-t">Ver cómo se hace</span></button>`
       : `<div class="fotogrande ficha-foto">${e.img ? `<img src="fotos/${esc(e.img)}" alt="">` : ''}</div>`}</div></div>
     <div class="ficha-cab"><div class="eyebrow">${esc(e.grupo)} · ${esc(e.tipo)}</div><div class="t2">${esc(e.nombre)}</div></div><div class="row" style="margin:0 0 16px;gap:8px;flex-wrap:wrap">${ajusteHTML(id)}</div>
-    ${l.length ? `<div class="ficha-kpi"><div class="sp"><div class="n-xl">${kg(mx)}<small> kg</small>${d0 > 0 && pts.length > 1 ? `<span class="delta ok" title="Desde el ${fcorta(pts[0].f)}">${ic('sube', 11)}${kg(d0)} kg</span>` : ''}</div><div class="mut sm">Tu máximo${d0 > 0 && pts.length > 1 ? ` · desde el ${fcorta(pts[0].f)}` : ''}</div></div>
-      <div class="ficha-sec"><b>~${kg(Math.round(best * 2) / 2)}</b><span>a 1 rep</span></div><div class="ficha-sec"><b>${l.length}</b><span>${l.length === 1 ? 'sesión' : 'sesiones'}</span></div></div>
+    ${l.length ? `<div class="ficha-kpi"><div class="sp"><div class="n-xl">${kg(mx)}<small> kg</small>${d0 > 0 && pts.length > 1 ? `<span class="delta ok" title="Desde el ${fcorta(pts[0].f)}">${ic(as ? 'baja' : 'sube', 11)}${kg(d0)} kg</span>` : ''}</div><div class="mut sm">${as ? 'Tu menor ayuda' : 'Tu máximo'}${d0 > 0 && pts.length > 1 ? ` · desde el ${fcorta(pts[0].f)}` : ''}</div></div>
+      ${as ? '' : `<div class="ficha-sec"><b>~${kg(Math.round(best * 2) / 2)}</b><span>a 1 rep</span></div>`}<div class="ficha-sec"><b>${l.length}</b><span>${l.length === 1 ? 'sesión' : 'sesiones'}</span></div></div>
       ${falta > 0 ? gfVacio('grafica', `Haz ${falta === 1 ? '1 sesión más' : `${falta} sesiones más`} para ver tu curva`, 'Con 3 sesiones ya se dibuja tu progreso.', 132)
-        : gf({ pts, unidad: 'kg', alto: 184, margen: e.inc || 2.5, mejor: 'max', color: 'var(--fuego)', titulo: e.nombre, tip: p => [`${kg(p.v)} kg × ${p.reps}`, `${fcorta(p.f)} · ${p.n} ${p.n === 1 ? 'serie' : 'series'}`] })}
+        : gf({ pts, unidad: 'kg', alto: 184, margen: e.inc || 2.5, mejor: as ? 'min' : 'max', color: 'var(--fuego)', titulo: e.nombre, tip: p => [`${kg(p.v)} ${ud} × ${p.reps}`, `${fcorta(p.f)} · ${p.n} ${p.n === 1 ? 'serie' : 'series'}`] })}
       <div class="sec" style="margin:20px 0 4px"><span class="t3">Historial</span></div>
       <div class="lista">${l.slice().reverse().map(x => `<div class="it"><span class="mut sm" style="width:52px">${fcorta(x.fecha)}</span><span class="sp sm">${x.sets.map(s => `<b>${kg(s.kg)}</b>×${esc(s.reps)}`).join(' · ')}${x.nota ? `<br><span class="mut">«${esc(x.nota)}»</span>` : ''}</span></div>`).join('')}</div>`
       : `<p class="mut">Todavía no lo has hecho.${e.ori ? ` Peso orientativo para empezar: <b class="lima">${kg(e.ori)} kg</b>${porLado(e, e.ori)}.` : ''}</p>`}`, null, sh => {
@@ -1357,11 +1368,13 @@ async function exportar() {
   if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Copia Mi Gym' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = nombre; a.click();
 }
+// Cambia todos los datos por los de una copia (importada o de Drive)
+function cargarDatos(d) { pararTimer(); const g = S.gasto; S = migrar(d); S.gasto = mayorGasto(g, S.gasto); guardar(); }
 function importar(e) {
   const f = e.target.files[0]; if (!f) return;
   e.target.value = ''; // así se puede volver a elegir el mismo archivo
   f.text().then(t => { const d = JSON.parse(t); if (!d.rutina || !d.logs) throw 0; return d; })
-    .then(async d => { if (await confirmar('¿Cargar esta copia?', 'Sustituye los datos de este móvil por los de la copia.', 'Cargar')) { S = migrar(d); guardar(); cerrarHoja(); render(); toast('Copia importada'); } },
+    .then(async d => { if (await confirmar('¿Cargar esta copia?', 'Sustituye los datos de este móvil por los de la copia.', 'Cargar')) { cargarDatos(d); cerrarHoja(); render(); reanudarDescanso(); toast('Copia importada'); } },
       () => toast('Ese archivo no es una copia válida'));
 }
 
@@ -1392,17 +1405,20 @@ async function comprobarVersion() {
     if (!r.ok) return;
     const v = (await r.text()).trim();
     if (!v || v === BUILD) return;
-    if (ocupado()) { clearTimeout(tReintento); tReintento = setTimeout(comprobarVersion, 30000); return; } // en cuanto cierre lo que tenga abierto
+    const luego = ms => { clearTimeout(tReintento); tReintento = setTimeout(comprobarVersion, ms); };
+    if (ocupado()) return luego(30000); // en cuanto cierre lo que tenga abierto
     const k = 'migym.recarga.' + v, n = +(sessionStorage.getItem(k) || 0);
     if (n >= 2) return; // evita bucles si GitHub aún sirve la versión vieja
-    sessionStorage.setItem(k, n + 1);
     const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
     if (reg) {
       await reg.update().catch(() => {});
-      // Los estáticos salen de la caché de su versión: espera a que el SW nuevo termine de precargar antes de recargar
+      // Los estáticos salen de la caché de su versión: solo se recarga con el SW nuevo ya activo (con su caché completa)
       const w = reg.installing || reg.waiting;
       if (w) await new Promise(ok => { const t = setTimeout(ok, 15000); w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') { clearTimeout(t); ok(); } }); });
+      if (!(await caches.match('version.js', { cacheName: 'migym-' + v }).catch(() => null)) || reg.installing || reg.waiting) return luego(30000);
+      if (ocupado()) return luego(30000); // ha podido abrir algo mientras se descargaba
     }
+    sessionStorage.setItem(k, n + 1);
     location.reload();
   } catch (e) {}
 }
@@ -1417,7 +1433,8 @@ hombroCompleto(); pajaroMaquina(); extensoraEsPajaro(); corregirPlatos2112(); si
 if (S.activa && Date.now() - Math.max(S.activa.inicio || 0, ...S.activa.items.flatMap(it => it.sets.map(s => s.t || 0))) < 4 * 3600e3) tab = 'hoy';
 render();
 // Descanso que iba en marcha antes de recargar: sigue donde estaba
-if (S.activa && S.activa.descansoFin) { if (S.activa.descansoFin > Date.now()) iniciarTimer((S.activa.descansoFin - Date.now()) / 1000, S.activa.descansoTot); else { delete S.activa.descansoFin; delete S.activa.descansoTot; guardar(); } }
+function reanudarDescanso() { if (S.activa && S.activa.descansoFin) { if (S.activa.descansoFin > Date.now()) iniciarTimer((S.activa.descansoFin - Date.now()) / 1000, S.activa.descansoTot); else { delete S.activa.descansoFin; delete S.activa.descansoTot; guardar(); } } }
+reanudarDescanso();
 entrenoOlvidado();
 if (roto != null) avisarRoto();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });

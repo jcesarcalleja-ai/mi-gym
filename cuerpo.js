@@ -79,16 +79,17 @@ function aprenderPlato(nombre, ing, kcal, fecha) {
 }
 
 // Esquema de la respuesta (salidas estructuradas de Claude; en Gemini y con búsqueda se valida a mano en validarComida).
-const ESQUEMA_COMIDA = { type: 'object', additionalProperties: false, required: ['nombre', 'ingredientes', 'kcal', 'prot', 'carb', 'grasa', 'confianza', 'supuestos', 'buscar_marca', 'consejo'], properties: {
+const ESQUEMA_COMIDA = { type: 'object', additionalProperties: false, required: ['nombre', 'ingredientes', 'kcal', 'prot', 'carb', 'grasa', 'confianza', 'supuestos', 'consejo'], properties: {
   nombre: { type: 'string' }, kcal: { type: 'number' }, prot: { type: 'number' }, carb: { type: 'number' }, grasa: { type: 'number' },
   ingredientes: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['nombre', 'gramos', 'kcal', 'prot', 'carb', 'grasa'], properties: {
-    nombre: { type: 'string' }, gramos: { type: 'number' }, kcal: { type: 'number' }, prot: { type: 'number' }, carb: { type: 'number' }, grasa: { type: 'number' } } } },
-  confianza: { type: 'string', enum: ['alta', 'media', 'baja'] }, supuestos: { type: 'array', items: { type: 'string' } }, buscar_marca: { type: 'string' }, consejo: { type: 'string' } } };
+    nombre: { type: 'string' }, gramos: { type: 'number' }, kcal: { type: 'number' }, prot: { type: 'number' }, carb: { type: 'number' }, grasa: { type: 'number' },
+    marca: { type: 'string' }, producto: { type: 'string' }, unidades: { type: 'number' } } } },
+  confianza: { type: 'string', enum: ['alta', 'media', 'baja'] }, supuestos: { type: 'array', items: { type: 'string' } }, consejo: { type: 'string' } } };
 // Esfuerzo medio: piensa las cantidades con calma (unos céntimos por foto) sin llegar al gasto de "high".
 const OP_COMIDA = { esquema: ESQUEMA_COMIDA, esfuerzo: 'medium', max: 8000 };
 
 // corr: {previo, notas} cuando él corrige a la IA sobre un análisis ya hecho (se rehace entero con lo que dice).
-function promptComida(texto, fecha, marca, corr) {
+function promptComida(texto, fecha, corr) {
   const pasado = fecha && fecha !== hoy(), o = objetivos(), s = sumar((S.comidas || {})[fecha || hoy()] || []), p = perfil(), hab = habitualesParecidos(texto), conTexto = !!String(texto || '').trim();
   return `Eres nutricionista deportivo experto en estimar raciones a partir de fotos. Analiza la comida ${texto ? `de las fotos (si las hay) y de lo que él escribe: "${texto}"` : 'de las fotos'}. Puede haber varias fotos: el plato y también envases, ingredientes, etiquetas o el ticket. El texto completa las fotos, no las sustituye: si da la cantidad de algo, esa cantidad manda para ese alimento, pero todo lo demás que se vea en las fotos o en el ticket se cuenta igual (salvo que diga que no lo comió).
 
@@ -103,16 +104,16 @@ Método (razónalo por dentro paso a paso; en la respuesta solo va el JSON):
 8. En cada ingrediente, kcal ≈ 4·prot + 4·carb + 9·grasa (+7 por gramo de alcohol); el total es la suma de los ingredientes.
 ${hab.length ? `\n${conTexto ? 'Raciones que él ajustó a mano en platos parecidos' : 'Platos que suele comer (con las cantidades que ajustó a mano; solo orientativo)'}. Si el plato se parece, úsalas para calibrar cantidades y aceite; si la foto se ve claramente distinta, manda la foto:\n${hab.map(h => `- ${h.n}${h.veces > 1 ? ` (${h.veces} veces)` : ''}: ${h.ing.map(x => `${x.n} ${x.g} g`).join(', ')} · ${h.kcal} kcal`).join('\n')}\n` : ''}
 ${corr ? `
-CORRECCIÓN. Ya analizaste esta comida y diste esto: ${JSON.stringify({ nombre: corr.previo.nombre, ingredientes: corr.previo.platos.map(x => ({ nombre: x.nombre, gramos: x.g, kcal: x.kcal })), kcal: corr.previo.kcal, prot: corr.previo.prot, carb: corr.previo.carb, grasa: corr.previo.grasa })}
+CORRECCIÓN. Ya analizaste esta comida y diste esto: ${JSON.stringify({ nombre: corr.previo.nombre, ingredientes: corr.previo.platos.map(x => ({ nombre: x.nombre, gramos: x.g, kcal: x.kcal, ...(x.marca ? { marca: x.marca, producto: x.producto, unidades: x.unidades } : {}) })), kcal: corr.previo.kcal, prot: corr.previo.prot, carb: corr.previo.carb, grasa: corr.previo.grasa })}
 Él te corrige (si se contradicen, manda lo último):
 ${corr.notas.map((n, i) => `${i + 1}. «${n}»`).join('\n')}
-Rehaz el análisis completo aplicando lo que dice: sobre qué comió, cuánto y qué no comió, su palabra manda sobre lo que ves. No cambies lo que no ha corregido. Si pide buscar algo en internet, rellena "buscar_marca".
+Rehaz el análisis completo aplicando lo que dice: sobre qué comió, cuánto y qué no comió, su palabra manda sobre lo que ves. No cambies lo que no ha corregido. Si pide buscar algo en internet, pon "marca", "producto" y "unidades" en esos ingredientes.
 ` : ''}
-${marca ? `Busca en internet los valores nutricionales oficiales (web del fabricante o de la cadena, en España; si no salen, una base de datos como FatSecret u Open Food Facts) de «${marca}». Haz una búsqueda por cada producto y usa sus valores por unidad con el tamaño que diga el ticket o el texto (pequeño, mediano, grande): no estimes gramos de lo que tiene valor publicado. "confianza": alta si todos los productos salen de valores publicados; media solo si alguno has tenido que estimarlo, y di cuál en "supuestos". Deja "buscar_marca" vacío.` : `"buscar_marca": si se ve, se menciona o sale en el ticket un producto de marca o de una cadena (McDonald's, Burger King, KFC, Telepizza, Starbucks…) cuya tabla nutricional NO se lee en las fotos, pon la marca y TODOS los productos a buscar (p. ej. "McDonald's España: Big Mac, patatas medianas, 6 McNuggets"); en platos caseros o si la etiqueta se lee, "".`}
+PRODUCTOS DE MARCA O DE CADENA (McDonald's, Burger King, KFC, Telepizza, Starbucks, Hacendado…) que se vean, se mencionen o salgan en el ticket y cuya tabla nutricional NO se lee en las fotos: en ese ingrediente pon además "marca", "producto" (nombre comercial con su tamaño o sabor, p. ej. "Patatas fritas medianas") y "unidades" (cuántas comió: 9 nuggets → 9; una ración o un envase → 1). Los platos caseros y lo que tiene la etiqueta legible van sin "marca".
 "confianza": alta (etiqueta o cantidades claras), media (plato bien visible), baja (foto confusa, mezclas o cantidades ocultas). "supuestos": 1-3 notas muy cortas de lo que no se ve seguro (p. ej. "1 cda de aceite", "arroz blanco").
 Usuario: hombre, ${p.edad} años, ${kg(p.altura / 100)} m, ${kg(pesoActual())} kg; objetivo ${o.plan.nombre.toLowerCase()}: ${o.kcal} kcal y ${o.prot} g de proteína al día. ${pasado ? `Es una comida de un día pasado (${fbonita(fecha)}) que apunta tarde; ese día, sin contar esta, lleva ${s.kcal} kcal y ${s.p} g de proteína. En el consejo no le digas qué comer hoy: valora brevemente cómo quedó ese día.` : `Hoy, antes de esta comida, lleva ${s.kcal} kcal y ${s.p} g de proteína. Son las ${new Date().getHours()}:00.`}
 No le cambies la dieta: en "consejo" dile en UNA frase corta y práctica qué añadir o ajustar (por ejemplo, más proteína), teniendo en cuenta lo que le falta hoy.
-Responde SOLO con JSON válido, sin texto alrededor: {"nombre":"nombre corto, 40 caracteres como mucho (p. ej. Menú McDonald's con nuggets)","ingredientes":[{"nombre":"Arroz blanco cocido","gramos":180,"kcal":0,"prot":0,"carb":0,"grasa":0}],"kcal":0,"prot":0,"carb":0,"grasa":0,"confianza":"media","supuestos":["..."],"buscar_marca":"","consejo":"..."}`;
+Responde SOLO con JSON válido, sin texto alrededor: {"nombre":"nombre corto, 40 caracteres como mucho (p. ej. Menú McDonald's con nuggets)","ingredientes":[{"nombre":"Arroz blanco cocido","gramos":180,"kcal":0,"prot":0,"carb":0,"grasa":0}],"kcal":0,"prot":0,"carb":0,"grasa":0,"confianza":"media","supuestos":["..."],"consejo":"..."}`;
 }
 function extraerJSON(t) { const m = String(t).match(/\{[\s\S]*\}/); if (!m) throw new Error('La IA no devolvió datos'); try { return JSON.parse(m[0]); } catch (e) { throw new Error('La IA devolvió datos ilegibles; prueba otra vez'); } }
 // Normaliza el análisis de comida: números finitos y >= 0 con topes sensatos y textos de una línea de 80 caracteres como mucho
@@ -123,12 +124,13 @@ function validarComida(d) {
   const n = (v, max) => { const x = +v; return Number.isFinite(x) && x > 0 ? Math.min(Math.round(x), max) : 0; };
   const linea = (v, max = 80) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
   const MAX = { kcal: 5000, prot: 400, carb: 700, grasa: 400 };
+  const marcado = p => { const marca = linea(p.marca, 40), u = +p.unidades; return marca ? { marca, producto: linea(p.producto) || linea(p.nombre), unidades: u > 0 && u <= 100 ? u : 1 } : {}; };
   const platos = (Array.isArray(d.ingredientes) ? d.ingredientes : []).filter(p => p && typeof p === 'object').slice(0, 20).map(p => ({ nombre: linea(p.nombre) || 'Plato',
-    g: n(p.gramos, 3000), kcal: n(p.kcal, 5000), prot: n(p.prot, 400), carb: n(p.carb, 700), grasa: n(p.grasa, 400) }));
+    g: n(p.gramos, 3000), kcal: n(p.kcal, 5000), prot: n(p.prot, 400), carb: n(p.carb, 700), grasa: n(p.grasa, 400), ...marcado(p) }));
   platos.forEach(p => { if (!p.kcal) p.kcal = Math.min(4 * p.prot + 4 * p.carb + 9 * p.grasa, 5000); }); // sin kcal pero con macros
   const corto = (t, max) => t.length <= max ? t : t.slice(0, max).replace(/[\s,]+\S*$/, '') + '…'; // nunca cortado a media palabra
   const r = { nombre: corto(linea(d.nombre, 200), 48) || 'Comida', consejo: typeof d.consejo === 'string' ? d.consejo : '', platos,
-    confianza: ['alta', 'media', 'baja'].includes(d.confianza) ? d.confianza : '', supuestos: (Array.isArray(d.supuestos) ? d.supuestos : []).map(s => linea(s, 60)).filter(Boolean).slice(0, 3), buscarMarca: linea(d.buscar_marca, 200) };
+    confianza: ['alta', 'media', 'baja'].includes(d.confianza) ? d.confianza : '', supuestos: (Array.isArray(d.supuestos) ? d.supuestos : []).map(s => linea(s, 60)).filter(Boolean).slice(0, 3) };
   const suma = k => platos.reduce((a, p) => a + p[k], 0);
   Object.keys(MAX).forEach(k => { r[k] = n(d[k], MAX[k]) || Math.min(suma(k), MAX[k]); });
   // Si los ingredientes explican todo el total (o más), el total es su suma: así cuadra al editar gramos.
@@ -141,36 +143,32 @@ function validarComida(d) {
   return r;
 }
 const conTiempo = (url, op, ms = 60000) => { const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms); return fetch(url, { ...op, signal: ac.signal }).catch(e => { throw new Error(e.name === 'AbortError' ? 'La IA ha tardado demasiado; revisa la cobertura' : 'Sin conexión. Inténtalo otra vez'); }).finally(() => clearTimeout(t)); };
-// imagen: una foto en base64 o una lista de fotos. buscar: deja a Claude buscar en internet (marcas de productos).
-// op: {esquema (salida JSON garantizada; no se usa con búsqueda), esfuerzo (por defecto bajo), max (max_tokens sin búsqueda)}.
+// imagen: una foto en base64 o una lista de fotos.
+// op: {esquema (salida JSON garantizada), esfuerzo (por defecto bajo), max (max_tokens)}.
 // El pensamiento cuenta dentro de max_tokens, así que se deja margen.
-async function preguntarIA(prompt, imagen, buscar, op = {}) {
+async function preguntarIA(prompt, imagen, op = {}) {
   const imgs = (Array.isArray(imagen) ? imagen : imagen ? [imagen] : []).filter(Boolean);
   const k = claveIA(); if (!k) throw new Error('SIN_CLAVE');
   if (k.startsWith('sk-ant-')) { // Claude (API de Anthropic), llamada directa desde el navegador
     const content = imgs.map(d => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: d } })); content.push({ type: 'text', text: prompt });
-    // Salidas estructuradas solo sin búsqueda (la búsqueda trae citas, que no se combinan con el formato JSON).
-    const pedir = async (conBusqueda, conEsquema = !!op.esquema && !conBusqueda) => {
+    const pedir = async (conEsquema = !!op.esquema) => {
       const body = { model: MODELO_CHAT, max_tokens: Math.max(op.max || 0, 16000), output_config: { effort: op.esfuerzo || 'low' }, messages: [{ role: 'user', content }] };
-      if (conBusqueda) body.tools = [{ type: 'web_search_20260209', name: 'web_search', max_uses: 8 }];
       if (conEsquema) body.output_config.format = { type: 'json_schema', schema: op.esquema };
-      const r = await conTiempo(API_CLAUDE, { method: 'POST', headers: cabecerasClaude(k), body: JSON.stringify(body) }, conBusqueda ? 180000 : 150000);
+      const r = await conTiempo(API_CLAUDE, { method: 'POST', headers: cabecerasClaude(k), body: JSON.stringify(body) }, 150000);
       const j = await r.json(); const err = (j.error && j.error.message) || 'Error de Claude';
-      if (!r.ok && conEsquema && /format|schema/i.test(err)) return pedir(conBusqueda, false); // si el esquema no se acepta, sin él (se valida a mano)
+      apuntarGasto(body.model, j.usage, USO.comidas);
+      if (!r.ok && conEsquema && /format|schema/i.test(err)) return pedir(false); // si el esquema no se acepta, sin él (se valida a mano)
       if (!r.ok) throw new Error(err);
       if (j.stop_reason === 'refusal') throw new Error('La IA no ha querido analizar esto');
       if (j.stop_reason === 'max_tokens') throw new Error('Respuesta cortada; prueba otra vez');
-      if (j.stop_reason === 'pause_turn') throw new Error('La búsqueda quedó a medias'); // sin "tool/search/web": así no se repite sin búsqueda (otra llamada de pago)
       if (j.stop_reason === 'schema_enforcement_failed') { // solo puede valer el último texto; si no, una vez más sin esquema
         const ult = j.content.filter(x => x.type === 'text').pop();
-        try { return extraerJSON(ult && ult.text); } catch (e) { if (conEsquema) return pedir(conBusqueda, false); throw e; }
+        try { return extraerJSON(ult && ult.text); } catch (e) { if (conEsquema) return pedir(false); throw e; }
       }
-      // con búsqueda la respuesta trae varios bloques; el JSON va en el último texto
       const textos = j.content.filter(x => x.type === 'text').map(x => x.text);
       return extraerJSON(textos.slice().reverse().find(t => /\{[\s\S]*\}/.test(t)) || textos.join(''));
     };
-    if (!buscar) return pedir(false);
-    try { return await pedir(true); } catch (e) { if (/tool|search|web/i.test(e.message)) return pedir(false); throw e; } // si la búsqueda no está disponible, sin ella
+    return pedir();
   }
   const parts = imgs.map(d => ({ inline_data: { mime_type: 'image/jpeg', data: d } })).concat([{ text: prompt }]);
   let ultimoError = 'La IA no responde';

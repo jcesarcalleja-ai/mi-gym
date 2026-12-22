@@ -66,8 +66,19 @@ function delta(d, ud, menosEsMejor) {
   const bueno = (d < 0) === !!menosEsMejor;
   return `<span class="delta ${bueno ? 'ok' : 'mal'}">${ic(d > 0 ? 'sube' : 'baja', 11)}${kg(Math.abs(d))}${ud ? ' ' + ud : ''}</span>`;
 }
-// Botón flotante del entrenador IA: siempre visible abajo a la derecha
-// Botón flotante del entrenador IA: siempre visible abajo a la derecha
+// Botón flotante del entrenador IA: abajo a la derecha. Para no tapar nada se aparta al bajar y vuelve al subir
+// o al llegar arriba o abajo del todo; si la pantalla casi no se desplaza, se queda siempre.
+let yFab = 0;
+function apartarFab() {
+  const b = document.getElementById('fab'); if (!b) return;
+  const max = document.documentElement.scrollHeight - innerHeight, y = Math.max(0, Math.min(scrollY, max)); // sin el rebote del iPhone
+  if (max < 120 || y < 8 || y > max - 8) { b.classList.remove('aparta'); yFab = y; return; }
+  if (Math.abs(y - yFab) < 12) return; // un temblor del dedo no lo hace parpadear
+  b.classList.toggle('aparta', y > yFab); yFab = y;
+}
+addEventListener('scroll', apartarFab, { passive: true });
+// Desplazamiento que hace la app sola (no su dedo): el botón no se esconde
+function moverA(y) { scrollTo(0, y); yFab = scrollY; const b = document.getElementById('fab'); if (b) b.classList.remove('aparta'); }
 function fab() {
   if ($('#fab')) return;
   const b = document.createElement('button');

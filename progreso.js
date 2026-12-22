@@ -152,11 +152,10 @@ function tarjetaFuerza() {
 
 // ---------- Volumen semanal (arriba en Progreso · Fuerza) ----------
 // kg movidos = series × reps × peso. Cifra grande: últimos 28 días frente a los 28 anteriores; gráfica: 8 semanas (la actual, sin cerrar, va aparte).
-const volSet = x => x.sets.reduce((a, s) => a + (+s.kg || 0) * (+s.reps || 0), 0);
-function volumenRango(a, b) { return Object.values(S.logs).flat().filter(x => x.fecha > a && x.fecha <= b).reduce((t, x) => t + volSet(x), 0); }
+function volumenRango(a, b) { return Object.entries(S.logs).reduce((t, [id, l]) => t + l.filter(x => x.fecha > a && x.fecha <= b).reduce((v, x) => v + kgMovidos(x.sets, id), 0), 0); }
 function volumenSemanas(n = 8) {
   const l0 = lunes(hoy()), sem = Array.from({ length: n }, (_, i) => fMenos(l0, (n - 1 - i) * 7)), v = Object.fromEntries(sem.map(f => [f, 0]));
-  Object.values(S.logs).forEach(ls => ls.forEach(x => { const w = lunes(x.fecha); if (w in v) v[w] += volSet(x); }));
+  Object.entries(S.logs).forEach(([id, ls]) => ls.forEach(x => { const w = lunes(x.fecha); if (w in v) v[w] += kgMovidos(x.sets, id); }));
   return sem.map((f, i) => ({ f, v: Math.round(v[f]), parcial: i === n - 1 }));
 }
 function tarjetaVolumen() {

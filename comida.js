@@ -33,7 +33,7 @@ function resumenMacros(s, o, tam = 124, pasado) {
 // Pide a la IA y pinta el resultado editable en `res`; al guardar llama a `despues`. (Ojo: files.map(prepararFoto) pasaría el índice como
 // tamaño máximo y la foto saldría vacía: por eso la flecha.)
 // elegido: función que da el momento elegido AL GUARDAR (puede cambiarlo después de analizar).
-// Si la IA ve una marca sin etiqueta legible, segunda pasada con búsqueda en internet (solo con Claude).
+// Lo que la IA marca como producto de marca se busca en internet o sale de lo recordado (valoresDeMarca; solo con Claude).
 // Errores en español de calle: el navegador dice "Failed to fetch" y similares
 const errorEs = m => { m = String(m || ''); return m === 'SIN_CLAVE' ? 'Falta la clave de la IA: ponla en Ajustes → Inteligencia artificial.' : /failed to fetch|networkerror|load failed|network request|sin conexi/i.test(m) ? 'Sin conexión. Inténtalo otra vez' : m || 'Algo ha fallado. Inténtalo otra vez'; };
 // El resultado se ve sin tener que bajar: la hoja se desplaza hasta él
@@ -50,13 +50,11 @@ async function analizarComida(res, files, texto, despues, elegido, fecha) {
     const fotos = await Promise.all(files.map(x => prepararFoto(x))), f = fotos[0] || null, b64 = fotos.map(x => x.b64);
     // Todas las fotos (no solo la primera), a tamaño medio, para que el entrenador las vea luego. Solo se guardan si guarda la comida.
     if (f) { f.grandes = []; for (const x of fotos) { try { f.grandes.push("data:image/jpeg;base64," + await reducirFoto(x.b64, 1000)); } catch (e) {} } }
-    // Una pasada (y otra con búsqueda si hay marca o cadena). corr = {previo, notas} cuando él corrige a la IA.
+    // Una pasada con las fotos y, si hay productos de marca, sus valores oficiales. corr = {previo, notas} cuando él corrige a la IA.
+    const buscados = []; // lo ya buscado en este análisis no se vuelve a buscar
     const pasada = async corr => {
-      let d = validarComida(await preguntarIA(promptComida(texto, fecha, '', corr), b64, false, OP_COMIDA));
-      if (d.buscarMarca && claveIA().startsWith('sk-ant-')) {
-        cargando('Buscando en internet…', esc(d.buscarMarca));
-        try { d = validarComida(await preguntarIA(promptComida(texto, fecha, d.buscarMarca, corr), b64, true, OP_COMIDA)); } catch (e) {} // si falla, vale la primera estimación
-      }
+      const d = validarComida(await preguntarIA(promptComida(texto, fecha, corr), b64, OP_COMIDA));
+      if (claveIA().startsWith('sk-ant-')) await valoresDeMarca(d, corr, buscados, l => cargando('Buscando en internet…', esc(l)));
       return d;
     };
     // Hablar con la IA: cada corrección rehace el análisis con lo que él dice; si falla, se queda el anterior.
@@ -74,6 +72,106 @@ async function analizarComida(res, files, texto, despues, elegido, fecha) {
     verResultado(res);
   } finally { if (url) setTimeout(() => URL.revokeObjectURL(url), 400); }
 }
+// ---------- Productos de marca ----------
+// Lo encontrado con fuente se recuerda en S.productos = [{id, marca, producto, g, kcal, p, carb, grasa, fuente, est, usos, f}], valores POR UNIDAD.
+const MAX_PRODUCTOS = 150;
+const claveProducto = x => sinAcentos(`${x.marca} ${x.producto}`).split(/[^a-z0-9]+/).filter(w => w && !['de', 'del', 'el', 'la', 'los', 'las', 'y', 'ud', 'uds', 'unidad', 'unidades'].includes(w)).sort().join(' ');
+const mismoTam = (a, b) => a > 0 && b > 0 && a / b > 0.8 && a / b < 1.25;
+const unidadDe = x => ({ marca: x.marca, producto: x.producto, g: x.g ? Math.round(x.g / x.unidades * 10) / 10 : 0, kcal: x.kcal / x.unidades });
+// Prudente: misma marca, mismas palabras del producto y tamaño parecido. Si hay duda, se busca.
+const recordado = u => (S.productos || []).find(p => claveProducto(p) === claveProducto(u) && mismoTam(+p.g, u.g));
+function guardarProductos(l) {
+  if (!l.length) return;
+  const nuevos = l.map((p, i) => ({ id: 'pr' + Date.now().toString(36) + i, ...p, usos: 0, f: hoy() }));
+  const resto = (S.productos || []).filter(p => !nuevos.some(n => claveProducto(n) === claveProducto(p) && (n.g === +p.g || mismoTam(n.g, +p.g))))
+    .sort((a, b) => (b.usos || 0) - (a.usos || 0) || String(b.f).localeCompare(String(a.f))); // los menos usados, fuera
+  S.productos = nuevos.concat(resto.slice(0, MAX_PRODUCTOS - nuevos.length));
+}
+// La búsqueda la hace Haiku, sin fotos: recibe los productos y devuelve los valores de una unidad con su fuente
+async function buscarEnInternet(l) {
+  const prompt = `Busca los valores nutricionales oficiales DE ESPAÑA de estos productos (la ficha del producto en la web española del fabricante o de la cadena; si no salen, la versión española de FatSecret u Open Food Facts; nunca la de otro país). Tienes 4 búsquedas como mucho: una por producto (marca, nombre y «información nutricional»); si hay más de 4, junta los de la misma cadena. Copia de la ficha las calorías Y las macros (proteína, carbohidratos y grasa), no solo las kcal.
+Da los valores de UNA unidad tal como se cuenta aquí (si la ficha va por 100 g, calcula la unidad).
+${l.map((u, i) => `${i}. ${u.marca} · ${u.producto}${u.g ? ` · cada unidad unos ${u.g} g` : ''}`).join('\n')}
+Responde SOLO con JSON: {"productos":[{"i":0,"gramos":0,"kcal":0,"prot":0,"carb":0,"grasa":0,"fuente":"https://...","estimado":false}]}. "gramos": peso de una unidad. "fuente": la página de donde sale; si no encuentras un producto, no lo incluyas. "estimado": true si algún valor no está publicado y lo has calculado tú.`;
+  const t = await pedirClaude({ model: MODELO_RAPIDO, max_tokens: 8000, output_config: { effort: 'low' },
+    tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 4, user_location: BUSQUEDA_WEB.user_location }], messages: [{ role: 'user', content: prompt }] }, 180000, null, USO.comidas);
+  const r = extraerJSON(t).productos;
+  const n = (v, max) => { const x = +v; return v !== '' && v != null && Number.isFinite(x) && x >= 0 && x <= max ? Math.round(x * 10) / 10 : null; };
+  return (Array.isArray(r) ? r : []).map(y => {
+    const u = y && l[+y.i]; if (!u) return null;
+    // La ficha va por 100 g o por el envase entero: se pasa a la unidad que se comió. Si solo difiere algo del peso calculado a ojo, manda la ficha
+    const g0 = n(y.gramos, 3000), esc = g0 && u.g && !mismoTam(g0, u.g) && (g0 === 100 || g0 >= u.g * 1.8) ? u.g / g0 : 1, v = (x, max) => { const m = n(x, max); return m == null ? null : Math.round(m * esc * 10) / 10; };
+    const kcal = v(y.kcal, 5000), p = v(y.prot, 400), carb = v(y.carb, 700), grasa = v(y.grasa, 400);
+    const fuente = typeof y.fuente === 'string' && /^https?:\/\/[^\s"'<>]{4,280}$/.test(y.fuente) ? y.fuente : '';
+    if (!fuente || kcal == null || p == null || carb == null || grasa == null || (kcal > 20 && !(p + carb + grasa))) return null; // con kcal y sin macros es que no las encontró
+    // Muy lejos de lo que se ve en la foto es que ha cogido otra unidad (por 100 g, la caja entera): vale la estimación
+    const margen = g0 ? 2.5 : 1.6; // sin el peso no se sabe si va por 100 g: solo vale si se parece
+    if (u.kcal > 20 && (kcal > u.kcal * margen || kcal < u.kcal / margen)) return null;
+    return { marca: u.marca, producto: u.producto, g: esc === 1 && g0 ? g0 : u.g, kcal, p, carb, grasa, fuente, est: y.estimado === true };
+  }).filter(Boolean);
+}
+const dominio = u => String(u).replace(/^https?:\/\/(www\.)?/i, '').split(/[/?#]/)[0];
+// Pone los valores reales en los ingredientes de marca y rehace el total; lo demás se queda como estaba. Sin ellos, vale la estimación.
+async function valoresDeMarca(d, corr, buscados, avisa) {
+  const marca = d.platos.filter(x => x.marca); if (!marca.length) return;
+  const faltan = [], yaBuscado = u => buscados.find(b => b.k === claveProducto(u) && (b.g === u.g || mismoTam(b.g, u.g)));
+  marca.map(unidadDe).forEach(u => {
+    if (recordado(u) || yaBuscado(u)) return;
+    buscados.push({ k: claveProducto(u), g: u.g }); faltan.push(u);
+  });
+  if (faltan.length) {
+    avisa(faltan.map(u => u.producto).join(', '));
+    try { // si falla, vale la primera estimación
+      const hallados = await buscarEnInternet(faltan.slice(0, 10)); guardarProductos(hallados);
+      hallados.forEach(p => { const b = yaBuscado(faltan.find(u => claveProducto(u) === claveProducto(p))); if (b) b.p = (S.productos || []).find(x => claveProducto(x) === claveProducto(p)); });
+    } catch (e) {}
+  }
+  const K = ['kcal', 'prot', 'carb', 'grasa'], suma = k => d.platos.reduce((a, x) => a + x[k], 0);
+  const resto = Object.fromEntries(K.map(k => [k, Math.max(0, d[k] - suma(k))])), usados = [];
+  const diceValores = !!corr && corr.notas.some(n => /cal\b|calor|prote|carbo|grasa|macro|\bllevan?\b/.test(sinAcentos(n)));
+  marca.forEach(x => {
+    const u = unidadDe(x), p = recordado(u) || (yaBuscado(u) || {}).p; if (!p) return;
+    // Corrigiendo: si él habla de lo que lleva y la IA ha cambiado el valor de una unidad, manda lo que ha dicho
+    const dice = diceValores || (!!corr && corr.notas.some(t => [x.kcal, Math.round(x.kcal / x.unidades)].some(v => new RegExp(`\\b${v}\\b`).test(t))));
+    const a = dice && corr.previo.platos.find(y => y.marca && claveProducto(y) === claveProducto(x));
+    if (a && Math.abs(x.kcal / x.unidades - a.kcal / a.unidades) > 0.05 * a.kcal / a.unidades) {
+      const u1 = v => Math.round(v / x.unidades * 10) / 10; // y así se recuerda para la próxima
+      Object.assign(p, { kcal: u1(x.kcal), p: u1(x.prot), carb: u1(x.carb), grasa: u1(x.grasa), fuente: '', est: false, f: hoy() }); guardarLuego(); return;
+    }
+    const por = v => Math.round((+v || 0) * x.unidades);
+    Object.assign(x, { kcal: por(p.kcal), prot: por(p.p), carb: por(p.carb), grasa: por(p.grasa) }, +p.g ? { g: por(p.g) } : {});
+    p.usos = (p.usos || 0) + 1; p.f = hoy(); usados.push(p);
+  });
+  if (!usados.length) return;
+  K.forEach(k => { d[k] = resto[k] + suma(k); });
+  delete d.aviso;
+  const webs = [...new Set(usados.map(p => dominio(p.fuente)).filter(Boolean))].slice(0, 2);
+  if (usados.length === d.platos.length && !usados.some(p => p.est)) d.confianza = 'alta';
+  d.supuestos = [`${usados.some(p => p.est) ? 'Parte estimada; datos' : 'Datos'} de ${webs.join(' y ') || 'lo que corregiste'}`, ...d.supuestos].slice(0, 3);
+  guardarLuego();
+}
+// Lo recordado, para corregirlo o borrarlo
+function verProductos() {
+  const pintar = () => hoja(`<div class="t2 hoja-t">Productos recordados</div><p class="mut sm" style="margin-bottom:10px">Valores de una unidad. No se vuelven a buscar.</p>
+    <div class="card lista" style="padding:2px 14px">${(S.productos || []).map((p, i) => `<button class="it prod" data-prod="${i}"><span class="sp"><span class="t4">${esc(p.producto)}</span><span class="mut xs">${esc(p.marca || '')}${p.fuente ? ` · ${esc(dominio(p.fuente))}` : ''}</span></span><span class="mut xs">${miles(+p.kcal || 0)} kcal</span>${ic('lapiz', 16)}</button>`).join('') || '<div class="it sm mut">Ninguno</div>'}</div>`, null, sh => {
+    $$('[data-prod]', sh).forEach(b => b.onclick = () => editarProducto(+b.dataset.prod, pintar));
+  });
+  pintar();
+}
+function editarProducto(i, volver) {
+  const p = (S.productos || [])[i]; if (!p) return volver();
+  const C = [['kcal', 'Calorías'], ['p', 'Proteína'], ['carb', 'Carbos'], ['grasa', 'Grasa']];
+  hoja(`<div class="t2 hoja-t">${esc(p.producto)}<div class="mut sm" style="font-weight:500">${esc(p.marca || '')}</div></div>
+    <div class="prod-e">${C.map(([k, n]) => `<label><span class="xs mut">${n}</span><input class="campo" data-pr="${k}" type="text" inputmode="decimal" value="${esc(verNum(+p[k] || 0))}" aria-label="${n}"></label>`).join('')}</div>
+    <button class="btn pri" id="prOk" style="margin-top:14px">Guardar</button><button class="btn sec2" id="prNo" style="color:var(--mal)">Olvidar este producto</button>`, null, sh => {
+    $('#prOk', sh).onclick = () => {
+      $$('[data-pr]', sh).forEach(x => { const v = +x.value.replace(',', '.'); if (x.value.trim() && v >= 0 && v <= 5000) p[x.dataset.pr] = v; });
+      p.est = false; guardar(); toast('Guardado'); volver();
+    };
+    $('#prNo', sh).onclick = () => { S.productos.splice(S.productos.indexOf(p), 1); guardar(); toast('Olvidado'); volver(); };
+  });
+}
+
 // Resultado: calorías y macros grandes (se corrigen tocando el número), ingredientes con gramos editables (recalculan en proporción),
 // ración Menos/Normal/Más (×0,75 / ×1 / ×1,25) y, abajo, "corregir a la IA" hablando (corr).
 function pintarAnalisis(res, d, f, despues, elegido, fecha, corr) {
