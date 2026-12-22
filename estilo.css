@@ -771,6 +771,10 @@ nav button.pop svg{animation:pop-tab 220ms var(--e-spring)}
 #fab{position:fixed;right:16px;bottom:calc(var(--tab) + 16px);width:58px;height:58px;border-radius:99px;color:var(--acc);display:grid;place-items:center;z-index:7;border:1.5px solid transparent;background:radial-gradient(circle at 50% 35%,#202024,#0b0b0d 70%) padding-box,conic-gradient(from 210deg,var(--acc),var(--azul),var(--rosa),var(--ambar),var(--acc)) border-box;box-shadow:0 10px 30px -6px rgba(0,0,0,.9),0 0 26px -4px rgba(212,242,74,.45);transition:transform var(--d-2) var(--e-out),opacity var(--d-2),bottom .25s}
 #fab:active{transform:scale(.9)}
 #fab.aparta:not(:focus-visible){transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none}
+#fab.asoma:not(:focus-visible){transform:translateX(calc(100% - 14px));justify-items:start;padding-left:3px}
+body:has(.ej-act) #fab.asoma:not(:focus-visible){transform:translateX(calc(100% - 22px))}
+#fab.asoma svg{width:20px;height:20px}
+#fab.aparta.asoma:not(:focus-visible){transform:translateX(calc(100% + 24px))}
 body:has(.ej-act) #fab{width:48px;height:48px;right:8px} /* entrenando, que no tape el ✓ ni las reps */
 body:has(#encurso) #fab{bottom:calc(var(--tab) + 84px)}
 body:has(.sheet-bg:not(.sale)) #fab,body:has(.dlg-bg) #fab{opacity:0;transform:scale(.6);pointer-events:none}

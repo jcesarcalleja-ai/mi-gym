@@ -77,6 +77,18 @@ function apartarFab() {
   b.classList.toggle('aparta', y > yFab); yFab = y;
 }
 addEventListener('scroll', apartarFab, { passive: true });
+// En reposo, si debajo tiene un control (✓, ✕, «+», Añadir…), se asoma por el borde en vez de pisarlo
+let tAsoma = 0;
+function asomarFab() {
+  const b = document.getElementById('fab'); if (!b || document.hidden) return;
+  const x = b.offsetLeft, y = b.offsetTop, w = b.offsetWidth; if (!w) return; // offset*: el sitio de siempre, sin contar la transición
+  const pisa = $$('#app button:not(.plato-del), #app input, #app select, #app summary').some(e => { const r = e.getBoundingClientRect();
+    return r.width > 0 && r.width < innerWidth * 0.6 && r.right > x + 4 && r.left < x + w && r.bottom > y + 4 && r.top < y + w - 4; });
+  b.classList.toggle('asoma', pisa);
+}
+const asomarLuego = () => { clearTimeout(tAsoma); tAsoma = setTimeout(asomarFab, 180); };
+addEventListener('scroll', asomarLuego, { passive: true }); addEventListener('resize', asomarLuego);
+new MutationObserver(asomarLuego).observe(document.getElementById('app'), { childList: true, subtree: true });
 // Desplazamiento que hace la app sola (no su dedo): el botón no se esconde
 function moverA(y) { scrollTo(0, y); yFab = scrollY; const b = document.getElementById('fab'); if (b) b.classList.remove('aparta'); }
 function fab() {
@@ -85,7 +97,7 @@ function fab() {
   b.id = 'fab'; b.setAttribute('aria-label', 'Preguntar al entrenador IA');
   b.innerHTML = ic('ia', 26);
   b.onclick = () => abrirEntrenador();
-  document.body.appendChild(b);
+  document.body.appendChild(b); asomarLuego();
 }
 // Tarjeta "entreno de hoy" (maqueta A): texto grande a la izquierda y la foto de la primera máquina fundida a la derecha
 function foco(d, idBoton, etiqueta) {
