@@ -44,11 +44,11 @@ function consejoComida(s, o) {
   const h = new Date().getHours(), faltaP = o.prot - s.p, faltaK = o.kcal - s.kcal;
   if (!s.kcal) return '<span class="mut">Hazle una foto a lo que comas y la app saca calorías y macros.</span>';
   const def = o.modo === 'definicion';
-  if (faltaP <= 0 && faltaK <= 0) return def && -faltaK > o.kcal * 0.1 ? `Proteína cumplida, pero <b>te has pasado ${-faltaK} kcal</b>. Lo que queda del día, ligero.`
+  if (faltaP <= 0 && faltaK <= 0) return def && -faltaK > o.kcal * 0.1 ? `Proteína cumplida, pero <b>te has pasado ${miles(-faltaK)} kcal</b>. Lo que queda del día, ligero.`
     : `<b>Objetivo cumplido hoy.</b> ${{ definicion: 'Así se pierde grasa sin perder músculo.', volumen: 'Así se crece.' }[o.modo] || 'Así se gana músculo y se pierde grasa.'}`;
   if (faltaP > 40 && h >= 17) return `Te faltan <b>${faltaP} g de proteína</b>: métele un batido o una lata de atún y algo de pollo en la cena.`;
-  if (faltaP > 0) return `Te faltan <b>${faltaP} g de proteína</b> y <b>${Math.max(0, faltaK)} kcal</b>. ${faltaP >= 24 ? 'Un batido de proteína (24 g) es lo más fácil.' : 'Un skyr o 2 huevos y listo.'}`;
-  return `Proteína cumplida. Te faltan <b>${faltaK} kcal</b> para tu objetivo: ${def ? 'arroz, patata, fruta o avena, sin pasarte' : 'arroz, pasta, avena o frutos secos'}.`;
+  if (faltaP > 0) return `Te faltan <b>${faltaP} g de proteína</b> y <b>${miles(Math.max(0, faltaK))} kcal</b>. ${faltaP >= 24 ? 'Un batido de proteína (24 g) es lo más fácil.' : 'Un skyr o 2 huevos y listo.'}`;
+  return `Proteína cumplida. Te faltan <b>${miles(faltaK)} kcal</b> para tu objetivo: ${def ? 'arroz, patata, fruta o avena, sin pasarte' : 'arroz, pasta, avena o frutos secos'}.`;
 }
 // Clave de IA: solo en este móvil (localStorage), nunca en el código. Llega con el enlace #k=... una vez.
 (function () {
@@ -136,7 +136,7 @@ function validarComida(d) {
   const calc = Math.round(4 * r.prot + 4 * r.carb + 9 * r.grasa), antes = Math.max(r.kcal, suma('kcal')); // la pantalla enseña el mayor de los dos
   if (calc > r.kcal * 1.15) r.kcal = Math.min(calc, MAX.kcal);
   const ahora = Math.max(r.kcal, suma('kcal'));
-  if (ahora > antes) r.aviso = `Subí las calorías a lo que dan los macros (${antes} → ${ahora} kcal).`;
+  if (ahora > antes) r.aviso = `Subí las calorías a lo que dan los macros (${miles(antes)} → ${miles(ahora)} kcal).`;
   if (!r.kcal) throw new Error('La IA no ha sabido calcularlo; añade más detalle');
   return r;
 }
@@ -151,16 +151,20 @@ async function preguntarIA(prompt, imagen, buscar, op = {}) {
     const content = imgs.map(d => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: d } })); content.push({ type: 'text', text: prompt });
     // Salidas estructuradas solo sin búsqueda (la búsqueda trae citas, que no se combinan con el formato JSON).
     const pedir = async (conBusqueda, conEsquema = !!op.esquema && !conBusqueda) => {
-      const body = { model: 'claude-sonnet-5-5', max_tokens: conBusqueda ? 12000 : op.max || 4000, output_config: { effort: op.esfuerzo || 'low' }, messages: [{ role: 'user', content }] };
+      const body = { model: MODELO_CHAT, max_tokens: Math.max(op.max || 0, 16000), output_config: { effort: op.esfuerzo || 'low' }, messages: [{ role: 'user', content }] };
       if (conBusqueda) body.tools = [{ type: 'web_search_20260209', name: 'web_search', max_uses: 8 }];
       if (conEsquema) body.output_config.format = { type: 'json_schema', schema: op.esquema };
-      const r = await conTiempo('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) }, conBusqueda ? 180000 : 150000);
+      const r = await conTiempo(API_CLAUDE, { method: 'POST', headers: cabecerasClaude(k), body: JSON.stringify(body) }, conBusqueda ? 180000 : 150000);
       const j = await r.json(); const err = (j.error && j.error.message) || 'Error de Claude';
       if (!r.ok && conEsquema && /format|schema/i.test(err)) return pedir(conBusqueda, false); // si el esquema no se acepta, sin él (se valida a mano)
       if (!r.ok) throw new Error(err);
       if (j.stop_reason === 'refusal') throw new Error('La IA no ha querido analizar esto');
       if (j.stop_reason === 'max_tokens') throw new Error('Respuesta cortada; prueba otra vez');
       if (j.stop_reason === 'pause_turn') throw new Error('La búsqueda quedó a medias'); // sin "tool/search/web": así no se repite sin búsqueda (otra llamada de pago)
+      if (j.stop_reason === 'schema_enforcement_failed') { // solo puede valer el último texto; si no, una vez más sin esquema
+        const ult = j.content.filter(x => x.type === 'text').pop();
+        try { return extraerJSON(ult && ult.text); } catch (e) { if (conEsquema) return pedir(conBusqueda, false); throw e; }
+      }
       // con búsqueda la respuesta trae varios bloques; el JSON va en el último texto
       const textos = j.content.filter(x => x.type === 'text').map(x => x.text);
       return extraerJSON(textos.slice().reverse().find(t => /\{[\s\S]*\}/.test(t)) || textos.join(''));
@@ -213,15 +217,52 @@ function tileCuerpo(k, grande) {
   const val = k === 'peso' ? pesoActual() : u[k], s = k === 'peso' ? tendenciaPeso().filter(x => x.f > fMenos(hoy(), 56)).map(x => ({ f: x.f, v: x.t })) : serieCuerpo(k);
   const camb = k === 'peso' ? (cambioPeso() ? `<div class="tile-d ${{ ok: 'ok', mal: 'mal', neu: '' }[claseCambioPeso(cambioPeso().kg)]}">${cambioPeso().texto}</div>` : '') : cambioPrueba(k, ud);
   const mini = grande && s.length >= 3 ? gf({ pts: s, alto: 38, mini: true, color, titulo: CORTO[k] }) : '';
-  return `<div class="card tile ${grande ? '' : 'peq'}">${etiquetaWidget(color, icono, grande ? (k === 'tmb' ? 'Metabolismo' : CORTO[k]) : CORTO_PEQ[k] || CORTO[k])}<div class="wn">${kg(val)}${ud === 'nivel' ? '' : `<small>${ud}</small>`}</div>${camb}${mini}</div>`;
+  return `<div class="card tile ${grande ? '' : 'peq'}">${etiquetaWidget(color, icono, grande ? (k === 'tmb' ? 'Metabolismo' : CORTO[k]) : CORTO_PEQ[k] || CORTO[k])}<div class="wn">${k === 'tmb' ? miles(val) : kg(val)}${ud === 'nivel' ? '' : `<small>${ud}</small>`}</div>${camb}${mini}</div>`;
+}
+// Meta de peso: cuánto falta y en cuántas semanas al ritmo actual (una horquilla, nunca una fecha inventada)
+function textoMeta(meta, actual, kgSem) {
+  const falta = meta - actual;
+  if (Math.abs(falta) < 0.3) return 'Ya estás en tu meta';
+  const t = `Faltan ${kg(Math.round(Math.abs(falta) * 10) / 10)} kg`;
+  if (kgSem == null) return `${t} · con más pesajes te digo cuánto tardarás`;
+  if (Math.abs(kgSem) < 0.05 || kgSem * falta < 0) return `${t} · ahora no te estás acercando: sin plazo`;
+  const sem = falta / kgSem;
+  if (sem > 52) return `${t} · más de un año a este ritmo`;
+  const a = Math.max(1, Math.floor(sem * 0.8)), b = Math.max(a + 1, Math.ceil(sem * 1.25));
+  return `${t} · entre ${a} y ${b} semanas a este ritmo`;
+}
+// Media de los pesajes de los últimos 7 días (null si no hay)
+function mediaSemana() { const v = pesosTodos().filter(x => x.f > fMenos(hoy(), 7)).map(x => x.kg); return v.length ? media(v) : null; }
+// Para el entrenador IA: la meta y cuánto falta, con la misma cuenta que se ve en Cuerpo
+function iaMetaPeso() {
+  const m = +(S.perfil || {}).metaPeso; if (!m) return 'sin meta de peso fijada.';
+  const r = ritmoPeso();
+  return `${kg(m)} kg. ${textoMeta(m, mediaSemana() ?? pesoActual(), r && r.kgSem)}.`;
+}
+function filaMeta(actual) {
+  const m = +(S.perfil || {}).metaPeso;
+  if (!m) return `<button class="mini meta-add" id="cuMeta">${ic('diana', 15)}Fijar meta de peso</button>`;
+  const r = ritmoPeso();
+  return `<button class="meta-w" id="cuMeta"><span class="meta-ic">${ic('diana', 18)}</span><span class="sp"><b>Meta ${kg(m)} kg</b><span>${textoMeta(m, actual, r && r.kgSem)}</span></span>${ic('lapiz', 16)}</button>`;
+}
+function apuntarMeta(luego) {
+  const m = +(S.perfil || {}).metaPeso;
+  hoja(`<div class="t2" style="margin-bottom:4px">Meta de peso</div><p class="mut sm" style="margin-bottom:14px">El peso al que quieres llegar.</p>
+    <div class="row"><input class="campo sp" id="mw" type="text" inputmode="decimal" autocomplete="off" value="${m ? kg(m) : ''}" placeholder="${kg(Math.round(pesoActual()))}" aria-label="Peso objetivo en kilos" style="font-size:22px;font-weight:600;text-align:center"><span class="t3">kg</span></div>
+    <button class="btn pri" id="mwok" style="margin-top:14px">Guardar</button>${m ? '<button class="btn sec2" id="mwno">Quitar meta</button>' : ''}`, luego, sh => {
+    const i = $('#mw', sh), no = $('#mwno', sh); setTimeout(() => i.focus(), 250);
+    $('#mwok', sh).onclick = () => { const v = +leerNum(i.value); if (!(v >= 40 && v <= 200)) { toast('Pon un peso válido'); return; }
+      S.perfil = Object.assign(S.perfil || {}, { metaPeso: Math.round(v * 10) / 10 }); guardar(); cerrarHoja(); };
+    if (no) no.onclick = () => { delete S.perfil.metaPeso; guardar(); cerrarHoja(); };
+  });
 }
 function vCuerpo() {
   const o = objetivos(), l = S.cuerpo || [], u = l[l.length - 1], p = perfil();
   let h = cabecera('Composición corporal', 'Cuerpo');
   // 1 · Peso: la cifra del día en grande, su tendencia (verde) y el ritmo
-  const ps = pesosTodos(), c = cambioPeso(), media7 = (() => { const v = ps.filter(x => x.f > fMenos(hoy(), 7)).map(x => x.kg); return v.length ? v.reduce((a, x) => a + x, 0) / v.length : null; })();
+  const ps = pesosTodos(), c = cambioPeso(), media7 = mediaSemana();
   h += `<div class="card peso-w">${etiquetaWidget('var(--ok)', 'cuerpo', 'Peso', `<button class="mini${!ps.length || diasEntre(ps[ps.length - 1].f, hoy()) >= 3 ? ' l' : ''}" id="cuPeso">${ic('mas', 14)}Apuntar</button>`)}${ps.length
-    ? `<div class="wn xl">${kg(ps[ps.length - 1].kg)}<small>kg</small></div><div class="ws row" style="gap:8px;flex-wrap:wrap">${c ? `${chipCambioPeso()}<span>${c.corto}${media7 != null ? ` · media ${kg(Math.round(media7 * 10) / 10)} kg` : ''}</span>` : 'Apúntalo 2-3 veces por semana para ver la tendencia'}</div>${graficaTendencia()}${filaRitmo('margin-top:14px')}`
+    ? `<div class="wn xl">${kg(ps[ps.length - 1].kg)}<small>kg</small></div><div class="ws row" style="gap:8px;flex-wrap:wrap">${c ? `${chipCambioPeso()}<span>${c.corto}${media7 != null ? ` · media ${kg(Math.round(media7 * 10) / 10)} kg` : ''}</span>` : 'Apúntalo 2-3 veces por semana para ver la tendencia'}</div>${graficaTendencia()}${filaRitmo('margin-top:14px')}${filaAjusteKcal()}${filaMeta(media7 != null ? media7 : ps[ps.length - 1].kg)}`
     : gfVacio('cuerpo', 'Apunta tu peso', '2-3 veces por semana y verás tu tendencia. La prueba completa sigue siendo cada 4 semanas.', 120)}</div>`;
   // 2 · Prueba de composición: medidas en rejilla (una cifra y un color cada una) y cuándo toca la siguiente
   const prueba = ancho => u
@@ -236,17 +277,20 @@ function vCuerpo() {
   h += seccionFotos();
   // Objetivo diario: kcal en lima y proteína en azul, como en Inicio y Comida
   h += `<div class="card obj">${etiquetaWidget('var(--txt)', 'diana', 'Tu objetivo diario', `<span class="t-ter xs">${o.plan.nombre}</span>`)}<div class="obj-l"><div><b class="lima">${miles(o.kcal)}</b><span>kcal</span></div><i></i><div><b style="color:var(--prot)">${o.prot}</b><span>g de proteína</span></div></div>
-      <details class="obj-d"><summary>¿De dónde sale?</summary><p class="mut sm"><b class="lima">${o.plan.nombre}</b> (${o.plan.por}): ${o.gasto && o.gasto.real ? `tu gasto real ${o.gasto.v} kcal (con ${o.gasto.n} días de datos)` : `metabolismo basal ${o.tmb.v} kcal (${o.tmb.origen}) × 1,55 por tu actividad`}${o.plan.extra < 0 ? ` − ${-o.plan.extra} kcal para perder grasa` : o.plan.extra > 0 ? ` + ${o.plan.extra} kcal para construir músculo` : ' = lo que gastas: así ganas músculo y pierdes grasa a la vez'}. Proteína: ${kg(o.protKg)} g por kg. ${o.plan.extra < 0 ? 'Mira la tendencia en cada prueba: la grasa debe bajar y el músculo mantenerse. Si bajas más de 1 kg por semana, come algo más.' : o.plan.extra > 0 ? 'Mira la tendencia en cada prueba: el músculo debe subir sin que la grasa se dispare.' : 'Mira la tendencia en cada prueba: la grasa debe bajar y el músculo subir aunque el peso apenas cambie.'}</p></details></div>`;
+      <details class="obj-d"><summary>¿De dónde sale?</summary><p class="mut sm"><b class="lima">${o.plan.nombre}</b> (${o.plan.por}): ${o.gasto && o.gasto.real ? `tu gasto real ${miles(o.gasto.v)} kcal (con ${o.gasto.n} días de datos)` : `metabolismo basal ${miles(o.tmb.v)} kcal (${o.tmb.origen}) × 1,55 por tu actividad`}${o.plan.extra < 0 ? ` − ${-o.plan.extra} kcal para perder grasa` : o.plan.extra > 0 ? ` + ${o.plan.extra} kcal para construir músculo` : ' = lo que gastas: así ganas músculo y pierdes grasa a la vez'}. Proteína: ${kg(o.protKg)} g por kg. ${o.plan.extra < 0 ? 'Mira la tendencia en cada prueba: la grasa debe bajar y el músculo mantenerse. Si bajas más de 1 kg por semana, come algo más.' : o.plan.extra > 0 ? 'Mira la tendencia en cada prueba: el músculo debe subir sin que la grasa se dispare.' : 'Mira la tendencia en cada prueba: la grasa debe bajar y el músculo subir aunque el peso apenas cambie.'}</p></details></div>`;
   if (l.length) h += `<div class="card lista-w">${etiquetaWidget('var(--txt)', 'lista', 'Historial de pruebas', `<span class="t-ter xs">${l.length}</span>`)}<div class="lista hist">${l.slice().reverse().map((x, i) => {
-    const pr = ['peso', 'grasa'].filter(k => x[k] != null && x[k] !== '').map(k => `<b>${kg(x[k])}</b> ${{ peso: 'kg', grasa: '% grasa', musculo: 'kg músculo' }[k]}`).join(' · '), re = ['musculo', 'tmb', 'visceral', 'edadMet', 'agua'].filter(k => x[k] != null && x[k] !== '').map(k => `${{ musculo: 'Músculo', tmb: 'Basal', visceral: 'Visceral', edadMet: 'Edad met.', agua: 'Agua' }[k]} ${kg(x[k])}${k === 'agua' ? '%' : ''}`).join(' · ');
+    const pr = ['peso', 'grasa'].filter(k => x[k] != null && x[k] !== '').map(k => `<b>${kg(x[k])}</b> ${{ peso: 'kg', grasa: '% grasa', musculo: 'kg músculo' }[k]}`).join(' · '), re = ['musculo', 'tmb', 'visceral', 'edadMet', 'agua'].filter(k => x[k] != null && x[k] !== '').map(k => `${{ musculo: 'Músculo', tmb: 'Basal', visceral: 'Visceral', edadMet: 'Edad met.', agua: 'Agua' }[k]} ${k === 'tmb' ? miles(x[k]) : kg(x[k])}${k === 'agua' ? '%' : ''}`).join(' · ');
     return `<div class="it"><span class="mut sm" style="width:52px;flex:none">${fcorta(x.fecha)}</span><div class="sp"><div class="sm">${pr || '—'}</div>${re ? `<div class="t-ter xs" style="margin-top:2px">${re}</div>` : ''}</div><button class="x-suave" data-delp="${l.length - 1 - i}" aria-label="Borrar prueba">${ic('x', 15)}</button></div>`; }).join('')}</div></div>`;
   h += `<div class="card">${etiquetaWidget('var(--txt)', 'ajustes', 'Tus datos')}<div class="row datos" style="gap:8px;align-items:flex-end;margin-top:12px">
-    <label class="sp mut xs">Altura<span class="campo-suf"><input class="campo" id="pa" type="number" inputmode="numeric" value="${p.altura}"><i>cm</i></span></label>
-    <label class="sp mut xs">Edad<span class="campo-suf"><input class="campo" id="pe" type="number" inputmode="numeric" value="${p.edad}"><i>años</i></span></label>
-    <label class="sp mut xs">Prueba cada<span class="campo-suf"><input class="campo" id="pc" type="number" inputmode="numeric" value="${p.cadaSemanas}"><i>sem</i></span></label></div></div>`;
+    <label class="sp mut xs">Altura<span class="campo-suf"><input class="campo" id="pa" type="number" inputmode="numeric" value="${esc(p.altura)}"><i>cm</i></span></label>
+    <label class="sp mut xs">Edad<span class="campo-suf"><input class="campo" id="pe" type="number" inputmode="numeric" value="${esc(p.edad)}"><i>años</i></span></label>
+    <label class="sp mut xs">Prueba cada<span class="campo-suf"><input class="campo" id="pc" type="number" inputmode="numeric" value="${esc(p.cadaSemanas)}"><i>sem</i></span></label></div></div>`;
   $('#app').innerHTML = h;
   $('#nuevaPrueba').onclick = () => nuevaPrueba(vCuerpo);
   $('#cuPeso').onclick = () => apuntarPeso(vCuerpo);
+  const enSitio = () => { const y = scrollY; vCuerpo(); scrollTo(0, y); };
+  cablearAjusteKcal(enSitio);
+  const meta = $('#cuMeta'); if (meta) meta.onclick = () => apuntarMeta(vCuerpo);
   $('#cuCint').onclick = () => apuntarCintura(vCuerpo);
   $$('[data-rg]').forEach(b => b.onclick = () => { rangoPeso = +b.dataset.rg; const y = scrollY; vCuerpo(); scrollTo(0, y); });
   cablearFotos(vCuerpo);

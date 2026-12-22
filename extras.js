@@ -3,33 +3,25 @@
 // Récords personales · calentamiento · objetivo semanal · peso corporal · "voy justo de tiempo" · fotos de progreso
 
 // ---------- Récords personales (por 1RM estimado) ----------
-const e1 = s => (+s.kg || 0) * (1 + (+s.reps || 0) / 30);
+// En las asistidas el número es la ayuda (menos es mejor): para comparar marcas cuenta lo que mueves tú, peso − ayuda.
+// Sin id (p. ej. dentro de un .map) se toma como máquina normal.
+const carga = (s, id) => typeof id === 'string' && ej(id).asistida ? (s.kg === '' || s.kg == null ? 0 : Math.max(1, pesoActual() - s.kg)) : +s.kg || 0;
+const e1 = (s, id) => carga(s, id) * (1 + (+s.reps || 0) / 30);
 function mejorMarca(id, antesDe) {
-  return (S.logs[id] || []).filter(x => !antesDe || x.fecha < antesDe).flatMap(x => x.sets).reduce((a, s) => Math.max(a, e1(s)), 0);
+  return (S.logs[id] || []).filter(x => !antesDe || x.fecha < antesDe).flatMap(x => x.sets).reduce((a, s) => Math.max(a, e1(s, id)), 0);
 }
 // ¿La serie j del item supera todo lo anterior (historial + series ya hechas hoy)?
 function esRecord(it, j, fecha) {
-  const s = it.sets[j]; if (!s || !s.hecho || !+s.kg) return false;
-  const prev = Math.max(mejorMarca(it.ej, fecha), ...it.sets.filter((x, k) => x.hecho && k !== j && k < j).map(e1), 0);
-  return prev > 0 && e1(s) > prev + 0.01;
+  const s = it.sets[j]; if (!s || !s.hecho || !carga(s, it.ej)) return false;
+  const prev = Math.max(mejorMarca(it.ej, fecha), ...it.sets.filter((x, k) => x.hecho && k !== j && k < j).map(x => e1(x, it.ej)), 0);
+  return prev > 0 && e1(s, it.ej) > prev + 0.01;
 }
 function records() {
   return Object.entries(S.logs).map(([id, l]) => {
     let best = null;
-    l.forEach(x => x.sets.forEach(s => { if (!best || e1(s) > e1(best.s)) best = { s, fecha: x.fecha }; }));
+    l.forEach(x => x.sets.forEach(s => { if (!best || e1(s, id) > e1(best.s, id)) best = { s, fecha: x.fecha }; }));
     return best && { id, ...best };
   }).filter(Boolean).sort((a, b) => b.fecha.localeCompare(a.fecha));
-}
-
-// ---------- Calentamiento ----------
-// Para los ejercicios pesados (descanso ≥ 2 min): 50 % × 10 y 70 % × 5 del peso de trabajo. No cuenta como serie.
-function calentamientoHTML(it, i) {
-  if (it.d < 120 || it.sets.some(s => s.hecho)) return '';
-  const base = +it.sets[0].kg; if (!base) return '';
-  const e = ej(it.ej), paso = e.inc || 2.5, red = v => Math.max(paso, Math.round(v / paso) * paso);
-  const series = [[red(base * 0.5), 10], [red(base * 0.7), 5]], hechas = it.cal || [];
-  return `<div class="calent"><div class="row xs" style="gap:6px;margin-bottom:6px"><span class="lima">${ic('llama', 14)}</span><b>Calentamiento</b><span class="t-ter">· no cuenta como serie</span></div>
-    ${series.map(([k, r], c) => `<button class="cal-fila ${hechas[c] ? 'on' : ''}" data-cal="${i}:${c}"><span>${kg(k)} kg × ${r}</span>${porLado(e, k) ? `<span class="t-ter xs">${kg(k / 2)} por lado</span>` : ''}<span class="sp"></span>${ic(hechas[c] ? 'checkC' : 'check', 18)}</button>`).join('')}</div>`;
 }
 
 // ---------- Objetivo semanal ----------
@@ -83,14 +75,37 @@ function pesosTodos() {
   (S.cuerpo || []).forEach(x => { if (x.peso && !l.some(y => y.f === x.fecha)) l.push({ f: x.fecha, kg: x.peso }); });
   return l.sort((a, b) => a.f.localeCompare(b.f));
 }
-function apuntarPeso(luego) {
+// Campo de peso con el último puesto y − / + de 0,1 (manteniendo, más rápido): la hoja y la tarjeta de Inicio.
+function filaPeso(id) {
   const ult = pesosTodos().slice(-1)[0];
+  const paso = (d, nombre) => ult ? `<button class="pw-paso" data-paso-kg="${d}" aria-label="${nombre} 0,1 kilos">${ic(d < 0 ? 'menos' : 'mas', 24)}</button>` : '';
+  return `<div class="pw-fila">${paso(-0.1, 'Quitar')}<label class="pw-campo"><input class="campo" id="${id}" type="text" inputmode="decimal" autocomplete="off" value="${ult ? kg(ult.kg) : ''}" placeholder="82" aria-label="Peso en kilos"><span>kg</span></label>${paso(0.1, 'Sumar')}</div>`;
+}
+// Solo el botón "ok" apunta el peso; "luego" se llama ya guardado
+function cablearPeso(raiz, id, ok, luego) {
+  const i = $('#' + id, raiz), ult = pesosTodos().slice(-1)[0], valor = () => +String(i.value).replace(',', '.');
+  const pintar = () => { const v = valor(); ok.textContent = v > 30 && v < 250 ? `Guardar ${kg(v)} kg` : 'Guardar'; };
+  i.oninput = pintar; pintar();
+  $$('[data-paso-kg]', raiz).forEach(b => {
+    let t = null, seguidos = 0;
+    const mover = () => { i.value = kg(Math.min(249.9, Math.max(30.1, Math.round(((valor() || ult.kg) + +b.dataset.pasoKg) * 10) / 10))); pintar(); };
+    const repetir = () => { if (!b.isConnected) return; mover(); t = setTimeout(repetir, ++seguidos > 8 ? 45 : 120); };
+    b.onpointerdown = () => { seguidos = 0; clearTimeout(t); t = setTimeout(repetir, 400); };
+    b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(t);
+    b.oncontextmenu = e => e.preventDefault();
+    b.onclick = () => { if (!seguidos) mover(); seguidos = 0; };
+  });
+  ok.onclick = () => { const v = valor(); if (!(v > 30 && v < 250)) { toast('Pon un peso válido'); return; }
+    S.pesos = (S.pesos || []).filter(x => x.f !== hoy()).concat({ f: hoy(), kg: v }).slice(-400); guardar(); luego(v); };
+}
+function apuntarPeso(luego) {
+  const ult = pesosTodos().slice(-1)[0], hace = ult && diasEntre(ult.f, hoy());
   hoja(`<div class="t2" style="margin-bottom:4px">Peso de hoy</div><p class="mut sm" style="margin-bottom:14px">Mejor por la mañana, en ayunas y después del baño. Con 2 o 3 veces por semana basta.</p>
-    <div class="row"><input class="campo sp" id="pw" type="text" inputmode="decimal" autocomplete="off" placeholder="${ult ? kg(ult.kg) : '82'}" style="font-size:22px;font-weight:600;text-align:center"><span class="t3">kg</span></div>
+    ${filaPeso('pw')}
+    ${ult ? `<p class="mut xs pw-ult">Último: ${kg(ult.kg)} kg, ${hace <= 0 ? 'hoy' : hace === 1 ? 'ayer' : `hace ${hace} días`}</p>` : ''}
     <button class="btn pri" id="pwok" style="margin-top:14px">Guardar</button>`, luego, sh => {
-    const i = $('#pw', sh); setTimeout(() => i.focus(), 250);
-    $('#pwok', sh).onclick = () => { const v = +String(i.value).replace(',', '.'); if (!(v > 30 && v < 250)) { toast('Pon un peso válido'); return; }
-      S.pesos = (S.pesos || []).filter(x => x.f !== hoy()).concat({ f: hoy(), kg: v }).slice(-400); guardar(); cerrarHoja(); toast(`Peso apuntado: ${kg(v)} kg`); };
+    if (!ult) setTimeout(() => $('#pw', sh).focus(), 250); // sin peso anterior hay que escribirlo
+    cablearPeso(sh, 'pw', $('#pwok', sh), v => { cerrarHoja(); toast(`Peso apuntado: ${kg(v)} kg`); });
   });
 }
 
@@ -120,7 +135,7 @@ function justoDeTiempo() {
     const prop = recortar(clone(base), obj, !enCurso);
     hoja(`<div class="t2" style="margin-bottom:4px">Voy justo de tiempo</div><p class="mut sm" style="margin-bottom:12px">${enCurso ? '¿Cuánto tiempo te queda?' : '¿Cuánto tiempo tienes hoy?'} Quito primero series de los accesorios; lo pesado se queda.</p>
       <div class="tabs">${[30, 40, 45, 50].map(m => `<button class="${m === obj ? 'on' : ''}" data-min="${m}">${m} min</button>`).join('')}</div>
-      <div class="card" style="padding:4px 14px">${prop.map(x => `<div class="it"><span class="sp sm">${esc(ej(x.ej).nombre)}</span><span class="mut xs">${x.sets ? x.sets.length : x.s} series</span></div>`).join('')}</div>
+      <div class="card" style="padding:4px 14px">${prop.map(x => `<div class="it"><span class="sp sm">${esc(ej(x.ej).nombre)}</span><span class="mut xs">${esc(x.sets ? x.sets.length : x.s)} series</span></div>`).join('')}</div>
       <div class="mut xs" style="margin-top:8px">Unos ${minutosItems(prop, !enCurso)} min${enCurso ? ' para lo que te queda' : ' con calentamiento'} · solo para hoy, tu plan no cambia.</div>
       <button class="btn pri" id="jtok" style="margin-top:14px">${enCurso ? 'Aplicar al entreno' : 'Empezar así'}</button>`, null, sh => {
       $$('[data-min]', sh).forEach(b => b.onclick = () => pintar(+b.dataset.min));
@@ -152,14 +167,27 @@ function seccionFotos() {
   const fs = fechasFotos();
   return `<div class="card fp-w" id="fpLista">${etiquetaWidget('var(--txt)', 'camara', 'Fotos de progreso', `<button class="mini${fs.length ? '' : ' toca'}" id="fpAdd">${ic('camara', 14)}Añadir</button>`)}
     ${fs.length ? `<div class="fp-lista">${fs.slice(0, 6).map(f => { const n = (S.fotosProgreso || []).filter(y => y.f === f).length;
-        return `<button class="fp-dia" data-fpver="${f}" aria-label="Ver las fotos del ${fcorta(f)}"><span class="fp-ic">${ic('camara', 16)}</span><span class="sp"><b>${fcorta(f)}</b><small>${n} ${n === 1 ? 'foto' : 'fotos'} · ocultas</small></span>${ic('der', 14)}</button>`; }).join('')}</div>
+        return `<button class="fp-dia" data-fpver="${esc(f)}" aria-label="Ver las fotos del ${fcorta(f)}"><span class="fp-ic">${ic('camara', 16)}</span><span class="sp"><b>${fcorta(f)}</b><small>${n} ${n === 1 ? 'foto' : 'fotos'} · ocultas</small></span>${ic('der', 14)}</button>`; }).join('')}</div>
       ${fs.length > 1 ? `<button class="btn" id="fpComp" style="margin-top:12px">${ic('galeria', 18)}Comparar antes y después</button>` : ''}`
       : `<div class="fp-fila fp-vacia">${TIPOS_FOTO.map(([, n]) => `<span>${ic('camara', 18)}${n}</span>`).join('')}</div><div class="ws" style="margin-top:10px">Una vez al mes: Inicio te avisa cuando toque. Se quedan solo en tu móvil.</div>`}</div>`;
 }
-async function cargarMiniaturas(raiz) { for (const im of $$('img[data-fpid]', raiz || document)) { try { const v = await idb.get(im.dataset.fpid); if (v) im.src = v; } catch (e) {} } }
+// La copia de Drive no lleva las imágenes: tras restaurar en otro móvil, la que no está se dice en su sitio
+async function cargarMiniaturas(raiz) {
+  for (const im of $$('img[data-fpid]', raiz || document)) {
+    let v; try { v = await idb.get(im.dataset.fpid); } catch (e) { continue; }
+    if (v) im.src = v; else if (im.isConnected) { // en el comparador, cada texto en su mitad: el tirador va en el centro
+      const sitio = im.classList.contains('a') ? 'padding-right:50%' : im.classList.contains('d') ? 'padding-left:50%' : 'min-height:160px';
+      im.outerHTML = `<div class="${im.className} fpc-falta" style="${sitio}"><span>${ic('camara', 22)}La foto no está<br>en este móvil</span></div>`;
+    }
+  }
+}
 function cablearFotos(luego) {
   const a = $('#fpAdd'); if (a) a.onclick = () => anadirFotos(luego);
   $$('[data-fpver]').forEach(b => b.onclick = () => verFotos(b.dataset.fpver));
+  $$('[data-fpver]').forEach(async b => {
+    const l = (S.fotosProgreso || []).filter(y => y.f === b.dataset.fpver), v = await Promise.all(l.map(x => idb.get(x.id).catch(() => 1))), n = v.filter(x => !x).length;
+    if (n) $('small', b).textContent = n === l.length ? 'Sin imagen en este móvil' : `${l.length} fotos · ${n} sin imagen`;
+  });
   const c = $('#fpComp'); if (c) c.onclick = () => compararFotos();
   cargarMiniaturas();
 }
@@ -184,7 +212,7 @@ function anadirFotos(luego, abrir) {
 function verFotos(f) {
   hoja(`<div class="t2" style="margin-bottom:12px">${fcorta(f)}</div>
     ${TIPOS_FOTO.map(([t, n]) => { const x = (S.fotosProgreso || []).find(y => y.f === f && y.t === t); if (!x) return '';
-      return `<div class="xs mut" style="margin:10px 0 6px">${n}</div><div class="fp-comp"><img data-fpid="${x.id}" alt="${n}, ${fcorta(f)}"></div>`; }).join('')}
+      return `<div class="xs mut" style="margin:10px 0 6px">${n}</div><div class="fp-comp"><img data-fpid="${esc(x.id)}" alt="${n}, ${fcorta(f)}"></div>`; }).join('')}
     <button class="btn sec2" id="fpBorra" style="margin-top:14px;color:var(--mal)">Borrar las fotos de este día</button>`, () => render(), sh => {
     cargarMiniaturas(sh);
     $('#fpBorra', sh).onclick = async () => { if (!await confirmar('¿Borrar estas fotos?')) return; for (const x of (S.fotosProgreso || []).filter(y => y.f === f)) await idb.del(x.id).catch(() => {}); S.fotosProgreso = S.fotosProgreso.filter(y => y.f !== f); guardar(); cerrarHoja(); };
@@ -207,8 +235,8 @@ function compararFotos() {
   // Postura: la primera que tienen las dos fechas (si no, la primera que tenga alguna)
   const posturaDe = () => (TIPOS_FOTO.find(([t]) => foto(antes, t) && foto(despues, t)) || TIPOS_FOTO.find(([t]) => foto(antes, t) || foto(despues, t)) || TIPOS_FOTO[0])[0];
   let t = posturaDe();
-  const opciones = sel => fs.map(f => `<option value="${f}"${f === sel ? ' selected' : ''}>${DIAS[fdate(f).getDay()].slice(0, 3)} ${fcorta(f)}</option>`).join('');
-  const lado = (f, cls) => { const x = foto(f, t); return x ? `<img class="fpc-img ${cls}" data-fpid="${x.id}" alt="${cls === 'a' ? 'Antes' : 'Después'}: ${fbonita(f)}" draggable="false">`
+  const opciones = sel => fs.map(f => `<option value="${esc(f)}"${f === sel ? ' selected' : ''}>${DIAS[fdate(f).getDay()].slice(0, 3)} ${fcorta(f)}</option>`).join('');
+  const lado = (f, cls) => { const x = foto(f, t); return x ? `<img class="fpc-img ${cls}" data-fpid="${esc(x.id)}" alt="${cls === 'a' ? 'Antes' : 'Después'}: ${fbonita(f)}" draggable="false">`
     : `<div class="fpc-img ${cls} fpc-falta"><span>${ic('camara', 22)}Sin foto de ${TIPOS_FOTO.find(z => z[0] === t)[1].toLowerCase()}<br>el ${fcorta(f)}</span></div>`; };
   const resumen = () => { const d = Math.round((fdate(despues) - fdate(antes)) / 864e5), pa = pesoDelDia(antes), pd = pesoDelDia(despues), dk = pa != null && pd != null ? Math.round((pd - pa) * 10) / 10 : null;
     return `${Math.abs(d)} ${Math.abs(d) === 1 ? 'día' : 'días'} entre las dos${dk != null ? ` · ${dk === 0 ? 'mismo peso' : `${dk > 0 ? '+' : '−'}${kg(Math.abs(dk))} kg`}` : ''}`; };
@@ -252,39 +280,115 @@ function compararFotos() {
 // ---------- Copia de seguridad única en Google Drive ----------
 // Un script de Apps Script en la cuenta del usuario guarda SIEMPRE el mismo archivo. La URL y la clave
 // solo viven en este móvil (llegan una vez con el enlace #copia=...), nunca en el código público.
+// Como se pisa siempre, antes de subir se mira que no se pierda nada: la primera vez tras conectar se lee la copia; luego se
+// compara con lo último subido. Si este móvil tiene de menos, no se sube nada hasta que él decida (decidirCopia).
+const lsCopia = k => { try { return localStorage.getItem('migym.copia.' + k); } catch (e) { return null; } };
+const ponerCopia = (k, v) => { try { if (v == null) localStorage.removeItem('migym.copia.' + k); else localStorage.setItem('migym.copia.' + k, v); } catch (e) {} };
+const jsonCopia = k => { try { return JSON.parse(lsCopia(k)); } catch (e) { return null; } };
+function conectarCopia(conf) { localStorage.setItem('migym.copia', conf); ['ultima', 'ref', 'frena', 'pendiente'].forEach(k => ponerCopia(k, null)); }
 function activarCopiaDesdeEnlace() {
   const m = location.hash.match(/[#&]copia=([^&]+)/);
-  if (m) { try { localStorage.setItem('migym.copia', decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) {} history.replaceState(null, '', location.pathname + location.search); setTimeout(() => { toast('Copia en Drive activada'); hacerCopia(true); if (tab === 'ajustes') render(); }, 800); }
+  if (m) { try { conectarCopia(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) {} history.replaceState(null, '', location.pathname + location.search); setTimeout(() => { toast('Copia en Drive activada'); hacerCopia(true).then(() => { if (tab === 'ajustes') render(); }); }, 800); }
 }
 activarCopiaDesdeEnlace(); window.addEventListener('hashchange', activarCopiaDesdeEnlace);
 const confCopia = () => { try { return JSON.parse(localStorage.getItem('migym.copia') || 'null'); } catch (e) { return null; } };
-const ultimaCopia = () => { try { return +localStorage.getItem('migym.copia.ultima') || 0; } catch (e) { return 0; } };
-async function hacerCopia(avisar) {
-  const c = confCopia(); if (!c) return false;
-  try {
-    await fetch(c.u, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ clave: c.k, datos: JSON.stringify(S) }) });
-    localStorage.setItem('migym.copia.ultima', String(Date.now()));
-    if (avisar) toast('Copia guardada en tu Drive');
-    return true;
-  } catch (e) { if (avisar) toast('Sin conexión: la copia se hará luego'); return false; }
+const ultimaCopia = () => +lsCopia('ultima') || 0;
+// Lo que no se puede perder, contado: días entrenados, comidas y pesajes
+function cuentaDatos(d) {
+  const dias = new Set(Object.values(d.logs || {}).flat().map(x => x.fecha).concat(Object.keys(d.dias || {}).filter(f => d.dias[f].estado === 'fui')));
+  return { e: dias.size, c: Object.values(d.comidas || {}).reduce((a, l) => a + (l || []).length, 0), p: (d.pesos || []).length };
 }
-// Una vez al día como mínimo, al abrir la app
-setTimeout(() => { if (confCopia() && Date.now() - ultimaCopia() > 20 * 3600e3) hacerCopia(false); }, 4000);
+const textoCuenta = n => `${n.e} ${n.e === 1 ? 'entreno' : 'entrenos'} · ${n.c} ${n.c === 1 ? 'comida' : 'comidas'} · ${n.p} ${n.p === 1 ? 'pesaje' : 'pesajes'}`;
+// ¿Subir «ahora» perdería datos de «antes»? Sin nada subido desde que se conectó, cualquier cosa de menos cuenta; después solo
+// una caída gorda (más de 3 y del 10 %, o quedarse a cero): borrar un par de cosas a propósito sí se sube.
+const perderia = (antes, ahora, estricto) => ['e', 'c', 'p'].some(k => { const f = antes[k] - ahora[k]; return estricto ? f > 0 : f > Math.max(3, antes[k] * 0.1) || (antes[k] > 1 && !ahora[k]); });
+// La copia que hay en Drive: null si aún no hay ninguna; lanza si no se puede leer
+async function leerCopia(c) {
+  const r = await fetch(`${c.u}?clave=${encodeURIComponent(c.k)}`, { cache: 'no-store', signal: AbortSignal.timeout(60000) });
+  if (!r.ok) throw new Error('el servidor no responde');
+  const d = JSON.parse(await r.text()); // con la clave mal contesta «no», que aquí falla
+  return d && d.rutina ? d : null;
+}
+// Solo vale si el servidor lo confirma («ok …»). Si la respuesta no se puede leer (CORS, red que se corta a medias),
+// se lee la copia y se mira si es la enviada.
+async function enviarCopia(c, datos) {
+  try {
+    const r = await fetch(c.u, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ clave: c.k, datos }), signal: AbortSignal.timeout(90000) });
+    return r.ok && /^ok\b/.test(await r.text());
+  } catch (e) {
+    try { const d = await leerCopia(c); return !!d && JSON.stringify(d) === datos; } catch (x) { return false; }
+  }
+}
+async function subirCopia(avisar, d) {
+  const c = confCopia(); if (!c) return false;
+  const no = m => { if (avisar) toast(m); return false; };
+  ponerCopia('pendiente', 1);
+  if (jsonCopia('frena')) { if (avisar) decidirCopia(); return false; }
+  if (!navigator.onLine) return no('Sin conexión: la copia se hará luego');
+  let antes = jsonCopia('ref');
+  if (!antes) { try { const x = await leerCopia(c); antes = x && cuentaDatos(x); } catch (e) { return no('No se pudo leer la copia de Drive: no subo nada'); } }
+  const datos = JSON.stringify(d), ahora = cuentaDatos(d);
+  if (antes && perderia(antes, ahora, !ultimaCopia())) {
+    ponerCopia('frena', JSON.stringify(antes));
+    if (avisar) decidirCopia(); else toast('Falta decidir la copia: en Drive hay más que aquí');
+    return false;
+  }
+  if (!await enviarCopia(c, datos)) return no('No se pudo guardar la copia: lo reintento luego');
+  ponerCopia('ultima', Date.now()); ponerCopia('ref', JSON.stringify(ahora)); ponerCopia('pendiente', null);
+  if (avisar) toast('Copia guardada en tu Drive');
+  return true;
+}
+// Una subida detrás de otra: la última lleva siempre lo último
+let colaCopia = Promise.resolve(), copiando = 0, intentoCopia = 0;
+function hacerCopia(avisar) {
+  copiando++;
+  const p = colaCopia.then(() => { intentoCopia = Date.now(); return subirCopia(avisar, S); }).finally(() => copiando--);
+  colaCopia = p.catch(() => {});
+  return p;
+}
+// Lo pendiente se reintenta al volver la conexión o la app, nunca con temporizadores
+function reintentarCopia(yaMismo) {
+  if (copiando || !lsCopia('pendiente') || lsCopia('frena') || !navigator.onLine || (!yaMismo && Date.now() - intentoCopia < 60000)) return;
+  hacerCopia(false);
+}
+addEventListener('online', () => reintentarCopia(true));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reintentarCopia(); });
+// Al abrir la app: lo pendiente y, como mínimo, una vez al día
+setTimeout(() => { if (confCopia() && (lsCopia('pendiente') || Date.now() - ultimaCopia() > 20 * 3600e3)) hacerCopia(false); }, 4000);
 async function restaurarCopia() {
   const c = confCopia(); if (!c) return;
   try {
-    const r = await fetch(`${c.u}?clave=${encodeURIComponent(c.k)}`); const d = await r.json();
-    if (!d || !d.rutina) { toast('No hay copia en Drive todavía'); return; }
-    if (!await confirmar('¿Restaurar la copia de Drive?', 'Sustituye los datos de este móvil por los de tu copia.', 'Restaurar')) return;
-    S = migrar(d); guardar(); render(); toast('Copia restaurada');
-  } catch (e) { toast('No se pudo leer la copia: ' + e.message); }
+    const d = await leerCopia(c);
+    if (!d) { toast('No hay copia en Drive todavía'); return; }
+    if (!await confirmar('¿Restaurar la copia de Drive?', 'Sustituye los datos de este móvil por los de tu copia. Las fotos de progreso no van en ella.', 'Restaurar')) return;
+    S = migrar(d); guardar(); ponerCopia('frena', null); ponerCopia('ref', JSON.stringify(cuentaDatos(S)));
+    if ($('#cpTraer')) cerrarHoja();
+    render(); toast('Copia restaurada'); hacerCopia(false).then(() => render());
+  } catch (e) { toast('No se pudo leer la copia: ' + errorEs(e.message)); }
+}
+// La copia parada: él elige. Cerrar la hoja no sube ni cambia nada.
+function decidirCopia() {
+  const enDrive = jsonCopia('frena'); if (!enDrive) return;
+  const fila = (t, n) => `<div class="it"><span class="sp sm">${t}</span><span class="mut xs">${textoCuenta(n)}</span></div>`;
+  hoja(`<div class="t2" style="margin-bottom:4px">En Drive hay más que aquí</div><p class="mut sm" style="margin-bottom:12px">No he subido nada, para no pisar tu copia. ¿Qué hago?</p>
+    <div class="card" style="padding:4px 14px">${fila('En Drive', enDrive)}${fila('En este móvil', cuentaDatos(S))}</div>
+    <button class="btn pri" id="cpTraer" style="margin-top:14px">Traer la copia a este móvil</button>
+    <button class="btn sec2" id="cpPisar" style="color:var(--mal)">Subir lo de este móvil</button>`, () => render(), sh => {
+    $('#cpTraer', sh).onclick = restaurarCopia;
+    $('#cpPisar', sh).onclick = async () => {
+      if (!await confirmar('¿Pisar la copia de Drive?', 'La copia se queda solo con lo que hay en este móvil.', 'Subir')) return;
+      ponerCopia('frena', null); ponerCopia('ref', JSON.stringify(cuentaDatos(S))); cerrarHoja(); hacerCopia(true).then(() => render());
+    };
+  });
 }
 function seccionCopia() {
-  const c = confCopia(), u = ultimaCopia();
+  const c = confCopia(), u = ultimaCopia(), parada = lsCopia('frena');
   const cuando = !u ? 'Aún ninguna' : (() => { const d = new Date(u), h = d.toTimeString().slice(0, 5); return fstr(d) === hoy() ? `Hoy a las ${h}` : `${fcorta(fstr(d))} a las ${h}`; })();
+  const estado = parada ? 'Parada: en Drive hay más que en este móvil.' : lsCopia('pendiente') ? 'Falta subir lo último: lo reintento solo.' : 'Se guarda sola al terminar cada entreno, siempre en el mismo archivo.';
   return `<div class="sec"><span class="t2">Copia en Google Drive</span></div><div class="card">${c
-    ? `<div class="row"><span style="color:var(--ok)">${ic('checkC', 20)}</span><div class="sp"><div class="t3">Activada</div><div class="mut xs">Última copia: ${cuando}. Se guarda sola al terminar cada entreno, siempre en el mismo archivo.</div></div></div>
-      <div class="row" style="margin-top:12px;gap:8px"><button class="btn sp" id="cpAhora">Hacer copia ahora</button><button class="btn sp" id="cpRest" style="margin:0">Restaurar</button></div>`
+    ? `<div class="row"><span style="color:var(${parada ? '--ambar' : '--ok'})">${ic(parada ? 'aviso' : 'checkC', 20)}</span><div class="sp"><div class="t3">${parada ? 'Sin subir' : 'Activada'}</div><div class="mut xs">Última copia: ${cuando}. ${estado}</div></div></div>
+      <div class="mut xs" style="margin-top:8px">Las fotos de progreso no van en la copia: solo están en este móvil.</div>
+      <div class="row" style="margin-top:12px;gap:8px"><button class="btn sp" id="cpAhora">${parada ? 'Decidir' : 'Hacer copia ahora'}</button><button class="btn sp" id="cpRest" style="margin:0">Restaurar</button></div>`
     : `<div class="t3">Sin activar</div><div class="mut xs" style="margin:4px 0 12px">Pega aquí el código de activación que te pasó Claude (mantén pulsado el código en el chat → Copiar).</div>
       <button class="btn pri" id="cpPegar">${ic('mas', 18)}Pegar código</button>
       <div class="row" style="margin-top:10px;gap:8px"><input class="campo sp" id="cpCod" placeholder="o pégalo aquí a mano" autocomplete="off"><button class="mini l" id="cpOk" style="height:48px">Activar</button></div>`}</div>`;
@@ -297,7 +401,7 @@ function activarCodigo(txt) {
     const conf = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((m[1].length + 3) % 4)));
     if (conf.g) localStorage.setItem('migym.voz', conf.g); // el código también puede traer la clave de voz (Gemini)
     if (!conf.u || !conf.k) { if (conf.g) { toast('Voz activada'); render(); return true; } throw 0; }
-    localStorage.setItem('migym.copia', JSON.stringify(conf)); toast('Copia en Drive activada'); hacerCopia(true).then(() => render()); return true;
+    conectarCopia(JSON.stringify(conf)); toast('Copia en Drive activada'); hacerCopia(true).then(() => render()); return true;
   } catch (e) { toast('Ese código no parece correcto'); return false; }
 }
 function cablearCopia() {
@@ -336,29 +440,30 @@ function pendientesHoy() {
   if (h >= 12 && !tiene('desayuno')) add('desayuno', 'sol', 'Apuntar el desayuno', 'Aún no lo has registrado hoy', () => anadirComida(render, 'desayuno'));
   if (h >= 17 && !tiene('comida')) add('comida', 'comida', 'Apuntar la comida', 'Aún no la has registrado hoy', () => anadirComida(render, 'comida'));
   if (h >= 23 && !tiene('cena')) add('cena', 'luna', 'Apuntar la cena', 'Aún no la has registrado hoy', () => anadirComida(render, 'cena'));
-  if (confCopia() && Date.now() - ultimaCopia() > 3 * 864e5) add('copia', 'aviso', 'Copia de seguridad', 'Hace más de 3 días de la última copia en Drive', async () => { await hacerCopia(true); render(); });
+  const parada = confCopia() && lsCopia('frena');
+  if (parada || (confCopia() && Date.now() - ultimaCopia() > 3 * 864e5)) add('copia', 'aviso', 'Copia de seguridad', parada ? 'En Drive hay más que aquí: decide qué hacer' : 'Hace más de 3 días de la última copia en Drive', async () => { await hacerCopia(true); render(); });
   return l;
 }
 // Una fila: lo suyo lleva el círculo para tacharlo (y el texto abre su guía, si tiene); los avisos, su icono
 function filaPendiente(p, enHoja) {
   const txt = `<b>${esc(p.txt)}</b><span>${esc(p.sub)}</span>`;
-  if (!p.propio) return `<button class="pend-it" data-pend="${p.id}"><span class="pend-ic">${ic(p.icono, 17)}</span><span class="sp">${txt}</span></button>`;
+  if (!p.propio) return `<button class="pend-it" data-pend="${esc(p.id)}"><span class="pend-ic">${ic(p.icono, 17)}</span><span class="sp">${txt}</span></button>`;
   const toca = !enHoja || p.accion !== hojaPendientes;
-  return `<div class="pend-it pend-u" data-pendu="${p.propio}"><button class="pend-c" data-pendok="${p.propio}" aria-label="Marcar como hecho: ${esc(p.txt)}"><i>${ic('check', 13)}</i></button>
-    ${toca ? `<button class="sp pend-t" data-pend="${p.id}">${txt}</button>` : `<span class="sp pend-t">${txt}</span>`}</div>`;
+  return `<div class="pend-it pend-u" data-pendu="${esc(p.propio)}"><button class="pend-c" data-pendok="${esc(p.propio)}" aria-label="Marcar como hecho: ${esc(p.txt)}"><i>${ic('check', 13)}</i></button>
+    ${toca ? `<button class="sp pend-t" data-pend="${esc(p.id)}">${txt}</button>` : `<span class="sp pend-t">${txt}</span>`}</div>`;
 }
 // Widget de Inicio: los 2 primeros a la vista; la cabecera abre la hoja con todos. Sin nada, "Todo al día" y Añadir.
-function tarjetaPendientes() {
-  const l = pendientesHoy();
+function tarjetaPendientes(arriba) {
+  const l = pendientesHoy(), v = l.filter(p => p.id !== arriba).slice(0, 2);
   return `<section class="card ini-w peq ini-pend${l.length ? '' : ' vacia'}"><div class="ini-et"><button class="ini-ver" id="pendTodo" aria-label="Ver todo lo pendiente">Pendiente${l.length ? `<span class="pend-n">${l.length}</span>` : ''}${ic('der', 14)}</button></div>
-    ${l.length ? l.slice(0, 2).map(p => filaPendiente(p)).join('') + (l.length > 2 ? `<button class="pend-mas" id="pendMas">Ver ${l.length - 2} más</button>` : l.length === 1 ? `<span class="pend-ok">${ic('checkC', 14)}Lo demás, al día</span>` : '')
+    ${l.length ? v.map(p => filaPendiente(p)).join('') + (l.length > 2 ? `<button class="pend-mas" id="pendMas">Ver ${l.length - v.length} más</button>` : l.length === 1 ? `<span class="pend-ok">${ic('checkC', 14)}Lo demás, al día</span>` : '')
       : `<span class="pend-ok">${ic('checkC', 14)}Todo al día</span><button class="pend-mas" id="pendAdd">${ic('mas', 14)}Apuntar algo</button>`}</section>`;
 }
 // escribir: abre directamente el campo para apuntar uno a mano
 function hojaPendientes(escribir) {
   const l = pendientesHoy(), auto = l.filter(p => !p.propio).length;
   hoja(`<div class="t2 hoja-t">Pendiente</div>
-    ${l.length ? `<div class="pend-l">${l.map(p => `<div class="pend-h">${filaPendiente(p, true)}${p.propio ? '' : `<button class="icono" data-pendx="${p.id}" aria-label="Hoy no: ${esc(p.txt)}" title="Ocultar hoy">${ic('x', 14)}</button>`}</div>`).join('')}</div>`
+    ${l.length ? `<div class="pend-l">${l.map(p => `<div class="pend-h">${filaPendiente(p, true)}${p.propio ? '' : `<button class="icono" data-pendx="${esc(p.id)}" aria-label="Hoy no: ${esc(p.txt)}" title="Ocultar hoy">${ic('x', 14)}</button>`}</div>`).join('')}</div>`
       : `<div class="pend-vacio"><span>${ic('checkC', 22)}</span><div class="t3">Todo al día</div><div class="mut sm">Apunta lo que no quieras olvidar o pídeselo a tu entrenador.</div></div>`}
     <div class="pend-nuevo" id="pendNuevo"${escribir ? '' : ' hidden'}><input class="campo sp" id="pendTxt" maxlength="${MAX_PEND_TXT}" autocomplete="off" enterkeyhint="done" placeholder="¿Qué tienes que hacer?" aria-label="Nuevo pendiente"><button class="mini l" id="pendOk">Añadir</button></div>
     <button class="btn" id="pendAbrir"${escribir ? ' hidden' : ''}>${ic('mas', 18)}Añadir</button>

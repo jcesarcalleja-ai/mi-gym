@@ -1,8 +1,8 @@
-const SELLO = '20261221154542'; // publicar.sh cambia esta línea en cada publicación: Safari solo instala el service worker nuevo si cambia ESTE archivo (no mira version.js)
+const SELLO = '20261222010210'; // publicar.sh cambia esta línea en cada publicación: Safari solo instala el service worker nuevo si cambia ESTE archivo (no mira version.js)
 // Caché ligada a BUILD (version.js, que publicar.sh sella en cada publicación): cada versión precarga todos sus
-// archivos en una caché nueva y borra la vieja. Así los estáticos salen de la caché al momento (rápido aunque en el
-// gym no haya cobertura) y siempre son de la misma versión. Solo la página (index.html) va a la red primero, con
-// un tiempo máximo corto; version.txt siempre a la red (es lo que avisa de que hay versión nueva).
+// archivos en una caché nueva y borra la vieja. Así todo, también la página, sale de la caché al momento (aunque en el
+// gym no haya cobertura) y siempre es de la misma versión. Solo version.txt va a la red: es lo que avisa de que hay
+// versión nueva (entonces app.js pide este service worker otra vez y recarga).
 importScripts('version.js');
 const CV = 'migym-' + BUILD;
 // splash/*.png no se precargan: iOS las lee al añadir la app a la pantalla de inicio, no desde aquí
@@ -15,12 +15,8 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('version.txt')) return;
   const guarda = res => { if (res.ok) { const cp = res.clone(); caches.open(CV).then(c => c.put(r, cp)); } return res; };
   const deCache = () => caches.open(CV).then(c => c.match(r, { ignoreSearch: true }));
-  if (r.mode === 'navigate' || /\/(index\.html)?$/.test(u.pathname)) {
-    const red = fetch(r, { cache: 'no-store' }).then(guarda); red.catch(() => {});
-    const tarde = new Promise(ok => setTimeout(ok, 2500)).then(() => deCache().then(c => c || red));
-    e.respondWith(Promise.race([red, tarde]).catch(() => deCache().then(c => c || caches.match('index.html', { cacheName: CV }))));
-    return;
-  }
+  // La página nunca se guarda suelta: una nueva de la red en la caché vieja mezclaría dos versiones
+  if (r.mode === 'navigate') { e.respondWith(deCache().then(c => c || fetch(r, { cache: 'no-store' }).catch(() => caches.match('index.html', { cacheName: CV })))); return; }
   e.respondWith(deCache().then(c => c || fetch(r).then(guarda)));
 });
 // Aviso de fin de descanso (avisos.js): el push llega sin contenido desde el Apps Script; el texto lo dejó la app en

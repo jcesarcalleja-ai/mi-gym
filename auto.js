@@ -8,7 +8,7 @@
 // 3. EL DOMINGO desde las 18:00 (o el primer arranque después): resumen de la semana con cifras locales y texto de la IA.
 // Sin clave de Claude no se llama a nada: la regla de pesoSiguiente() y las cifras locales siguen funcionando igual.
 
-const MODELO_RAPIDO = 'claude-haiku-5-5'; // en directo: tiene que llegar en 2-4 s
+const MODELO_RAPIDO = 'claude-haiku-5-5'; // en directo: tiene que llegar en 2-4 s (sin pensamiento: cuenta en max_tokens y tarda)
 const claveClaude = () => { const k = claveIA(); return k.startsWith('sk-ant-') ? k : ''; };
 const sinRed = () => navigator.onLine === false;
 // Petición sin streaming con su propio tiempo máximo y su propia cancelación (el botón Parar del chat no la corta)
@@ -21,6 +21,7 @@ async function pedirClaude(body, ms, senal) {
     if (!r.ok) throw await errorHTTP(r);
     const j = await r.json();
     if (j.stop_reason === 'refusal') throw Object.assign(new Error('La IA no ha querido responder'), { status: 400 });
+    if (j.stop_reason === 'max_tokens') throw Object.assign(new Error('Respuesta cortada'), { status: 400 }); // a medias no se aplica; cuenta como intento
     return (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
   } finally { clearTimeout(t); }
 }
@@ -41,7 +42,8 @@ function anotarEntreno(ini, etiqueta, txt, cambios) {
   m.txt = (m.txt ? m.txt + '\n\n' : '') + `**${etiqueta}** ${txt}`;
   const hechos = [];
   cambios.forEach(c => {
-    const fn = aplicarReversible(c), ci = m.cambios.push(c) - 1; m.aplicados.push(ci);
+    let fn; try { fn = aplicarReversible(c); } catch (e) { return; }
+    const ci = m.cambios.push(c) - 1; m.aplicados.push(ci);
     const hecho = { f: hoy(), t: planoCambio(c) + (c.tipo.startsWith('ahora_') ? ' (solo ese día, lo decidió el entrenador en directo)' : '') };
     (S.cambiosHechos = S.cambiosHechos || []).push(hecho); hechos.push(c);
     pilaDeshacer = pilaDeshacer.filter(x => Date.now() - x.t < VENTANA_DESHACER).concat({ m, ci, g, t: Date.now(), fn, hecho });
@@ -65,6 +67,15 @@ function validoVivo(c) {
 }
 const hhmm = t => new Date(t).toTimeString().slice(0, 5);
 const seriesTxt = l => l.map(s => `${kg(+s.kg || 0)}×${+s.reps || 0}`).join(', ');
+// Cómo llega hoy, solo con lo que hay: sueño de anoche, comida apuntada y notas recientes (las de los ejercicios de hoy ya van en su historial)
+function comoLlega() {
+  const f0 = hoy(), o = objetivos(), h = suenoDe(f0), c = (S.comidas || {})[f0] || [], deHoy = new Set(S.activa.items.map(x => x.ej)), l = [];
+  if (h) l.push(`anoche durmió ${txtSueno(h)}`);
+  if (c.length) { const s = sumar(c); l.push(`a las ${hhmm(Date.now())} lleva comidas ${s.kcal} de ${o.kcal} kcal y ${s.p} de ${o.prot} g de proteína`); }
+  Object.entries(S.logs).flatMap(([id, x]) => deHoy.has(id) ? [] : x.filter(z => z.nota && z.fecha > fMenos(f0, 7)).map(z => ({ id, z })))
+    .sort((a, b) => a.z.fecha.localeCompare(b.z.fecha)).slice(-2).forEach(({ id, z }) => l.push(`${hace(z.fecha)} anotó en ${ej(id).nombre}: «${z.nota}»`));
+  return l.length ? `\nCÓMO LLEGA HOY: ${l.join('; ')}.` : '';
+}
 // Panorama del entreno en curso: todo lo de hoy, historial y tendencia de cada ejercicio, descansos reales y cansancio
 function panoramaVivo() {
   const a = S.activa, min = Math.round((Date.now() - a.inicio) / 60000);
@@ -81,12 +92,13 @@ function panoramaVivo() {
       + (it.aviso ? ` La app ya le ha dicho: «${planoHTML(it.aviso)}».` : '') + (it.nota ? ` Nota suya: «${it.nota}».` : '')
       + `\n   Historial: ${hist.length ? `${hist.length} sesiones en ${sem} ${sem === 1 ? 'semana' : 'semanas'}: ` + hist.map(x => `${fcorta(x.fecha)} ${seriesTxt(x.sets)}${x.nota ? ` «${x.nota}»` : ''}`).join(' | ') : 'primera vez'}.${rec ? ` Mejor marca (1RM estimado): ${kg(Math.round(rec * 10) / 10)} kg.` : ''}`;
   }).join('\n');
-  return `ENTRENO EN CURSO: «${nombreDia(a.rutina)}», lleva ${min} min (empezó a las ${hhmm(a.inicio)}).\n${filas}`;
+  return `ENTRENO EN CURSO: «${nombreDia(a.rutina)}», lleva ${min} min (empezó a las ${hhmm(a.inicio)}).${comoLlega()}\n${filas}`;
 }
 const SISTEMA_VIVO = () => `Eres su entrenador personal y estás A SU LADO en el gimnasio mientras entrena. Cada vez que hace algo te llega el panorama del entreno y decides si decirle algo y qué cambiar AHORA. Español de España, de tú, cercano y directo, como un entrenador de verdad.
-CÓMO ENTRENA: fuerza, rango 6-8 reps con objetivo 8, progresión doble. SOLO máquinas, poleas y multipower de su catálogo: nada de peso libre, nada de pierna, nada de máquinas de tipo Discos.
+CÓMO ENTRENA: fuerza, rango 6-8 reps con objetivo 8, progresión doble. SOLO máquinas, poleas y multipower de su catálogo: por tu cuenta, nada de peso libre, nada de pierna, nada de máquinas de tipo Discos.
 QUÉ DECIDES: subir o bajar el peso solo por hoy, cuántas reps buscar, ir al fallo en la última, una serie más o una menos, alargar o acortar el descanso, saltar o sustituir un ejercicio si va fundido, le molesta algo o la máquina está ocupada, y técnica o ritmo. Mira la caída de reps entre series (cansancio), los descansos reales, lo que lleva y lo que queda, y su tendencia de las últimas semanas. Ejemplos: dos series muy por debajo de 6 → baja peso o quita una serie; dos series en 8 limpias → sube un poco solo hoy y la última al fallo.
 LA APP YA HACE SOLA: tras cada serie ajusta el peso de la siguiente (más de 8 reps sube, menos de 6 baja, si no mantiene). No lo repitas: aporta lo que esa regla no ve o corrígela si te desvías.
+CÓMO LLEGA HOY (si viene en el panorama): con menos de 6 h de sueño o muy poco comido para la hora que es, prudencia: antes repetir peso que subirlo, y nada de fallo. Díselo una sola vez en todo el entreno, en media frase y sin sermones; si ya se lo has dicho, actúa sin repetirlo. Si ha dormido y comido normal, ni lo menciones.
 NO SEAS PESADO: 1-2 frases cortas (30 palabras como mucho), concretas y con sus números reales. No repitas nada de lo que ya le has dicho hoy y varía el tono. Si no hay nada útil nuevo que decir, responde solo <nada/>.
 CAMBIOS: si algo debe cambiar ya, añade al final <cambios>[...]</cambios>. Se aplican solos al entreno de hoy y él puede deshacerlos. Solo ids de ejercicios de HOY ("por": id del catálogo de abajo). Tipos:
 {"tipo":"ahora_peso","ej":"id","kg":n} (series que quedan a n kg) · {"tipo":"ahora_reps","ej":"id","r":n} (reps a buscar en las que quedan) · {"tipo":"ahora_series","ej":"id","s":n} (total de series hoy) · {"tipo":"ahora_descanso","ej":"id","d":segundos} · {"tipo":"ahora_fallo","ej":"id"} (la última que queda, al fallo) · {"tipo":"ahora_cambiar","ej":"id","por":"id"} (solo si no ha empezado ese ejercicio) · {"tipo":"ahora_quitar","ej":"id"} (saltarlo hoy; solo si no lo ha empezado). · {"tipo":"ahora_lados","ej":"id","lados":true} (ejercicio a una mano: series marcadas izquierdo/derecho; pon también el total de series, p. ej. 6 = 3 por brazo)
@@ -106,11 +118,13 @@ async function entrenadorEnDirecto(ev, i, j) {
   pildora('mira', ev === 'inicio' ? 'Tu entrenador mira el plan de hoy' : 'Tu entrenador mira tu serie');
   const ctl = ctlVivo = new AbortController();
   try {
-    const t = await pedirClaude({ model: MODELO_RAPIDO, max_tokens: 700, system: SISTEMA_VIVO(), messages: [{ role: 'user', content: `${panoramaVivo()}\n\nLO QUE YA LE HAS DICHO HOY: ${dicho || 'nada todavía'}\n\n${evento}` }] }, 20000, ctl.signal);
+    const t = await pedirClaude({ model: MODELO_RAPIDO, max_tokens: 700, thinking: { type: 'disabled' }, output_config: { effort: 'low' }, system: SISTEMA_VIVO(), messages: [{ role: 'user', content: `${panoramaVivo()}\n\nLO QUE YA LE HAS DICHO HOY: ${dicho || 'nada todavía'}\n\n${evento}` }] }, 20000, ctl.signal);
     if (ctl.signal.aborted) return;
     if (S.activa !== a) { quitarPildora(); return; } // terminó o descartó el entreno mientras tanto
     ctlVivo = null;
-    const txt = sinMarcas(t).slice(0, 400), cs = leerBloque(t, 'cambios').v.filter(validoVivo);
+    let cs = leerBloque(t, 'cambios').v.filter(validoVivo);
+    const txt = sinMarcas(t).slice(0, 400), sm = simular(cs, 0); // en orden: cada uno sobre lo que dejan los anteriores
+    cs = cs.filter((c, i) => !sm[i].motivo && !sm[i].ya);
     cs.forEach(c => { c.sesion = ini; });
     if (!txt && !cs.length) { quitarPildora(); return; }
     const etiqueta = ev === 'inicio' ? 'Antes de empezar:' : `${ej(it.ej).nombre} · serie ${j + 1}:`;
@@ -170,7 +184,7 @@ Responde así: primero un balance del entreno en 2 frases cortas (35 palabras co
 - 6-8 reps con objetivo 8 y progresión doble: con 8 en todas las series, sube un incremento de esa máquina; si no llega a 6, baja; si no, mismo peso y a por más reps.
 - "peso" solo para ejercicios de hoy cuyo peso deba cambiar la próxima vez (subir o bajar); si se queda igual, no lo pongas.
 - "series" (s, r0, r1) o "descanso" si sus datos lo justifican; "cambiar" un ejercicio estancado (3 sesiones o más sin progresar) por otra máquina del mismo músculo.
-- Solo los tipos peso, series, descanso y cambiar, con ids del catálogo. Nada de peso libre, de pierna ni de máquinas de tipo Discos. Respeta sus molestias.
+- Solo los tipos peso, series, descanso y cambiar, con ids del catálogo. Por tu cuenta, nada de peso libre, de pierna ni de máquinas de tipo Discos. Respeta sus molestias.
 - "motivo": muy corto (8 palabras como mucho).`;
 }
 async function procesarAjustes() {
@@ -185,24 +199,27 @@ async function procesarAjustes() {
       if (x.f === hoy()) finAuto({ pensando: true });
       let t;
       try {
-        t = await pedirClaude({ model: MODELO_CHAT, max_tokens: 4000, output_config: { effort: 'low' }, system: bloquesSistema(), messages: [{ role: 'user', content: [{ type: 'text', text: datosActuales() }, { type: 'text', text: pedidoAjuste(x) }] }] }, 120000);
+        t = await pedirClaude({ model: MODELO_CHAT, max_tokens: 16000, output_config: { effort: 'low' }, system: bloquesSistema(), messages: [{ role: 'user', content: [{ type: 'text', text: datosActuales() }, { type: 'text', text: pedidoAjuste(x) }] }] }, 120000);
       } catch (e) {
         if (e.status) { x.n = (x.n || 0) + 1; guardar(); } // la API falla: como mucho 3 intentos; sin red no cuenta
         finAuto(e.status ? null : { sinRed: true }); return;
       }
+      const enCola = y => y.f === x.f && y.ini === x.ini;
+      if (!S.colaAjustes.some(enCola)) continue; // entretanto ha deshecho ese entreno o lo ha borrado
       const b = leerBloque(t, 'cambios'), txt = sinMarcas(t).slice(0, 400);
       if (b.mal) { x.n = (x.n || 0) + 1; guardar(); finAuto(null); return; }
       const aj = { id: 'a' + Date.now(), f: x.f, r: x.r, txt, cambios: [], visto: false };
       const lista = b.v.filter((c, i, l) => c && typeof c === 'object' && !l.slice(i + 1).some(d => d && d.tipo === c.tipo && d.dia === c.dia && d.ej === c.ej));
       lista.forEach((c, i) => {
         if (!validoAuto(c)) return; // cada uno se valida justo antes de aplicarlo (el anterior puede haber cambiado el plan)
-        const fn = aplicarReversible(c), hid = `${aj.id}-${i}`;
+        let fn; try { fn = aplicarReversible(c); } catch (e) { return; }
+        const hid = `${aj.id}-${i}`;
         (S.cambiosHechos = S.cambiosHechos || []).push({ f: hoy(), t: planoCambio(c) + ' (ajuste automático tras el entreno)', id: hid });
         aj.cambios.push({ c, antes: fn.antes, despues: fn.despues, hid });
       });
       S.cambiosHechos = S.cambiosHechos.slice(-200);
       S.ajustesIA = (S.ajustesIA || []).concat(aj).slice(-12);
-      S.colaAjustes.shift();
+      S.colaAjustes = S.colaAjustes.filter(y => !enCola(y));
       const resumen = aj.cambios.length ? ` He ajustado ${aj.cambios.length === 1 ? '1 cosa' : `${aj.cambios.length} cosas`} para la próxima: ${aj.cambios.map(z => planoCambio(z.c)).join('; ')}.` : '';
       if (txt || resumen) anotarEntreno(x.ini || x.f, 'Balance:', (txt || 'Entreno revisado.') + resumen, []);
       guardar();
@@ -260,7 +277,7 @@ function hojaAjusteIA(id) {
 function lineaAjuste() {
   const aj = (S.ajustesIA || []).filter(a => a.cambios.length && !a.visto && diasEntre(a.f, hoy()) <= 3).pop(); if (!aj) return '';
   const n = aj.cambios.filter(z => !z.deshecho).length; if (!n) return '';
-  return `<button class="card ini-aj" data-ajuste-ia="${aj.id}"><span class="fa-ic">${ic('ia', 18)}</span><span class="sp"><span class="t4">Tu entrenador ha ajustado ${n === 1 ? '1 cosa' : `${n} cosas`}</span><span class="mut xs">Para tu próximo entreno</span></span>${ic('der', 18)}</button>`;
+  return `<button class="card ini-aj" data-ajuste-ia="${esc(aj.id)}"><span class="fa-ic">${ic('ia', 18)}</span><span class="sp"><span class="t4">Tu entrenador ha ajustado ${n === 1 ? '1 cosa' : `${n} cosas`}</span><span class="mut xs">Para tu próximo entreno</span></span>${ic('der', 18)}</button>`;
 }
 
 // ---------- 3. Resumen de la semana (domingo desde las 18:00) ----------
@@ -309,7 +326,7 @@ async function procesarResumen() {
   if (r.txt || (r.n || 0) >= 3 || !claveClaude() || sinRed()) return;
   resumiendo = true;
   try {
-    const t = await pedirClaude({ model: MODELO_CHAT, max_tokens: 3000, output_config: { effort: 'low' }, system: bloquesSistema(), messages: [{ role: 'user', content: [{ type: 'text', text: datosActuales() }, { type: 'text', text: pedidoResumen(r.c) }] }] }, 120000);
+    const t = await pedirClaude({ model: MODELO_CHAT, max_tokens: 16000, output_config: { effort: 'low' }, system: bloquesSistema(), messages: [{ role: 'user', content: [{ type: 'text', text: datosActuales() }, { type: 'text', text: pedidoResumen(r.c) }] }] }, 120000);
     r.txt = sinMarcas(t).slice(0, 600); if (!r.txt) r.n = (r.n || 0) + 1;
   } catch (e) { if (e.status) r.n = (r.n || 0) + 1; }
   finally { resumiendo = false; }
@@ -318,10 +335,10 @@ async function procesarResumen() {
 const rangoSemana = c => { const a = fdate(c.lun), b = fdate(c.dom); return a.getMonth() === b.getMonth() ? `${a.getDate()} – ${fcorta(c.dom)}` : `${fcorta(c.lun)} – ${fcorta(c.dom)}`; };
 // Las cifras con datos, por orden de importancia (la tarjeta enseña las 4 primeras; la hoja, todas)
 function cifrasVista(c) {
-  const l = [{ k: 'Entrenos', c: 'var(--fuego)', v: `<span data-cuenta>${c.ent}</span>`, u: `/${c.obj}`, de: c.ent >= c.obj ? 'cumplido' : (c.obj - c.ent === 1 ? 'faltó 1' : `faltaron ${c.obj - c.ent}`) }];
+  const l = [{ k: 'Entrenos', c: 'var(--fuego)', v: `<span data-cuenta>${esc(c.ent)}</span>`, u: `/${esc(c.obj)}`, de: c.ent >= c.obj ? 'cumplido' : (c.obj - c.ent === 1 ? 'faltó 1' : `faltaron ${c.obj - c.ent}`) }];
   if (c.vol) l.push({ k: 'Kilos', c: 'var(--acc)', v: `<span data-cuenta>${miles(c.vol)}</span>`, u: 'kg', de: 'movidos' });
   if (c.pasos) l.push({ k: 'Pasos', c: 'var(--lila)', v: `<span data-cuenta>${miles(c.pasos.m)}</span>`, u: '', de: 'al día' });
-  if (c.comida) l.push({ k: 'Proteína', c: 'var(--azul)', v: `<span data-cuenta>${c.comida.p}</span>`, u: 'g', de: `al día de ${c.comida.oprot}` });
+  if (c.comida) l.push({ k: 'Proteína', c: 'var(--azul)', v: `<span data-cuenta>${c.comida.p}</span>`, u: 'g', de: `al día de ${esc(c.comida.oprot)}` });
   if (c.peso) l.push({ k: 'Peso', c: 'var(--rosa)', v: `<span data-cuenta>${kg(c.peso.kg)}</span>`, u: 'kg', de: c.peso.d == null ? 'última' : c.peso.d ? `${c.peso.d > 0 ? '+' : '−'}${kg(Math.abs(c.peso.d))} en la semana` : 'igual' });
   if (c.recs.length) l.push({ k: 'Récords', c: 'var(--ambar)', v: `<span data-cuenta>${c.recs.length}</span>`, u: '', de: c.recs.length === 1 ? 'nuevo' : 'nuevos' });
   return l;
@@ -332,7 +349,7 @@ function tarjetaSemana() {
   const lun = semanaResumen(), r = (S.resumenes || {})[lun];
   if (!r || r.visto || Date.now() - (r.t || 0) > 7 * 864e5) return '';
   const esperando = !r.txt && claveClaude() && !sinRed() && (r.n || 0) < 3;
-  return `<button class="card sem-card" data-resumen="${lun}"><span class="luz"></span><div class="sem-cab"><span class="sem-et">${ic('trofeo', 16)}Tu semana</span><span class="sem-f">${rangoSemana(r.c)}${ic('der', 16)}</span></div>
+  return `<button class="card sem-card" data-resumen="${esc(lun)}"><span class="luz"></span><div class="sem-cab"><span class="sem-et">${ic('trofeo', 16)}Tu semana</span><span class="sem-f">${rangoSemana(r.c)}${ic('der', 16)}</span></div>
     <div class="sem-ley">${cifrasVista(r.c).slice(0, 4).map(datoSemana).join('')}</div>
     ${r.txt ? `<p class="sem-txt">${esc(r.txt)}</p>` : esperando ? '<p class="sem-txt mut">Tu entrenador está escribiendo el resumen…</p>' : ''}</button>`;
 }
@@ -341,8 +358,8 @@ function hojaSemana(lun) {
   const c = r.c;
   hoja(`<div class="eyebrow">${rangoSemana(c)}</div><div class="t2" style="margin-bottom:14px">Tu semana</div>
     <div class="sem-rej">${cifrasVista(c).map(x => `<div class="card">${etiquetaWidget(x.c, { Entrenos: 'llama', Kilos: 'pesa', Pasos: 'pasos', 'Proteína': 'rayo', Peso: 'bascula', 'Récords': 'trofeo' }[x.k], x.k)}<div class="wn">${x.v}${x.u ? `<small>${x.u}</small>` : ''}</div><div class="ws">${x.de}</div></div>`).join('')}</div>
-    ${c.recs.length ? `<div class="sec"><span class="t2">Récords</span></div><div class="card lista" style="padding:2px 14px">${c.recs.map(x => `<div class="it sm"><span class="sp">${esc(ej(x.id).nombre)}</span><b>${kg(x.kg)} kg × ${x.reps}</b></div>`).join('')}</div>` : ''}
-    ${c.comida ? `<p class="mut xs" style="margin:10px 4px 0">Comida: ${miles(c.comida.kcal)} kcal de media en ${c.comida.n} ${c.comida.n === 1 ? 'día apuntado' : 'días apuntados'} (objetivo ${miles(c.comida.okcal)}).</p>` : ''}
+    ${c.recs.length ? `<div class="sec"><span class="t2">Récords</span></div><div class="card lista" style="padding:2px 14px">${c.recs.map(x => `<div class="it sm"><span class="sp">${esc(ej(x.id).nombre)}</span><b>${kg(x.kg)} kg × ${esc(x.reps)}</b></div>`).join('')}</div>` : ''}
+    ${c.comida ? `<p class="mut xs" style="margin:10px 4px 0">Comida: ${miles(c.comida.kcal)} kcal de media en ${esc(c.comida.n)} ${c.comida.n === 1 ? 'día apuntado' : 'días apuntados'} (objetivo ${miles(c.comida.okcal)}).</p>` : ''}
     ${r.txt ? `<div class="sem-ia"><span class="fa-ic">${ic('ia', 18)}</span><p>${esc(r.txt)}</p></div>` : ''}
     <button class="btn pri" id="semVisto" style="margin-top:18px">Visto</button>`, () => { if (tab === 'inicio' || tab === 'cal') render(); }, sh => {
     llenar(sh);
@@ -353,7 +370,7 @@ function hojaSemana(lun) {
 function listaSemanas() {
   const l = Object.keys(S.resumenes || {}).sort().reverse().slice(0, 8); if (!l.length) return '';
   return `<div class="sec"><span class="t2">Tus semanas</span></div><div class="card lista sem-lista">${l.map(k => { const c = S.resumenes[k].c;
-    return `<button class="it" data-resumen="${k}"><span class="fa-ic">${ic('trofeo', 16)}</span><span class="sp"><span class="t4">${rangoSemana(c)}</span><span class="mut xs">${c.ent} de ${c.obj} entrenos${c.vol ? ` · ${miles(c.vol)} kg` : ''}${c.recs.length ? ` · ${c.recs.length} ${c.recs.length === 1 ? 'récord' : 'récords'}` : ''}</span></span>${ic('der', 16)}</button>`; }).join('')}</div>`;
+    return `<button class="it" data-resumen="${esc(k)}"><span class="fa-ic">${ic('trofeo', 16)}</span><span class="sp"><span class="t4">${rangoSemana(c)}</span><span class="mut xs">${esc(c.ent)} de ${esc(c.obj)} entrenos${c.vol ? ` · ${miles(c.vol)} kg` : ''}${c.recs.length ? ` · ${c.recs.length} ${c.recs.length === 1 ? 'récord' : 'récords'}` : ''}</span></span>${ic('der', 16)}</button>`; }).join('')}</div>`;
 }
 document.addEventListener('click', e => {
   const r = e.target.closest && e.target.closest('[data-resumen]'); if (r) { hojaSemana(r.dataset.resumen); return; }

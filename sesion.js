@@ -8,7 +8,7 @@ function itemsDeFecha(f) {
   const d = S.dias[f] || {}, orden = ((diaRutina(d.rutina) || {}).ejercicios || []).map(x => x.ej);
   return Object.entries(S.logs).map(([id, l]) => ({ ej: id, log: l.find(x => x.fecha === f) })).filter(x => x.log)
     .sort((a, b) => (a.log.orden || 50 + (orden.indexOf(a.ej) + 1 || 49)) - (b.log.orden || 50 + (orden.indexOf(b.ej) + 1 || 49)))
-    .map(x => ({ ej: x.ej, nota: x.log.nota || '', sets: x.log.sets.map(s => ({ kg: s.kg, reps: s.reps })) }));
+    .map(x => ({ ej: x.ej, nota: x.log.nota || '', sets: x.log.sets.map(s => ({ ...s })) }));
 }
 function abrirSesion(f, volver) {
   vista = { fecha: f, volver: volver || tab, editando: false, items: itemsDeFecha(f) };
@@ -28,13 +28,13 @@ function vSesion() {
   its.forEach((it, i) => {
     const e = ej(it.ej), ant = (S.logs[it.ej] || []).filter(x => x.fecha < f).slice(-1)[0];
     h += `<div class="ej hecho"><div class="cab" data-info="${esc(it.ej)}">${foto(it.ej, 'g')}<div class="sp"><div class="t3">${esc(e.nombre)}</div>
-        <div class="mut sm" style="margin-top:2px">${it.sets.length} ${it.sets.length === 1 ? 'serie' : 'series'} · máx ${kg(Math.max(0, ...it.sets.map(s => +s.kg || 0)))} kg</div></div></div>
+        <div class="mut sm" style="margin-top:2px">${it.sets.length} ${it.sets.length === 1 ? 'serie' : 'series'} · ${e.asistida && it.sets.length ? `mín ${kg(Math.min(...it.sets.map(s => +s.kg || 0)))} kg de ayuda` : `máx ${kg(Math.max(0, ...it.sets.map(s => +s.kg || 0)))} kg`}</div></div></div>
       ${ed ? `<div class="barra-acc"><button data-snota="${i}" class="${it.nota ? 'on' : ''}">${ic('nota', 16)}Nota</button><button data-squitar="${i}" style="color:var(--mal)">${ic('basura', 16)}Quitar</button></div>` : ''}
       ${it.nota ? `<div class="xs mut" style="margin-top:10px">«${esc(it.nota)}»</div>` : ''}
       <div class="tabla"><div class="h">Serie</div><div class="h">Anterior</div><div class="h">Kg</div><div class="h">Reps</div><div></div>
-      ${it.sets.map((s, j) => `<div class="n">${j + 1}</div><div class="ant">${ant && ant.sets[j] ? `${kg(ant.sets[j].kg)}×${ant.sets[j].reps}` : '—'}</div>
-        <div class="ok"><input type="text" inputmode="decimal" autocomplete="off" value="${verNum(s.kg)}" data-si="${i}" data-sj="${j}" data-sk="kg" ${ed ? '' : 'readonly tabindex="-1"'}></div>
-        <div class="ok"><input type="number" inputmode="numeric" value="${s.reps}" data-si="${i}" data-sj="${j}" data-sk="reps" ${ed ? '' : 'readonly tabindex="-1"'}></div>
+      ${it.sets.map((s, j) => `<div class="n">${j + 1}</div><div class="ant">${ant && ant.sets[j] ? `${kg(ant.sets[j].kg)}×${esc(ant.sets[j].reps)}` : '—'}</div>
+        <div class="ok"><input type="text" inputmode="decimal" autocomplete="off" value="${esc(verNum(s.kg))}" data-si="${i}" data-sj="${j}" data-sk="kg" ${ed ? '' : 'readonly tabindex="-1"'}></div>
+        <div class="ok"><input type="number" inputmode="numeric" value="${esc(s.reps)}" data-si="${i}" data-sj="${j}" data-sk="reps" ${ed ? '' : 'readonly tabindex="-1"'}></div>
         ${ed ? `<button class="chk" data-sdel="${i}:${j}" aria-label="Borrar serie" style="color:var(--mal)">${ic('x', 18)}</button>` : `<span class="chk on">${ic('check', 20)}</span>`}`).join('')}</div>
       ${ed ? `<div class="acciones"><button class="mini" data-sadd="${i}">${ic('mas', 14)}Serie</button></div>` : ''}</div>`;
   });
@@ -65,9 +65,10 @@ function vSesion() {
     Object.keys(S.logs).forEach(id => { if (!ids.has(id)) S.logs[id] = S.logs[id].filter(x => x.fecha !== f); });
     let series = 0, volumen = 0;
     its.forEach(it => {
-      const sets = it.sets.filter(s => s.kg !== '' && +s.reps > 0).map(s => ({ kg: +s.kg, reps: +s.reps }));
+      const sets = it.sets.filter(s => s.kg !== '' && +s.reps > 0).map(s => ({ ...s, kg: +s.kg, reps: +s.reps }));
+      const antes = (S.logs[it.ej] || []).find(x => x.fecha === f); // hora, orden y lo que no se edita se conserva
       const l = S.logs[it.ej] = (S.logs[it.ej] || []).filter(x => x.fecha !== f);
-      if (sets.length) { l.push(it.nota ? { fecha: f, sets, nota: it.nota } : { fecha: f, sets }); l.sort((a, b) => a.fecha < b.fecha ? -1 : 1); }
+      if (sets.length) { const reg = { ...antes, fecha: f, sets, nota: it.nota }; if (!it.nota) delete reg.nota; l.push(reg); l.sort((a, b) => a.fecha < b.fecha ? -1 : 1); }
       series += sets.length; volumen += sets.reduce((x, s) => x + s.kg * s.reps, 0);
     });
     S.dias[f] = Object.assign(S.dias[f] || { estado: 'fui' }, { series, volumen: Math.round(volumen) });

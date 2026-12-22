@@ -70,8 +70,8 @@ function tarjetaActividad() {
     <span class="ini-conectar">Conectar ${ic('der', 14)}</span><div class="pasos-sem">${dias.map(bar).join('')}</div></button>`;
   const con = dias.filter(d => !d.fut && d.p), media = con.length ? Math.round(con.reduce((a, d) => a + d.p, 0) / con.length) : 0;
   // Tocar el widget abre el detalle por días (hojaActividad); si hoy aún no han llegado, se pueden mandar ya
-  const pie = `<span>Hoy</span><b>${kg(x.km)} km · ${x.est ? '~' : ''}${x.kcal} kcal</b>`;
-  return `<section class="card ini-w peq ini-pasos" data-actividad="${x.f}" role="button" aria-label="Ver la actividad por días"><div class="ini-et lila">${ic('pasos', 16)}Pasos</div>
+  const pie = `<span>Hoy</span><b>${kg(x.km)} km · ${x.est ? '~' : ''}${esc(x.kcal)} kcal</b>`;
+  return `<section class="card ini-w peq ini-pasos" data-actividad="${esc(x.f)}" role="button" aria-label="Ver la actividad por días"><div class="ini-et lila">${ic('pasos', 16)}Pasos</div>
     <div class="ini-big">${media ? `<span data-cuenta>${miles(media)}</span>` : '–'}</div><div class="ini-sub">Media diaria · semana</div>
     <div class="pasos-sem" style="--meta:${Math.round(meta / max * H)}px">${dias.map(bar).join('')}</div>${x.viejo ? `<button class="ini-mandar" id="iniMandar" aria-label="Mandar mis pasos ahora">${ic('reinicio', 14)}Mandar mis pasos</button>` : `<div class="ini-pie">${pie}</div>`}</section>`;
 }
@@ -90,7 +90,7 @@ function tarjetaSueno() {
     <div class="ini-sub">${confCopia() ? 'Duerme con el Apple Watch y añade el sueño al atajo.' : 'Conecta Salud del iPhone y verás aquí cómo duermes.'}</div>
     <span class="ini-conectar">${confCopia() ? 'Cómo se hace' : 'Conectar'} ${ic('der', 14)}</span><div class="sue-sem">${dias.map(bar).join('')}</div></button>`;
   const [a, b] = horasMin(u.h), cuando = u.f === f0 ? 'Anoche' : `Última: ${fcorta(u.f)}`;
-  return `<section class="card ini-w peq ini-sueno" data-actividad="${u.f}" role="button" aria-label="Sueño: ${txtSueno(u.h)} (${cuando.toLowerCase()}). Ver por días"><div class="ini-et indigo">${ic('luna', 16)}Sueño</div>
+  return `<section class="card ini-w peq ini-sueno" data-actividad="${esc(u.f)}" role="button" aria-label="Sueño: ${txtSueno(u.h)} (${cuando.toLowerCase()}). Ver por días"><div class="ini-et indigo">${ic('luna', 16)}Sueño</div>
     <div class="ini-big"><span data-cuenta>${a}</span><small>h</small>${b ? ` <span data-cuenta>${b}</span><small>min</small>` : ''}</div><div class="ini-sub">${cuando}</div>
     <div class="sue-sem" style="--meta:${Math.round(8 / max * H)}px">${dias.map(bar).join('')}</div></section>`;
 }
@@ -99,7 +99,7 @@ const abrirGuiaSueno = () => confCopia() ? comoConectarSalud(true) : hojaAjuste(
 // ---------- Agua: vasos de 250 ml al día en S.agua = {fecha: vasos} ----------
 IC.menos = '<path d="M5 12h14"/>';
 const VASO_ML = 250;
-const objetivoVasos = () => (S.perfil || {}).metaVasos || Math.max(6, Math.round((pesoActual() || 75) * 35 / VASO_ML)); // ≈35 ml por kg, o el que fije él (con el entrenador)
+const objetivoVasos = () => +(S.perfil || {}).metaVasos || Math.max(6, Math.round((pesoActual() || 75) * 35 / VASO_ML)); // ≈35 ml por kg, o el que fije él (con el entrenador)
 const vasosHoy = () => +((S.agua || {})[hoy()] || 0);
 const litros = v => kg(v * VASO_ML / 1000);
 function cambiarAgua(d) {
@@ -145,8 +145,8 @@ function hojaActividad(f0 = hoy()) {
         <div class="sp" style="text-align:center"><div class="eyebrow">Actividad</div><div class="t2">${titulo}</div></div>
         <button class="icono" data-ad="1" aria-label="Día siguiente" ${alante ? '' : 'disabled'}>${ic('der', 18)}</button></div>
       ${x && x.pasos ? `<div class="row" style="gap:18px;margin-top:18px">${anillo(x.pasos, meta, 112, 11, 'var(--lila)', `<b>${Math.min(999, Math.round(x.pasos / meta * 100))}%</b><span>de ${miles(meta / 1000)}k</span>`)}
-        <div class="sp"><div class="n-xl">${miles(x.pasos)}</div><div class="mut xs">pasos${x.t && esHoy ? ` · hasta las ${x.t}` : ''}</div>
-          <div class="row" style="gap:18px;margin-top:10px"><div><div class="t3">${x.kcal}<small class="mut xs"> kcal</small></div><div class="mut xs">${x.est ? 'aprox.' : 'activas'}</div></div><div><div class="t3">${String(x.km).replace('.', ',')}<small class="mut xs"> km</small></div><div class="mut xs">andados</div></div></div></div></div>`
+        <div class="sp"><div class="n-xl">${miles(x.pasos)}</div><div class="mut xs">pasos${x.t && esHoy ? ` · hasta las ${esc(x.t)}` : ''}</div>
+          <div class="row" style="gap:18px;margin-top:10px"><div><div class="t3">${esc(x.kcal)}<small class="mut xs"> kcal</small></div><div class="mut xs">${x.est ? 'aprox.' : 'activas'}</div></div><div><div class="t3">${esc(String(x.km).replace('.', ','))}<small class="mut xs"> km</small></div><div class="mut xs">andados</div></div></div></div></div>`
       : `<div class="vacio" style="padding:28px 12px 8px"><div class="t3">Sin pasos de este día</div><div class="mut sm">${esHoy ? 'Toca «Mandar mis pasos ahora» y vuelve a la app.' : 'Ese día el iPhone no llegó a mandarlos.'}</div></div>`}
       ${(sn => `<div class="act-sueno${sn ? '' : ' sin'}"><span class="act-sueno-ic">${ic('luna', 16)}</span><div class="sp"><div class="t4">Sueño</div><div class="mut xs">${sn ? (esHoy ? 'Anoche' : 'La noche anterior') : ultimoSueno() ? 'Sin datos de esa noche' : 'Aún sin datos: duerme con el Apple Watch'}</div></div>${sn ? `<b>${txtSueno(sn)}</b>` : ultimoSueno() ? '' : '<button class="enlace" id="actSueno">Cómo</button>'}</div>`)(suenoDe(f))}
       <div class="pasos-sem">${dias.map(d => `<button class="ps-d${d.k === f ? ' hoy' : ''}${d.p >= meta ? ' ok' : ''}${d.fut ? ' fut' : ''}" ${d.fut ? 'disabled' : `data-adf="${d.k}"`} aria-label="${fbonita(d.k)}: ${miles(d.p)} pasos"><i style="height:${d.fut ? 4 : Math.max(4, Math.round(d.p / max * 44))}px"></i><span>${'LMXJVSD'[d.i]}</span></button>`).join('')}</div>
@@ -179,7 +179,7 @@ function seccionSalud() {
   const c = confCopia(), x = saludHoy();
   let h = `<div class="sec"><span class="t2">Salud del iPhone</span></div><div class="card">`;
   if (!c) return h + `<div class="mut sm">Primero activa la copia en Drive: los pasos llegan por esa misma conexión.</div><button class="btn" id="slIrCopia" style="margin-top:12px">${ic('nube', 18)}Activar la copia en Drive</button></div>`;
-  h += x ? `<div class="row"><span style="color:var(--ok)">${ic('checkC', 20)}</span><div class="sp"><div class="t3">Conectada</div><div class="mut xs">Último dato: ${x.viejo ? fcorta(x.f) : 'hoy'}${x.t ? ` a las ${x.t}` : ''} · ${miles(x.pasos)} pasos</div></div></div>`
+  h += x ? `<div class="row"><span style="color:var(--ok)">${ic('checkC', 20)}</span><div class="sp"><div class="t3">Conectada</div><div class="mut xs">Último dato: ${x.viejo ? fcorta(x.f) : 'hoy'}${x.t ? ` a las ${esc(x.t)}` : ''} · ${miles(x.pasos)} pasos</div></div></div>`
     : `<div class="t3">Sin datos todavía</div><div class="mut xs" style="margin-top:4px">Crea el atajo en tu iPhone (2 minutos) y los pasos aparecerán en Inicio.</div>`;
   h += `<div class="row" style="margin-top:12px;gap:8px"><button class="btn sp" id="slComo">${x ? 'Instrucciones' : 'Cómo conectarlo'}</button><button class="btn sp" id="slAhora" style="margin:0">Actualizar</button></div>
     <div class="row" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--sep)"><div class="sp"><div class="t4">Meta de pasos</div><div class="mut xs">Para el anillo de Inicio</div></div>
@@ -215,11 +215,11 @@ function comoConectarSalud(irSueno) {
     ${paso(10, `En ${ac('Atajos')}, mantén pulsado ${ac(ATAJO_PASOS)} y toca ${ac('Editar')}. Cada acción nueva se pone abajo del todo.`)}
     ${paso(11, `Abajo, en ${ac('Buscar acciones')}, escribe <b>número</b> y toca ${ac('Número')}. Escribe <b>0</b>.`)}
     ${paso(12, `Busca <b>variable</b> y toca ${ac('Definir variable')}. Toca ${ac('Nombre de variable')} y escribe <b>Minutos</b>.`)}
-    ${paso(13, `Busca <b>salud</b> y toca ${ac('Buscar muestras médicas')}. Toca ${ac('Pasos')} y cámbialo por ${ac('Análisis del sueño')}.`)}
-    ${paso(14, `En esa misma tarjeta, toca ${ac('Añadir filtro')} tres veces y déjalos así: ${ac('Fecha de finalización')} · ${ac('es hoy')}; ${ac('Valor')} · ${ac('no es')} · ${ac('En cama')}; ${ac('Valor')} · ${ac('no es')} · ${ac('Despierto')}.`)}
-    ${paso(15, `Busca <b>repetir</b> y toca ${ac('Repetir con cada')}. Busca <b>entre fechas</b> y toca ${ac('Obtener tiempo entre fechas')}: se mete dentro. Pon ${ac('Minutos')}; en la primera fecha elige ${ac('Repetir elemento')} → ${ac('Fecha de inicio')} y en la segunda ${ac('Repetir elemento')} → ${ac('Fecha de finalización')}.`)}
+    ${paso(13, `Busca <b>salud</b> y toca ${ac('Buscar muestras médicas')}. Toca ${ac('Pasos')} y cámbialo por ${ac('Sueño')} (en algunos iPhone pone «Análisis del sueño»).`)}
+    ${paso(14, `En esa misma tarjeta, toca ${ac('Añadir filtro')} tres veces y déjalos así: ${ac('Fecha de fin')} · ${ac('es hoy')} (si no te deja cambiar la fecha, pon ${ac('está en los últimos')} · <b>1</b> · ${ac('días')}); ${ac('Valor')} · ${ac('no es')} · ${ac('En cama')}; ${ac('Valor')} · ${ac('no es')} · ${ac('Despierto')}.`)}
+    ${paso(15, `Busca <b>repetir</b> y toca ${ac('Repetir con cada')}. Busca <b>entre fechas</b> y toca ${ac('Obtener tiempo entre fechas')}: se mete dentro. Pon ${ac('Minutos')}; en la primera fecha elige ${ac('Ítem de repetición')} → ${ac('Fecha de inicio')} y en la segunda ${ac('Ítem de repetición')} → ${ac('Fecha de fin')}.`)}
     ${paso(16, `Busca <b>calcular</b> y toca ${ac('Calcular')} (también dentro). Debe quedar ${ac('Tiempo entre fechas')} ${ac('+')} ${ac('Minutos')}. Luego otra ${ac('Definir variable')}: ${ac('Minutos')} = ${ac('Resultado del cálculo')}.`)}
-    ${paso(17, `Debajo de ${ac('Finalizar repetición')}, otra ${ac('Calcular')}: ${ac('Minutos')} ${ac('÷')} <b>60</b>. Son tus horas dormidas.`)}
+    ${paso(17, `Debajo de ${ac('Terminar repetición')}, otra ${ac('Calcular')}: ${ac('Minutos')} ${ac('÷')} <b>60</b>. Son tus horas dormidas. Si en el atajo aparece una acción ${ac('Detener y generar')}, bórrala.`)}
     ${paso(18, `Mantén pulsada ${ac('Obtener contenido de URL')} y arrástrala abajo del todo. Toca la dirección, ve al final, escribe <b>&amp;sueno=</b> y toca ${ac('Resultado del cálculo')} encima del teclado. Pulsa ${ac('▶︎')}: en Inicio saldrá tu sueño de anoche.`)}
     <div class="mut xs" style="margin-top:16px">La dirección lleva tu clave privada: no la compartas.</div>`, null, sh => {
     if (irSueno) sh.scrollTop = $('#slSueno', sh).offsetTop - 40; // el título, sin quedar bajo el asa

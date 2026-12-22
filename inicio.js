@@ -1,7 +1,7 @@
 'use strict';
 // ================= Inicio · "Tu día" =================
-// El día de un vistazo: nota del día, cuatro anillos (kcal, proteína, pasos y entrenos de la semana), la fila de datos,
-// un consejo calculado aquí mismo (sin IA) y los widgets. Al entrar, render() pone la cascada y llenar() anima anillos,
+// El día de un vistazo: nota del día, lo que toca ahora (pesarse o entrenar), cuatro anillos (kcal, proteína, pasos y
+// entrenos de la semana) con su leyenda, un consejo calculado aquí mismo (sin IA) y los widgets. Al entrar, render() pone la cascada y llenar() anima anillos,
 // barras y cifras (data-cuenta) de ui.js. Solo datos reales: lo que no existe sale como estado vacío que invita a rellenarlo.
 
 // Lo siguiente que toca comer y lo que falta de proteína
@@ -59,7 +59,7 @@ function anillosDia(aros, centro) {
   const pistas = aros.map((a, i) => `<circle cx="150" cy="150" r="${R[i]}" fill="none" style="stroke:${a.c}" stroke-opacity=".14" stroke-width="16"/>`).join('');
   const arcos = aros.map((a, i) => { const C = 2 * Math.PI * R[i], v = Math.max(0, Math.min(1, a.v || 0)); return v ? `<circle cx="150" cy="150" r="${R[i]}" fill="none" stroke="url(#hg${i})" stroke-width="16" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - v)}" transform="rotate(-90 150 150)" data-ms="1400" data-d="${i * 110}"/>` : ''; }).join('');
   const iconos = aros.map((a, i) => `<svg x="144" y="${150 - R[i] - 6}" width="12" height="12" viewBox="0 0 24 24" fill="none" style="stroke:${(a.v || 0) >= .03 ? 'var(--negro)' : a.c}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${IC[a.ic]}</svg>`).join('');
-  return `<div class="anillo ini-heroe" role="img" aria-label="${aros.map(a => a.aria).join(', ')}"><svg viewBox="0 0 300 300" aria-hidden="true"><defs>${defs}
+  return `<div class="anillo ini-heroe" role="img" aria-label="${esc(aros.map(a => a.aria).join(', '))}"><svg viewBox="0 0 300 300" aria-hidden="true"><defs>${defs}
     <filter id="hbr" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur in="SourceGraphic" stdDeviation="4.5" result="b"/><feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 .38 0" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
     ${pistas}<g filter="url(#hbr)">${arcos}</g>${iconos}</svg><div class="ini-centro">${centro}</div></div>`;
 }
@@ -86,10 +86,14 @@ function bienvenida(sig) {
     <button class="btn pri" id="iniHola">Empezar el primero ${ic('der', 18)}</button>
     <div class="pasos-ini">${pasos.map(([k, t, ok]) => `<button class="pi ${ok ? 'ok' : ''} ${ok && !vistos.includes(k) ? 'nuevo' : ''}" data-paso="${k}"><span class="pi-c">${ic('check', 14)}</span><span class="pi-t">${t}</span></button>`).join('')}</div></div>`;
 }
-const fotoEj = id => { const e = id && ej(id); return e && e.img ? `<div class="ini-foto"><img src="fotos/${e.img}" alt=""></div>` : ''; };
+const fotoEj = id => { const e = id && ej(id); return e && e.img ? `<div class="ini-foto"><img src="fotos/${esc(e.img)}" alt=""></div>` : ''; };
 
-// Widget de entreno: en curso (con el descanso en directo), hecho hoy o el próximo
-function widgetEntreno(f, dia, sig, nuevo) {
+// Pesarse va arriba por la mañana mientras no se haya pesado hoy
+const tocaPesarse = () => new Date().getHours() < 12 && !pesosTodos().some(x => x.f === hoy());
+const tarjetaPesarse = () => `<section class="card ini-w ancho ini-pesar"><div class="ini-et lima">${ic('bascula', 16)}Pesarte</div>${filaPeso('iniPw')}<button class="btn pri" id="iniPwOk">Guardar</button></section>`;
+
+// Widget de entreno: en curso (con el descanso en directo), hecho hoy o el próximo. toca: es lo que toca ahora (botón principal)
+function widgetEntreno(f, dia, sig, nuevo, toca) {
   const meta = (a, b) => `<div class="ini-meta"><span>${ic('reloj', 14)}${a}</span><span>${ic('lista', 14)}${b}</span></div>`;
   if (S.activa) {
     const a = S.activa, tot = a.items.reduce((x, it) => x + it.sets.length, 0), he = a.items.reduce((x, it) => x + it.sets.filter(z => z.hecho).length, 0);
@@ -101,14 +105,27 @@ function widgetEntreno(f, dia, sig, nuevo) {
   if (dia && dia.estado === 'fui') {
     const r = diaRutina(dia.rutina);
     return `<section class="card ini-w ancho ini-ent"><span class="luz"></span>${fotoEj(r && r.ejercicios[0] && r.ejercicios[0].ej)}<div class="ini-et lima"><span data-pop>${ic('check', 16)}</span>Hecho hoy</div>
-      <h3>${esc(nombreDia(dia.rutina))}</h3>${meta(dia.min != null ? `${durMin(dia.min)} min` : 'Hecho', `${dia.series || 0} ${dia.series === 1 ? 'serie' : 'series'}`)}<div class="ini-prox">Próximo: ${esc(sig.nombre.toLowerCase())}</div>
+      <h3>${esc(nombreDia(dia.rutina))}</h3>${meta(dia.min != null ? `${durMin(dia.min)} min` : 'Hecho', `${+dia.series || 0} ${dia.series === 1 ? 'serie' : 'series'}`)}<div class="ini-prox">Próximo: ${esc(sig.nombre.toLowerCase())}</div>
       <button class="btn ini-btn vidrio" id="iniVer">Ver entreno ${ic('der', 16)}</button></section>`;
   }
   if (nuevo) return ''; // con la app recién estrenada ya lo enseña la bienvenida
-  const toca = tocaHoy(dia), et = toca ? 'Hoy toca' : etiquetaHoy(dia).replace(/^(Descanso|Hoy no vas) · (el )?/, 'Próximo · ').replace(/^(Descanso|Hoy no vas)$/, 'Próximo');
+  const et = tocaHoy(dia) ? 'Hoy toca' : etiquetaHoy(dia).replace(/^(Descanso|Hoy no vas) · (el )?/, 'Próximo · ').replace(/^(Descanso|Hoy no vas)$/, 'Próximo');
   return `<section class="card ini-w ancho ini-ent"><span class="luz"></span>${fotoEj(sig.ejercicios[0] && sig.ejercicios[0].ej)}<div class="ini-et fuego">${ic('pesa', 16)}${et}</div>
     <h3>${esc(sig.nombre)}</h3>${meta(`~${minutos(sig)} min`, `${sig.ejercicios.length} ejercicios`)}
-    <button class="btn pri ini-btn" id="iniEmp">${ic('play', 16)}Empezar</button></section>`;
+    <button class="btn ${toca ? 'pri' : 'vidrio'} ini-btn" id="iniEmp">${ic('play', 16)}Empezar</button></section>`;
+}
+
+// Repetir lo de siempre: si el momento de ahora está vacío y tiene una habitual clara (3 usos o más), un toque y apuntada
+function filaRepetir(l) {
+  const k = momentoPorHora(); if (l.some(c => momentoDe(c) === k)) return '';
+  const h = habituales().filter(x => x.t === k && x.usos >= 3).sort((a, b) => b.usos - a.usos)[0]; if (!h) return '';
+  return `<div class="ini-repe">${h.foto ? `<img src="${esc(h.foto)}" alt="">` : `<span class="ph">${ic('estrella', 16)}</span>`}<div class="sp"><b>${esc(h.n)}</b><span>${nombreMomento(k)} · ${miles(h.kcal)} kcal</span></div>
+    <button class="mini" data-repe="${esc(h.id)}" data-momento="${k}" aria-label="Apuntar ${esc(h.n)} en ${nombreMomento(k).toLowerCase()}">${ic('mas', 15)}Apuntar</button></div>`;
+}
+function repetirHabitual(id, momento) {
+  const h = habituales().find(x => x.id === id); if (!h) return;
+  apuntarConDeshacer(h, 1, momento, hoy());
+  vInicio();
 }
 
 // Semana: entrenos frente al objetivo, racha (en positivo, sin "0 semanas") y la tira L-D
@@ -154,6 +171,10 @@ function vInicio() {
     <button class="ini-nota" id="iniNota" aria-label="Nota del día: ${n.nota == null ? 'sin datos' : n.nota + ', ' + n.palabra}">${anillo(n.nota || 0, 100, 34, 3.5, 'var(--acc)', n.nota == null ? '<b>–</b>' : `<b data-cuenta>${n.nota}</b>`)}
       <span class="t">Nota del día<b>${n.palabra}</b></span></button></div>`;
   if (nuevo) h += bienvenida(sig);
+  // Lo que toca ahora, arriba: una sola acción principal
+  const ahora = nuevo ? '' : S.activa ? 'ent' : tocaPesarse() ? 'peso' : tocaHoy(dia) ? 'ent' : '';
+  const entreno = widgetEntreno(f, dia, sig, nuevo, ahora === 'ent');
+  if (ahora) h += `<div class="ini-rej ini-ahora">${ahora === 'peso' ? tarjetaPesarse() : entreno}</div>`;
   h += tarjetaSemana(); // resumen del domingo (auto.js), arriba hasta que lo marca como visto
 
   // Héroe: cuatro anillos y, en el centro, las kcal que quedan (o las que sobran)
@@ -164,10 +185,10 @@ function vInicio() {
     { v: hechos / obj, c: 'var(--fuego)', c2: 'var(--fuego-2)', ic: 'pesa', aria: `${hechos} de ${obj} entrenos esta semana` },
   ], `<span class="q${pasa ? ' mas' : ''}">${pasa ? 'DE MÁS' : 'QUEDAN'}</span><span class="n" data-cuenta data-ms="1100">${miles(Math.abs(o.kcal - s.kcal))}</span><span class="s">kcal ${pasa ? 'sobre' : 'de'} ${miles(o.kcal)}</span>`);
 
-  // Fila de 4 datos con su color
-  const dato = (c, et, v, ud, de, extra = '') => `<div class="ini-dato" style="--c:${c}"${extra}><i></i><span class="et">${et}</span><b>${v}${ud ? `<small>${ud}</small>` : ''}</b><span class="de">${de}</span></div>`;
-  h += `<div class="ini-ley">${dato('var(--acc)', 'Comido', `<span data-cuenta>${miles(s.kcal)}</span>`, 'kcal', `de ${miles(o.kcal)}`)}${dato('var(--azul)', 'Proteína', `<span data-cuenta>${Math.round(s.p)}</span>`, 'g', `de ${o.prot} g`)}
-    ${dato('var(--lila)', 'Pasos', pasos != null ? `<span data-cuenta>${miles(pasos)}</span>` : '–', '', pasos != null ? `de ${miles(meta)}` : x ? 'sin datos hoy' : 'sin conectar', x ? ` data-actividad="${x.f}" role="button" aria-label="Ver la actividad por días"` : '')}${dato('var(--fuego)', 'Entrenos', `<span data-cuenta>${hechos}</span>`, `/${obj}`, 'esta semana')}</div>`;
+  // Leyenda de los anillos (las kcal ya están en el centro)
+  const dato = (c, et, v, extra = '') => `<div class="ini-dato" style="--c:${c}"${extra}><b>${v}</b><span class="et"><i></i>${et}</span></div>`;
+  h += `<div class="ini-ley">${dato('var(--azul)', 'Proteína', `<span data-cuenta>${Math.round(s.p)}</span><small>/${o.prot} g</small>`)}
+    ${dato('var(--lila)', 'Pasos', pasos != null ? `<span data-cuenta>${miles(pasos)}</span>` : '–', x ? ` data-actividad="${esc(x.f)}" role="button" aria-label="Ver la actividad por días"` : '')}${dato('var(--fuego)', 'Entrenos', `<span data-cuenta>${hechos}</span><small>/${obj}</small>`)}</div>`;
 
   // Consejo calculado aquí (sin IA); al tocarlo se abre el chat del entrenador
   h += `<button class="ini-consejo" id="iniIA"><span class="ic-ia">${ic('ia', 20)}</span><p>${consejoDia(l, s, o)}</p>${ic('der', 18)}</button>` + lineaAjuste();
@@ -175,17 +196,13 @@ function vInicio() {
   // Widgets
   const mom = MOMENTOS.map(([k, nombre, icono]) => {
     const it = l.filter(c => momentoDe(c) === k), kc = it.reduce((a, c) => a + (+c.kcal || 0), 0), ft = it.find(c => c.foto);
-    return `<button class="ini-mo${it.length ? ' hecho' : ''}" data-mom="${k}"><span class="f">${ft ? `<img src="${ft.foto}" alt="">` : ic(it.length ? icono : 'mas', it.length ? 22 : 20)}</span><span class="t">${nombre}</span><span class="k">${it.length ? `${miles(kc)} kcal` : 'Añadir'}</span></button>`;
+    return `<button class="ini-mo${it.length ? ' hecho' : ''}" data-mom="${k}"><span class="f">${ft ? `<img src="${esc(ft.foto)}" alt="">` : ic(it.length ? icono : 'mas', it.length ? 22 : 20)}</span><span class="t">${nombre}</span><span class="k">${it.length ? `${miles(kc)} kcal` : 'Añadir'}</span></button>`;
   }).join('');
-  const mac = [['Proteína', s.p, o.prot, 'var(--azul)', 'var(--azul-2)'], ['Carbohidratos', s.c, o.carb, 'var(--ambar)', 'var(--ambar)'], ['Grasa', s.g, o.grasa, 'var(--rosa)', 'var(--rosa)']].map(([nm, v, m, c, c2]) =>
-    `<div class="ini-ma" style="--c:${c};--c2:${c2}"><span class="l">${nm}</span><b><span data-cuenta>${Math.round(v)}</span><small>/${m} g</small></b><div class="barra"><i style="width:${Math.min(100, m ? v / m * 100 : 0)}%"></i></div></div>`).join('');
-  const peq = [widgetSemana(f), widgetCuerpo(f), tarjetaActividad(), tarjetaSueno(), tarjetaAgua(), tarjetaPendientes()].filter(Boolean);
+  const peq = [widgetSemana(f), widgetCuerpo(f), tarjetaActividad(), tarjetaSueno(), tarjetaAgua(), tarjetaPendientes(ahora === 'peso' ? 'peso' : '')].filter(Boolean);
   if (peq.length % 2) peq[peq.length - 1] = peq[peq.length - 1].replace('ini-w peq', 'ini-w peq ancho');
-  h += `<div class="ini-rej"><section class="card ini-w ancho"><div class="ini-et lima">${ic('comida', 16)}Comidas<button class="ini-ver der" data-ir="comida">${miles(s.kcal)} / ${miles(o.kcal)} kcal${ic('der', 14)}</button></div>
-      <div class="ini-mos">${mom}</div><div class="ini-mac">${mac}</div></section>
-    ${widgetEntreno(f, dia, sig, nuevo)}${peq.join('')}
-    <section class="card ini-w ancho ini-ritmo">${filaRitmoInicio()}
-      <div class="row ini-prueba"><span class="sp xs ${tocaPrueba() ? 'ya' : 'mut'}">${tocaPrueba() ? (ultimaPrueba() ? `Toca repetir la prueba (hace ${diasDesdePrueba()} días)` : 'Hazte la prueba de composición en el gym') : `Próxima prueba en ${perfil().cadaSemanas * 7 - diasDesdePrueba()} días`}</span>${tocaPrueba() ? `<button class="mini" id="iniPrueba">${ic('mas', 16)}Apuntar</button>` : ''}</div></section></div>`;
+  h += `<div class="ini-rej"><section class="card ini-w ancho"><div class="ini-et lima">${ic('comida', 16)}Comidas<button class="ini-ver der" data-ir="comida">Ver${ic('der', 14)}</button></div>
+      <div class="ini-mos">${mom}</div>${filaRepetir(l)}</section>
+    ${ahora === 'ent' ? '' : entreno}${peq.join('')}</div>`;
 
   $('#app').innerHTML = h;
   cablearPendientes();
@@ -193,12 +210,14 @@ function vInicio() {
   const ir = t => { tab = t; render(); scrollTo(0, 0); };
   $$('#app [data-ir]').forEach(b => b.onclick = () => ir(b.dataset.ir));
   $$('#app [data-mom]').forEach(b => b.onclick = () => anadirComida(vInicio, b.dataset.mom));
+  $$('#app [data-repe]').forEach(b => b.onclick = () => repetirHabitual(b.dataset.repe, b.dataset.momento));
   const arrancar = () => { tab = 'hoy'; empezar(S.siguiente % S.rutina.length); };
   on('iniEmp', arrancar); on('iniHola', arrancar);
   $$('#app [data-paso]').forEach(b => b.onclick = () => ({ ent: arrancar, com: () => anadirComida(vInicio), peso: () => apuntarPeso(vInicio) })[b.dataset.paso]());
   on('iniVer', () => abrirSesion(f, 'inicio'));
   on('iniPeso', () => apuntarPeso(vInicio));
-  on('iniPrueba', () => nuevaPrueba(vInicio));
+  const pw = $('#iniPwOk'), antes = S.pesos;
+  if (pw) cablearPeso($('.ini-pesar'), 'iniPw', pw, v => { render(); avisoDeshacerPend(`Peso apuntado: ${kg(v)} kg`, () => { S.pesos = antes; guardar(); render(); }); });
   on('iniNota', hojaNota);
   on('iniIA', () => abrirEntrenador());
   on('iniSalud', () => hojaAjuste('salud'));

@@ -15,6 +15,8 @@ const pct1 = v => String(Math.abs(Math.round(v * 10) / 10)).replace('.', ',');
 const signo = v => v > 0.05 ? '+' : v < -0.05 ? '−' : '';
 
 // ---------- Gasto real ----------
+// Un día con la comida apuntada de verdad: 2 comidas o más y 1000 kcal o más
+const diaCompleto = f => { const l = (S.comidas || {})[f] || []; return l.length >= 2 && sumar(l).kcal >= 1000; };
 // Ventana: los 28 días anteriores a hoy (hoy está a medias). Solo cuentan los días con la comida apuntada de verdad
 // (2 comidas o más y 1000 kcal o más): un día sin apuntar no es un día de ayuno. El peso, por la pendiente de todos
 // los pesajes (filtra los altibajos de agua). Gasto = lo comido − lo que cambia el peso × 7700 kcal/kg.
@@ -22,7 +24,7 @@ const signo = v => v > 0.05 ? '+' : v < -0.05 ? '−' : '';
 // en la ventana, se corrige por pasos.
 function gastoReal() {
   const f = hoy(), ini = fMenos(f, 28), formula = tmb().v * 1.55, dias = [];
-  for (let i = 28; i >= 1; i--) { const l = (S.comidas || {})[fMenos(f, i)] || [], s = sumar(l); if (l.length >= 2 && s.kcal >= 1000) dias.push(s.kcal); }
+  for (let i = 28; i >= 1; i--) if (diaCompleto(fMenos(f, i))) dias.push(sumar(S.comidas[fMenos(f, i)]).kcal);
   const ps = pesosTodos().filter(x => x.f >= ini && x.f <= f), span = ps.length ? diasEntre(ps[0].f, ps[ps.length - 1].f) : 0;
   const base = { v: formula, real: false, n: dias.length, formula: Math.round(formula), pesajes: ps.length };
   if (dias.length < 10 || ps.length < 4 || span < 10) return base;
@@ -39,6 +41,8 @@ function gastoReal() {
 const deficitDef = () => Math.max(400, Math.min(700, Math.round(pesoActual() * 0.006 * KCAL_KG / 7 / 10) * 10));
 
 // ---------- Ritmo de bajada ----------
+// % del peso por semana que corresponde a cada objetivo
+const RITMO_OBJ = { definicion: [-1, -0.3], recomposicion: [-0.25, 0.25], volumen: [0.1, 0.5] };
 // Media de los pesajes de los últimos 7 días frente a la de los 7 anteriores, en % del peso por semana.
 function ritmoPeso() {
   const f = hoy(), ps = pesosTodos();
@@ -46,7 +50,7 @@ function ritmoPeso() {
   const m1 = ventana(7, 0), m0 = ventana(14, 7);
   if (!m1 || !m0 || m1.n + m0.n < 3) return null;
   const kgSem = m1.m - m0.m, p = kgSem / m0.m * 100, def = (S.perfil || {}).modo === 'definicion';
-  const nivel = !def ? 'neutro' : -p > 1 ? 'rojo' : -p >= 0.3 ? 'verde' : 'ambar';
+  const [mn, mx] = RITMO_OBJ.definicion, nivel = !def ? 'neutro' : p < mn ? 'rojo' : p <= mx ? 'verde' : 'ambar';
   const frase = { rojo: 'Muy rápido: puedes perder músculo. Come algo más.', verde: 'Buen ritmo: fuera grasa, el músculo se queda.', ambar: p > 0 ? 'Estás subiendo. Revisa lo que apuntas.' : 'Vas lento. Si sigue así otra semana, ajusta.', neutro: p > 0 ? 'Subiendo' : 'Bajando' }[nivel];
   return { kgSem, p, nivel, frase };
 }
@@ -67,7 +71,44 @@ const textoRitmo = r => `${r.kgSem < 0 ? 'Bajas' : r.kgSem > 0 ? 'Subes' : 'Mant
 function filaRitmo(margen) {
   const r = ritmoPeso();
   if (!r) return `<div class="ritmo neutro" style="${margen || ''}"><i class="sem"></i><span class="sp"><b>Ritmo semanal</b><span>Pésate 2-3 veces por semana y lo verás aquí</span></span></div>`;
-  return `<div class="ritmo ${r.nivel}" style="${margen || ''}"><i class="sem"></i><span class="sp"><b>${textoRitmo(r)} <small>(${signo(r.kgSem)}${pct1(r.kgSem)} kg)</small></b><span>${r.frase}</span></span></div>`;
+  // Con un ajuste de kcal propuesto o recién hecho, ese manda: aquí solo el diagnóstico
+  const aj = (S.perfil || {}).kcalAjuste, lento = r.nivel === 'ambar' && r.p <= 0 && (propuestaKcal() || (aj && diasEntre(aj.f, hoy()) < 7));
+  return `<div class="ritmo ${r.nivel}" style="${margen || ''}"><i class="sem"></i><span class="sp"><b>${textoRitmo(r)} <small>(${signo(r.kgSem)}${pct1(r.kgSem)} kg)</small></b><span>${lento ? 'Vas lento.' : r.frase}</span></span></div>`;
+}
+
+// ---------- Ajuste de kcal ----------
+// Solo si el ritmo se sale de su objetivo y hay 2 semanas de datos de verdad (cada una, 4 días de comida completos y 2 pesajes).
+// Entre 100 y 200 kcal, nunca por debajo de KCAL_SUELO (ia.js) y una vez por semana como mucho.
+function propuestaKcal() {
+  const p = S.perfil || {}, rango = RITMO_OBJ[p.modo], f = hoy();
+  if (!rango || (p.kcalAjuste && diasEntre(p.kcalAjuste.f, f) < 7)) return null;
+  const ps = pesosTodos();
+  const semana = k => Array.from({ length: 7 }, (_, i) => fMenos(f, k * 7 + i + 1)).filter(diaCompleto).length >= 4
+    && ps.filter(x => x.f > fMenos(f, k * 7 + 7) && x.f <= fMenos(f, k * 7)).length >= 2;
+  const r = ritmoPeso(); if (!r || !semana(0) || !semana(1) || (r.p >= rango[0] && r.p <= rango[1])) return null;
+  const d = r.p > rango[1] ? -1 : 1, o = objetivos(), g = gastoReal(), meta = (rango[0] + rango[1]) / 200 * pesoActual(); // kg/sem
+  const ideal = g.real ? g.v + meta * KCAL_KG / 7 : o.kcal + (meta - r.kgSem) * KCAL_KG / 7;
+  let kcal = o.kcal + d * Math.min(200, Math.max(100, Math.round((ideal - o.kcal) * d / 50) * 50));
+  if (d < 0) kcal = Math.max(KCAL_SUELO, kcal);
+  if ((kcal - o.kcal) * d <= 0) return null; // ya está en el suelo
+  const frase = d < 0 ? (p.modo !== 'definicion' ? 'Subes más de lo que toca.' : r.p > 0 ? 'Estás subiendo de peso.' : 'Vas más lento de lo previsto.')
+    : p.modo === 'definicion' ? 'Bajas demasiado rápido.' : p.modo === 'volumen' ? 'Subes menos de lo previsto.' : 'Estás bajando de peso.';
+  return { kcal, antes: o.kcal, frase };
+}
+function filaAjusteKcal() {
+  const p = S.perfil || {}, a = p.kcalAjuste;
+  if (a && a.f === hoy() && +p.kcalManual === a.kcal) return `<div class="ajk" role="status"><p>Objetivo cambiado a <b>${miles(a.kcal)} kcal</b> (antes ${miles(a.de)}).</p><button class="mini" id="ajkNo">Deshacer</button></div>`;
+  const x = propuestaKcal(); if (!x) return '';
+  return `<div class="ajk"><p>${x.frase}</p><button class="mini l" id="ajkOk">${x.kcal > x.antes ? 'Subir' : 'Bajar'} a ${miles(x.kcal)} kcal</button></div>`;
+}
+function cablearAjusteKcal(luego) {
+  const ok = $('#ajkOk'), no = $('#ajkNo');
+  if (ok) ok.onclick = () => {
+    const x = propuestaKcal(); if (!x) return luego();
+    S.perfil = Object.assign(S.perfil || {}, { kcalAjuste: { f: hoy(), antes: +(S.perfil || {}).kcalManual || 0, de: x.antes, kcal: x.kcal }, kcalManual: x.kcal });
+    guardar(); luego();
+  };
+  if (no) no.onclick = () => { S.perfil.kcalManual = S.perfil.kcalAjuste.antes; delete S.perfil.kcalAjuste; guardar(); luego(); toast('Objetivo como estaba'); };
 }
 
 // ---------- ¿Mantengo la fuerza? ----------
@@ -77,7 +118,7 @@ function fuerzaMantenida() {
   const f = hoy(), r0 = fMenos(f, 14), a0 = fMenos(f, 42), a1 = fMenos(f, 28);
   const pesados = new Set(S.rutina.flatMap(d => d.ejercicios.filter(x => x.d >= 120).map(x => x.ej)));
   let l = Object.entries(S.logs).map(([id, ls]) => {
-    const mejor = (a, b) => ls.filter(x => x.fecha > a && x.fecha <= b).flatMap(x => x.sets).reduce((m, s) => Math.max(m, e1(s)), 0);
+    const mejor = (a, b) => ls.filter(x => x.fecha > a && x.fecha <= b).flatMap(x => x.sets).reduce((m, s) => Math.max(m, e1(s, id)), 0);
     const ahora = mejor(r0, f), antes = mejor(a0, a1);
     return ahora && antes ? { id, ahora, antes, d: (ahora / antes - 1) * 100, n: ls.length, pesado: pesados.has(id) } : null;
   }).filter(Boolean);
@@ -120,14 +161,44 @@ function volumenSemanas(n = 8) {
 }
 function tarjetaVolumen() {
   if (!Object.values(S.logs).flat().length) return '';
+  const cab = der => etiquetaWidget('var(--fuego)', 'pesa', 'Volumen', der)
+    + `<div class="gf-rango vol-sel" role="group" aria-label="Qué medir">${[['kg', 'Kilos'], ['series', 'Series']].map(([k, n]) => `<button class="${k === volVista ? 'on' : ''}" data-vol="${k}" aria-pressed="${k === volVista}">${n}</button>`).join('')}</div>`;
+  if (volVista === 'series') return `<div class="card vol">${cab('<span class="t-ter xs">por músculo</span>')}${barrasSeries()}</div>`;
   const f = hoy(), v1 = volumenRango(fMenos(f, 28), f), v0 = volumenRango(fMenos(f, 56), fMenos(f, 28)), p = v0 > 0 ? (v1 / v0 - 1) * 100 : null, sem = volumenSemanas(8);
   const chip = p == null ? '' : `<span class="wchip ${Math.abs(p) < 0.5 ? 'neu' : p > 0 ? 'ok' : 'mal'}">${Math.abs(p) < 0.5 ? 'Igual' : `${ic(p > 0 ? 'sube' : 'baja', 12)}${pct1(p)} %`}</span>`;
   const hechas = sem.filter(x => x.v > 0).length;
-  return `<div class="card vol">${etiquetaWidget('var(--fuego)', 'pesa', 'Volumen', '<span class="t-ter xs">4 semanas</span>')}
+  return `<div class="card vol">${cab('<span class="t-ter xs">4 semanas</span>')}
     <div class="wn xl">${miles(v1)}<small>kg</small></div><div class="ws vol-n">${chip}${p == null ? 'movidos en las últimas 4 semanas' : 'que las 4 semanas anteriores'}</div>
     ${hechas >= 3 ? gf({ pts: sem, unidad: 'kg', alto: 168, cero: true, mejor: 'max', color: 'var(--fuego)', fmt: v => miles(v), titulo: 'Volumen semanal', etq: fcorta, sinMedio: false, tip: x => [`${miles(x.v)} kg`, `Semana del ${fcorta(x.f)}${x.parcial ? ' · en curso' : ''}`] }) + `<div class="gf-ley"><span><i style="background:var(--fuego)"></i>kg movidos por semana</span>${sem[sem.length - 1].v ? '<span><i class="h" style="border-color:var(--fuego)"></i>Esta semana, sin cerrar</span>' : ''}</div>`
       : gfVacio('grafica', 'Entrena 3 semanas para ver tu curva', `Llevas ${hechas} ${hechas === 1 ? 'semana' : 'semanas'} con entrenos.`)}</div>`;
 }
+
+// Series por grupo muscular: esta semana y la anterior. Por brazos, 1I + 1D = una serie: lo dice cada sesión (lados).
+// Solo las del 21 y 22-12-2026, cuando ya se hacía por brazos pero aún no se guardaba, salen de la rutina.
+let volVista = 'kg';
+const porBrazos = (id, x) => !!x.lados || (x.fecha >= '2026-12-21' && x.fecha <= '2026-12-22' && (S.rutina || []).some(d => d.ejercicios.some(e => e.ej === id && e.lados)));
+function seriesSemana() {
+  const w1 = lunes(hoy()), w0 = fMenos(w1, 7), g = {};
+  Object.entries(S.logs).forEach(([id, ls]) => ls.forEach(x => {
+    const w = lunes(x.fecha); if (w !== w1 && w !== w0) return;
+    const grupo = ej(id).grupo, t = g[grupo] = g[grupo] || [0, 0];
+    t[w === w1 ? 0 : 1] += porBrazos(id, x) ? Math.ceil(x.sets.length / 2) : x.sets.length;
+  }));
+  return Object.entries(g).map(([n, [ahora, antes]]) => ({ n, ahora, antes })).sort((a, b) => b.ahora - a.ahora || b.antes - a.antes);
+}
+function barrasSeries() {
+  const l = seriesSemana(); if (!l.length) return gfVacio('pesa', 'Sin series recientes', 'Ni esta semana ni la anterior.');
+  const max = Math.max(...l.flatMap(x => [x.ahora, x.antes])), ancho = v => v / max * 100;
+  const cero = !l.some(x => x.ahora); // lunes antes de entrenar: el dato es la semana anterior, no una columna de ceros
+  return `${cero ? '<div class="ws">Aún sin series esta semana</div>' : ''}<div class="mus${cero ? ' cero' : ''}"><div class="mus-cab" aria-hidden="true">${cero ? '<span>La anterior</span>' : '<span>Esta</span><span>Antes</span>'}</div>${l.map(x => `<div class="mus-f" role="img" aria-label="${esc(x.n)}: ${x.ahora} series esta semana, ${x.antes} la anterior"><span class="mus-n">${esc(x.n)}</span>
+    <span class="mus-b">${cero ? '' : `<i style="width:${ancho(x.ahora)}%"></i>`}<i class="antes" style="width:${ancho(x.antes)}%"></i></span><span class="mus-v">${cero ? `<b>${x.antes}</b>` : `<b>${x.ahora}</b><small>${x.antes}</small>`}</span></div>`).join('')}</div>
+    ${cero ? '' : '<div class="gf-ley"><span><i style="background:var(--fuego)"></i>Esta semana, sin cerrar</span><span><i style="background:var(--s3)"></i>La anterior</span></div>'}`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-vol]'); if (!b) return;
+  volVista = b.dataset.vol; b.closest('.vol').outerHTML = tarjetaVolumen(); cablearGraficas($('#app'));
+  $(`[data-vol="${volVista}"]`).focus({ preventScroll: true });
+});
 
 // ---------- Gasto en Comida / Ajustes ----------
 function textoGasto(g) { return g.real ? `Tu gasto real: ${miles(g.v)} kcal (con ${g.n} días de datos)` : `Tu gasto: ~${miles(Math.round(g.v / 10) * 10)} kcal (fórmula; aún pocos datos)`; }
@@ -304,12 +375,6 @@ function seccionCintura() {
   return h + '</div>';
 }
 
-// ---------- Inicio: ritmo y cintura en "Tu cuerpo" ----------
-function filaRitmoInicio() {
-  const c = cinturas(), u = c[c.length - 1];
-  return `${filaRitmo('margin-top:12px')}${u ? `<div class="row xs mut" style="margin-top:8px;justify-content:space-between"><span>Cintura: <b style="color:var(--txt)">${kg(u.cm)} cm</b>${c.length > 1 ? ` (${signo(u.cm - c[0].cm)}${kg(Math.abs(Math.round((u.cm - c[0].cm) * 10) / 10))} desde el inicio)` : ''}</span></div>` : ''}`;
-}
-
 // ---------- Comidas habituales: "lo de siempre" sin IA ----------
 const habituales = () => S.habituales || [];
 const mismoNombre = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
@@ -324,27 +389,41 @@ function filaHabituales(momento) {
   const l = habituales().slice().sort((a, b) => (b.t === momento) - (a.t === momento) || (b.usos || 0) - (a.usos || 0));
   if (!l.length) return '';
   return `<div class="hab"><div class="row" style="margin-bottom:8px"><span class="t4 sp">Lo de siempre</span><span class="t-ter xs">Un toque y listo</span></div>
-    <div class="hab-fila">${l.map(h => `<button class="hab-chip" data-hab="${esc(h.id)}">${h.foto ? `<img src="${h.foto}" alt="">` : `<span class="ph">${ic('estrella', 14)}</span>`}<span class="sp"><b>${esc(h.n)}</b><span>${h.kcal} kcal · P ${h.p}</span></span></button>`).join('')}</div><div id="habSel"></div></div>`;
+    <div class="hab-fila">${l.map(h => `<div class="hab-chip"><button class="hab-go" data-hab="${esc(h.id)}">${h.foto ? `<img src="${esc(h.foto)}" alt="">` : `<span class="ph">${ic('estrella', 14)}</span>`}<span class="sp"><b>${esc(h.n)}</b><span>${miles(h.kcal)} kcal · P ${esc(h.p)}</span></span></button><button class="hab-rac" data-habr="${esc(h.id)}" aria-label="Elegir ración de ${esc(h.n)}">×1</button></div>`).join('')}</div><div id="habSel"></div></div>`;
 }
-function cablearHabituales(sh, momento, fecha, luego) {
-  $$('[data-hab]', sh).forEach(b => b.onclick = () => {
-    const h = habituales().find(x => x.id === b.dataset.hab); if (!h) return;
-    $$('[data-hab]', sh).forEach(x => x.classList.toggle('on', x === b));
+// El único camino para apuntar una habitual (hoja de añadir e Inicio): la comida con su foto y su hora, y un uso más
+function apuntarHabitual(h, r, m, fecha) {
+  const q = v => Math.round(v * r), et = r === 1 ? '' : ` (${RACIONES.find(x => x[0] === r)[1]})`;
+  const c = { n: h.n + et, t: m, kcal: q(h.kcal), p: q(h.p), carb: q(h.carb), grasa: q(h.grasa), foto: h.foto || undefined, h: fecha === hoy() ? new Date().toTimeString().slice(0, 5) : HORA_MOMENTO[m] || '14:00' };
+  S.comidas = S.comidas || {}; (S.comidas[fecha] = S.comidas[fecha] || []).push(c);
+  h.usos = (h.usos || 0) + 1; guardar(); return c;
+}
+// Apuntar de un toque, con Deshacer (Inicio y hoja de añadir)
+function apuntarConDeshacer(h, r, m, fecha) {
+  const usos = h.usos, c = apuntarHabitual(h, r, m, fecha);
+  avisoDeshacerPend(`Apuntado en ${nombreMomento(m).toLowerCase()}: ${c.n}`, () => {
+    const l = S.comidas[fecha] || [], i = l.indexOf(c); if (i < 0) return;
+    l.splice(i, 1); h.usos = usos; guardar(); render();
+  });
+}
+// Tocar el chip apunta una ración; "×1" abre el panel para elegir otra o quitarla de habituales
+function cablearHabituales(sh, momento, fecha) {
+  const buscar = id => habituales().find(x => x.id === id);
+  const apuntar = (h, r) => { apuntarConDeshacer(h, r, momento(), fecha); cerrarHoja(); };
+  $$('[data-hab]', sh).forEach(b => b.onclick = () => { const h = buscar(b.dataset.hab); if (h) apuntar(h, 1); });
+  $$('[data-habr]', sh).forEach(b => b.onclick = () => {
+    const h = buscar(b.dataset.habr), chip = b.parentElement; if (!h) return;
+    $$('.hab-chip', sh).forEach(x => x.classList.toggle('on', x === chip));
     let r = 1;
     const pintar = () => {
       const q = v => Math.round(v * r);
-      $('#habSel', sh).innerHTML = `<div class="hab-panel"><div class="row"><div class="sp"><div class="t4">${esc(h.n)}</div><div class="xs mut" style="margin-top:2px">${q(h.kcal)} kcal · <span style="color:var(--prot)">P ${q(h.p)}</span> · <span style="color:var(--carb)">C ${q(h.carb)}</span> · <span style="color:var(--grasa)">G ${q(h.grasa)}</span></div></div>
+      $('#habSel', sh).innerHTML = `<div class="hab-panel"><div class="row"><div class="sp"><div class="t4">${esc(h.n)}</div><div class="xs mut" style="margin-top:2px">${miles(q(h.kcal))} kcal · <span style="color:var(--prot)">P ${q(h.p)}</span> · <span style="color:var(--carb)">C ${q(h.carb)}</span> · <span style="color:var(--grasa)">G ${q(h.grasa)}</span></div></div>
         <button class="icono" id="habQuita" aria-label="Quitar de habituales" style="width:32px;height:32px">${ic('basura', 15)}</button></div>
         <div class="row" style="margin-top:12px;gap:10px"><span class="xs mut">Ración</span><div class="tabs sp" style="margin:0">${RACIONES.map(([v, t]) => `<button class="${v === r ? 'on' : ''}" data-rac="${v}">${t}</button>`).join('')}</div></div>
         <button class="btn pri" id="habOk" style="margin-top:12px">${ic('check', 18)}${textoGuardarEn(momento(), fecha).replace('Guardar', 'Apuntar')}</button></div>`;
       $$('[data-rac]', sh).forEach(x => x.onclick = () => { r = +x.dataset.rac; pintar(); });
-      $('#habQuita', sh).onclick = async () => { if (!await confirmar(`¿Quitar «${h.n}» de habituales?`, '', 'Quitar')) return; quitarHabitual(h.n); guardar(); b.remove(); $('#habSel', sh).innerHTML = ''; toast('Quitada de habituales'); };
-      $('#habOk', sh).onclick = () => {
-        const m = momento(), et = RACIONES.find(x => x[0] === r)[1];
-        S.comidas = S.comidas || {};
-        (S.comidas[fecha] = S.comidas[fecha] || []).push({ n: r === 1 ? h.n : `${h.n} (${et})`, t: m, kcal: q(h.kcal), p: q(h.p), carb: q(h.carb), grasa: q(h.grasa), foto: h.foto || undefined, h: fecha === hoy() ? new Date().toTimeString().slice(0, 5) : HORA_MOMENTO[m] || '14:00' });
-        h.usos = (h.usos || 0) + 1; guardar(); cerrarHoja(); toast(`${nombreMomento(m)}: +${q(h.kcal)} kcal`);
-      };
+      $('#habQuita', sh).onclick = async () => { if (!await confirmar(`¿Quitar «${h.n}» de habituales?`, '', 'Quitar')) return; quitarHabitual(h.n); guardar(); chip.remove(); $('#habSel', sh).innerHTML = ''; toast('Quitada de habituales'); };
+      $('#habOk', sh).onclick = () => apuntar(h, r);
       setTimeout(() => $('#habSel', sh).scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50);
     };
     pintar();
@@ -359,14 +438,14 @@ function editarComida(fecha, i, luego) {
   let t = momentoDe(c);
   // Cada cifra con su color de dato (kcal lima, proteína azul, carbos ámbar, grasa rosa)
   const campo = (k, n, v, col, u) => `<label class="ec-c" style="--c:${col}"><span class="ec-l"><i></i>${n}</span><span class="ec-v"><input class="campo" data-ec="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(verNum(v || 0))}" aria-label="${n} (${u})"><small>${u}</small></span></label>`;
-  hoja(`<div class="ec-cab">${c.foto ? `<img class="ec-img" src="${c.foto}" alt="">` : `<span class="ec-img ph ${t}">${esc((c.n || '?').trim().charAt(0).toUpperCase())}</span>`}<div class="sp"><div class="eyebrow">Editar comida${fecha !== hoy() ? ` · ${esc(fbonita(fecha))}` : ''}</div>
+  hoja(`<div class="ec-cab">${c.foto ? `<img class="ec-img" src="${esc(c.foto)}" alt="">` : `<span class="ec-img ph ${esc(t)}">${esc((c.n || '?').trim().charAt(0).toUpperCase())}</span>`}<div class="sp"><div class="eyebrow">Editar comida${fecha !== hoy() ? ` · ${esc(fbonita(fecha))}` : ''}</div>
     <input class="campo ec-n" id="ecN" value="${esc(c.n)}" autocomplete="off" aria-label="Nombre"></div></div>
     ${selectorMomento(t, 'data-em')}
     <div class="ec-grid">${campo('kcal', 'Calorías', c.kcal, 'var(--acc)', 'kcal')}${campo('p', 'Proteína', c.p, 'var(--azul)', 'g')}${campo('carb', 'Carbos', c.carb, 'var(--ambar)', 'g')}${campo('grasa', 'Grasa', c.grasa, 'var(--rosa)', 'g')}</div>
     <div style="margin-top:14px">${interruptorHabitual(esHabitual(c), 'id="ecHab"')}</div>
     <div class="row" style="margin-top:16px;gap:8px"><button class="btn peligro sp" id="ecDel">${ic('basura', 17)}Borrar</button><button class="btn pri sp" id="ecOk" style="margin:0">Guardar</button></div>`, luego, sh => {
     $$('[data-em]', sh).forEach(b => b.onclick = () => { t = b.dataset.em; marcarMomento(sh, 'data-em', b); });
-    $('#ecDel', sh).onclick = async () => { if (!await confirmar('¿Borrar esta comida?')) return; S.comidas[fecha].splice(i, 1); guardar(); cerrarHoja(); toast('Comida borrada'); };
+    $('#ecDel', sh).onclick = async () => { if (!await confirmar('¿Borrar esta comida?')) return; borrarComida(fecha, i); cerrarHoja(); toast('Comida borrada'); };
     $('#ecOk', sh).onclick = () => {
       const v = {}; let mal = false;
       $$('[data-ec]', sh).forEach(x => { const n = +leerNum(x.value || '0'); if (!Number.isFinite(n) || n < 0 || n > 9999) mal = true; else v[x.dataset.ec] = Math.round(n); });
