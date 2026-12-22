@@ -224,6 +224,7 @@ const entre = (min, max) => v => Number.isFinite(v) && v >= min && v <= max;
 const cadena = max => v => typeof v === 'string' && v.length <= max;
 const siNo = v => typeof v === 'boolean';
 const esFecha = v => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && fstr(fdate(v)) === v;
+const esHora = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const esClave = v => typeof v === 'string' && /^[\w-]{1,60}$/.test(v);
 const esCifra = v => Number.isFinite(v) || (typeof v === 'string' && v.length <= 10 && Number.isFinite(+v)); // kg y reps en curso ('' incluido)
 // Fotos e ids de foto: solo como los genera la app (van a src= y a IndexedDB)
@@ -260,6 +261,7 @@ const FORMA = {
   comidas: mapa(esFecha, lista(forma({ ...MACROS, n: cadena(200), h: cadena(5), fotosId: lista(esIdFoto, 0, 20), consejo: cadena(2000) }, 'n', 'kcal'))),
   agua: mapa(esFecha, entre(0, 100)),
   salud: mapa(esFecha, forma({ pasos: entre(0, 200000), kcal: entre(0, 20000), km: entre(0, 500), t: cadena(20), sueno: entre(0, 24) })),
+  sueno: mapa(esFecha, forma({ d: esHora, a: esHora }, 'd', 'a')),
   pesos: lista(forma({ f: esFecha, kg: entre(30, 300) }, 'f', 'kg')),
   cintura: lista(forma({ f: esFecha, cm: entre(40, 250) }, 'f', 'cm')),
   fotosProgreso: lista(forma({ id: esIdFoto, f: esFecha, t: v => TIPOS_FOTO.some(x => x[0] === v) }, 'id', 'f', 't')),
@@ -393,6 +395,7 @@ function motivoRechazo(c, hasta = (S.chat || []).length) {
   if (t === 'meta_agua') return ent('vasos', 4, 20);
   if (t === 'meta_peso') return c.quitar === true ? ((S.perfil || {}).metaPeso ? '' : 'no tiene ninguna meta de peso fijada') : num('kg', 40, 200); // el mismo rango que en Cuerpo
   if (t === 'agua') return ent('vasos', 0, 30);
+  if (t === 'sueno') return !horasSueno(c.dormido, c.despierto) ? '"dormido" y "despierto" son horas "HH:MM" con entre 30 min y 16 h de diferencia' : c.fecha == null || (esFecha(c.fecha) && c.fecha <= hoy()) ? '' : '"fecha" es el día en que se despertó (AAAA-MM-DD), hoy o antes';
   if (t === 'pesaje') return num('kg', 30, 250);
   if (t === 'cintura') return num('cm', 40, 200);
   if (t === 'comida') return (c.foto == null || fotoChat(c.foto, hasta) ? '' : 'no hay ninguna foto suya en el chat con ese número') || texto('n', 60) || num('kcal', 0, 3000) || num('p', 0, 300) || num('carb', 0, 600, true) || num('grasa', 0, 300, true) || (c.momento == null || MOMENTOS.some(m => m[0] === c.momento) ? '' : `"momento" es uno de: ${MOMENTOS.map(m => m[0]).join(', ')}`);
@@ -459,6 +462,7 @@ function textoCambio(c) {
     meta_pasos: () => `Meta de pasos: <b>${esc(miles(+c.pasos))}</b> al día`,
     meta_agua: () => `Objetivo de agua: <b>${num(c.vasos)} vasos</b> al día`,
     meta_peso: () => c.quitar === true ? 'Quitar la <b>meta de peso</b>' : `Meta de peso: <b>${num(Math.round(+c.kg * 10) / 10)} kg</b>`,
+    sueno: () => `Sueño${c.fecha && c.fecha !== hoy() ? ` del ${fcorta(c.fecha)}` : ' de anoche'}: <b>${txtSueno(horasSueno(c.dormido, c.despierto) || 0)}</b> (${esc(c.dormido)} – ${esc(c.despierto)})`,
     agua: () => `Agua de hoy: <b>${num(c.vasos)} ${+c.vasos === 1 ? 'vaso' : 'vasos'}</b>`,
     pesaje: () => `Peso de hoy: <b>${num(c.kg)} kg</b>`,
     cintura: () => `Cintura de hoy: <b>${num(c.cm)} cm</b>`,
@@ -585,6 +589,7 @@ function aplicarCambio(c) {
     if (c.tipo === 'meta_pasos') S.perfil = Object.assign(S.perfil || {}, { metaPasos: +c.pasos });
     if (c.tipo === 'meta_agua') S.perfil = Object.assign(S.perfil || {}, { metaVasos: +c.vasos });
     if (c.tipo === 'meta_peso') { S.perfil = Object.assign(S.perfil || {}, { metaPeso: d10(c.kg) }); if (c.quitar === true) delete S.perfil.metaPeso; }
+    if (c.tipo === 'sueno') ponerSueno(c.fecha || f, c.dormido, c.despierto);
     if (c.tipo === 'agua') S.agua = Object.assign(S.agua || {}, { [f]: +c.vasos });
     if (c.tipo === 'pesaje') S.pesos = (S.pesos || []).filter(x => x.f !== f).concat({ f, kg: d10(c.kg) }).slice(-400);
     if (c.tipo === 'cintura') S.cintura = (S.cintura || []).filter(x => x.f !== f).concat({ f, cm: d10(c.cm) }).slice(-200);
@@ -640,7 +645,7 @@ function aplicarCambio(c) {
 // ese trozo sigue igual que justo después de aplicar: si el usuario lo ha vuelto a tocar, no se pisa su cambio.
 // Lo que guarda cada tipo de la app (no del plan) en S: se restaura entero (son listas o mapas pequeños)
 const campos = (c, mas) => ({ k: 'campos', c, v: Object.fromEntries(c.map(x => [x, S[x]])), ...mas });
-const CAMPO_CAMBIO = { foto_progreso: 'fotosProgreso', pendiente: 'pendientes', pendiente_hecho: 'pendientes', pendiente_quitar: 'pendientes', agua: 'agua', pesaje: 'pesos', cintura: 'cintura', ajuste_maquina: 'ajustes', no_hay: 'noHay' };
+const CAMPO_CAMBIO = { foto_progreso: 'fotosProgreso', pendiente: 'pendientes', pendiente_hecho: 'pendientes', pendiente_quitar: 'pendientes', agua: 'agua', sueno: 'sueno', pesaje: 'pesos', cintura: 'cintura', ajuste_maquina: 'ajustes', no_hay: 'noHay' };
 const trozoCambio = c => {
   const t = c.tipo;
   if (t === 'peso') return { k: 'peso', ej: c.ej, v: (S.proxPeso || {})[c.ej] };
@@ -750,6 +755,7 @@ function yaAplicado(c) {
   if (c.tipo === 'meta_pasos') return META_PASOS() === +c.pasos;
   if (c.tipo === 'meta_agua') return (S.perfil || {}).metaVasos === +c.vasos;
   if (c.tipo === 'meta_peso') return c.quitar === true ? !(S.perfil || {}).metaPeso : (S.perfil || {}).metaPeso === Math.round(+c.kg * 10) / 10;
+  if (c.tipo === 'sueno') { const x = suenoMano(c.fecha || hoy()); return !!x && x.d === c.dormido && x.a === c.despierto; }
   if (c.tipo === 'agua') return vasosHoy() === +c.vasos;
   if (c.tipo === 'pesaje') return (S.pesos || []).some(x => x.f === hoy() && x.kg === Math.round(+c.kg * 10) / 10);
   if (c.tipo === 'cintura') return (S.cintura || []).some(x => x.f === hoy() && x.cm === Math.round(+c.cm * 10) / 10);

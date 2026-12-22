@@ -419,7 +419,7 @@ function cablearCopia() {
 // S.pendientes = [{id, txt, creado, hecho?, accion?, de?}], que se tacha con el círculo, y los avisos que calcula la app,
 // que se ocultan solo por hoy con la ✕. Lo suyo va primero (lo último apuntado arriba).
 const MAX_PEND_TXT = 80;
-// accion 'sueno': tocarlo abre la guía del atajo en la parte del sueño; se da por hecho solo en cuanto llega el primer dato
+// accion 'sueno': tocarlo abre la hoja para apuntar el sueño; se da por hecho solo en cuanto hay una noche
 const pendientesPropios = () => (S.pendientes || []).filter(p => !p.hecho && !(p.accion === 'sueno' && ultimoSueno()));
 function nuevoPendiente(txt, de, accion) {
   const t = String(txt == null ? '' : txt).replace(/\s+/g, ' ').trim().slice(0, MAX_PEND_TXT); if (!t) return null;
@@ -427,11 +427,11 @@ function nuevoPendiente(txt, de, accion) {
   if (de) p.de = de; if (accion) p.accion = accion;
   S.pendientes = (S.pendientes || []).concat(p); return p;
 }
-const subPendiente = p => p.accion === 'sueno' ? 'Toca y te enseño cómo, paso a paso'
+const subPendiente = p => p.accion === 'sueno' ? 'Toca y pon las dos horas'
   : `${p.de === 'ia' ? 'Lo apuntó tu entrenador' : 'Lo apuntaste'} ${p.creado === hoy() ? 'hoy' : p.creado === fMenos(hoy(), 1) ? 'ayer' : `el ${fcorta(p.creado)}`}`;
 function pendientesHoy() {
   const f = hoy(), ocult = (S.avisosOcultos || {})[f] || [];
-  const l = pendientesPropios().slice().reverse().map(p => ({ id: 'u:' + p.id, propio: p.id, txt: p.txt, sub: subPendiente(p), accion: p.accion === 'sueno' ? abrirGuiaSueno : hojaPendientes }));
+  const l = pendientesPropios().slice().reverse().map(p => ({ id: 'u:' + p.id, propio: p.id, txt: p.txt, sub: subPendiente(p), accion: p.accion === 'sueno' ? () => hojaSueno() : hojaPendientes }));
   const add = (id, icono, txt, sub, accion) => { if (!ocult.includes(id)) l.push({ id, icono, txt, sub, accion }); };
   if (tocaPrueba()) add('prueba', 'grafica', 'Prueba de composición', ultimaPrueba() ? `Toca repetirla (hace ${diasDesdePrueba()} días)` : 'Pídela en el gym: báscula de bioimpedancia', () => nuevaPrueba(render));
   const ff = fechasFotos()[0], dFotos = ff ? Math.floor((fdate(f) - fdate(ff)) / 864e5) : null;
@@ -517,13 +517,12 @@ function contextoPendientes() {
   const pr = pendientesPropios(), auto = pendientesHoy().filter(p => !p.propio);
   return `PENDIENTE (su lista de Inicio; para marcar o quitar uno usa su id): ${pr.length ? pr.slice(-30).map(p => `[${p.id}] ${p.txt}`).join('; ') + (pr.length > 30 ? ` (y ${pr.length - 30} más antiguos: leer_datos pendientes)` : '') : 'nada apuntado'}.${auto.length ? ` Avisos que pone la app sola (no los toques): ${auto.map(p => p.txt).join(', ')}.` : ''}`;
 }
-// Una sola vez (21-12-2026): le pidió al entrenador apuntar "añadir el sueño al atajo" y no se apuntó. Si tiene Salud
-// conectada y aún no llega el sueño, queda en Pendiente; si lo borra o lo hace, no vuelve (S.correcciones).
+// Una sola vez (22-12-2026): el atajo no podía mandar el sueño (duerme sin reloj). Se quita el pendiente que lo pedía: ahora se apunta en Inicio.
 function pendienteSueno() {
-  const id = 'pendSueno2112'; S.correcciones = S.correcciones || [];
+  const id = 'pendSueno2212'; S.correcciones = S.correcciones || [];
   if (S.correcciones.includes(id)) return;
   S.correcciones.push(id);
-  if ((confCopia() || saludDias().length) && !ultimoSueno() && !(S.pendientes || []).some(p => p.accion === 'sueno')) nuevoPendiente('Añadir el sueño al atajo de Salud', 'ia', 'sueno');
+  S.pendientes = (S.pendientes || []).filter(p => p.accion !== 'sueno' || p.hecho);
   guardar();
 }
 

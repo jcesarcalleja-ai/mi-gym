@@ -69,6 +69,7 @@ SI TE PIDE CAMBIAR O APUNTAR ALGO DE LA APP (su plan, un pendiente, el agua, su 
   {"tipo":"meta_agua","vasos":n}  (objetivo diario de agua en vasos de 250 ml, 4-20)
   {"tipo":"meta_peso","kg":n}  (su meta de peso corporal, 40-200: «quiero llegar a 80»; para quitarla, {"tipo":"meta_peso","quitar":true}. Lo que pesa hoy es "pesaje", no esto)
   {"tipo":"agua","vasos":n}  (vasos que lleva HOY en total: si dice "me he bebido 2 más", súmalos a los que ya lleva)
+  {"tipo":"sueno","dormido":"HH:MM","despierto":"HH:MM"}  (a qué hora se durmió y se despertó anoche; otra noche: añade "fecha", el día en que se despertó. Si falta una de las dos horas, pregúntasela)
   {"tipo":"pesaje","kg":n}  (su peso corporal de hoy)
   {"tipo":"cintura","cm":n}  (su cintura de hoy)
   {"tipo":"comida","n":"...","kcal":n,"p":n,"carb":n,"grasa":n,"momento":"desayuno|comida|cena|picoteo"}  (apuntar lo que ha comido hoy; estima las cifras con cabeza si no te las da. Si te mandó foto del plato, añade "foto":n, su número en ese mensaje, 1 = la primera)
@@ -115,7 +116,7 @@ const datosActuales = () => `<datos_actuales>\n${contextoHoy()}\n</datos_actuale
 // ---------- Acceso a todo: herramientas que el entrenador usa cuando le hacen falta ----------
 const HERRAMIENTAS = [
   { name: 'leer_datos', description: 'Lee un apartado de los datos de su app (JSON compacto). La rutina, las últimas 4 sesiones de cada ejercicio, los récords, los pesajes, la cintura y la báscula recientes, la comida de los últimos días, pasos, sueño, agua y pendientes ya los tienes en <datos_fijos> y <datos_actuales>: no los pidas. Sin desde/hasta llega solo lo más reciente: acota siempre por fechas (AAAA-MM-DD) cuando puedas. En logs cada serie "60x8" es {"kg":60,"reps":8}. Si una lista trae "total", va recortada y cada clave es su posición real en ella.',
-    input_schema: { type: 'object', properties: { apartado: { type: 'string', description: 'logs (series de cada ejercicio), comidas, salud (pasos, sueño… por día), agua, pesos, cintura, cuerpo (báscula), dias, rutina, ajustes (de cada máquina), pendientes, perfil, resumenes, cambiosHechos, memoria, planDia, activa (entreno en curso), proxPeso, habituales, platosHabituales, productos (de marca recordados), fotosProgreso (lista), o "todo" para ver qué apartados hay' }, desde: { type: 'string' }, hasta: { type: 'string' } }, required: ['apartado'] } },
+    input_schema: { type: 'object', properties: { apartado: { type: 'string', description: 'logs (series de cada ejercicio), comidas, salud (pasos… por día), sueno (horas de cada noche), agua, pesos, cintura, cuerpo (báscula), dias, rutina, ajustes (de cada máquina), pendientes, perfil, resumenes, cambiosHechos, memoria, planDia, activa (entreno en curso), proxPeso, habituales, platosHabituales, productos (de marca recordados), fotosProgreso (lista), o "todo" para ver qué apartados hay' }, desde: { type: 'string' }, hasta: { type: 'string' } }, required: ['apartado'] } },
   { name: 'ver_fotos_cuerpo', description: 'Ve sus fotos de progreso del cuerpo guardadas en la app. Sin fechas: la primera y la última. Máximo 6 fotos por llamada.',
     input_schema: { type: 'object', properties: { fechas: { type: 'array', items: { type: 'string' }, description: 'AAAA-MM-DD' }, posturas: { type: 'array', items: { type: 'string', enum: ['frente', 'perfil', 'espalda'] } } } } },
   { name: 'ver_fotos_comida', description: 'Ve las fotos de lo que comió un día.', input_schema: { type: 'object', properties: { fecha: { type: 'string', description: 'AAAA-MM-DD; si falta, hoy' } } } },
@@ -599,7 +600,7 @@ const preguntaCorta = q => String(q || '').replace(/\s+ejercicio por ejercicio y
 const VENTANA_DESHACER = 10 * 60e3;
 let pilaDeshacer = [];
 const deshacerVivo = (m, ci) => pilaDeshacer.some(x => x.m === m && x.ci === ci && Date.now() - x.t < VENTANA_DESHACER);
-const estadoVisible = () => JSON.stringify([S.logs, S.fotosProgreso, ejAbierto, S.rutina, S.activa, S.siguiente, S.perfil, S.planDia, S.proxPeso, S.dias, S.comidas && S.comidas[hoy()], (S.memoria || []).length, S.pendientes, S.agua, S.pesos, S.cintura, S.ajustes, tab]);
+const estadoVisible = () => JSON.stringify([S.logs, S.fotosProgreso, ejAbierto, S.rutina, S.activa, S.siguiente, S.perfil, S.planDia, S.proxPeso, S.dias, S.comidas && S.comidas[hoy()], (S.memoria || []).length, S.pendientes, S.agua, S.sueno, S.pesos, S.cintura, S.ajustes, tab]);
 function abrirEntrenador(preguntaInicial) {
   if (!claveIA()) { hoja(`<div class="t2">Entrenador</div><p class="mut" style="margin:8px 0 14px">Primero pega tu clave de la API de Claude en <b>Ajustes → Inteligencia artificial</b>.</p><button class="btn pri" id="irk">Ir a Ajustes</button>`, null, sh => { $('#irk', sh).onclick = () => { cerrarHoja(); tab = 'ajustes'; render(); }; }); return; }
   S.chat = limpiarFallidos(S.chat || []);

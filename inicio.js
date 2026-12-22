@@ -222,7 +222,8 @@ function vInicio() {
   on('iniNota', hojaNota);
   on('iniIA', () => abrirEntrenador());
   on('iniSalud', () => hojaAjuste('salud'));
-  on('iniSueno', abrirGuiaSueno);
+  on('iniSueno', () => hojaSueno());
+  on('iniSuenoHoy', e => { e.stopPropagation(); hojaSueno(); }); // dentro del widget que abre la actividad
   cablearAgua();
   on('iniMandar', e => { e.stopPropagation(); mandarPasosAhora(); }); // dentro del widget que abre la actividad: solo manda
   // Descanso en directo en el widget del entreno en curso

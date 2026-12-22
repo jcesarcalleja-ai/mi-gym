@@ -76,9 +76,34 @@ function tarjetaActividad() {
     <div class="pasos-sem" style="--meta:${Math.round(meta / max * H)}px">${dias.map(bar).join('')}</div>${x.viejo ? `<button class="ini-mandar" id="iniMandar" aria-label="Mandar mis pasos ahora">${ic('reinicio', 14)}Mandar mis pasos</button>` : `<div class="ini-pie">${pie}</div>`}</section>`;
 }
 
-// ---------- Sueño (lo manda el mismo atajo: &sueno=<horas>; la fecha es el día en que te despiertas) ----------
-const suenoDe = f => { const v = +((S.salud || {})[f] || {}).sueno; return v > 0 ? v : null; };
-function ultimoSueno() { const f0 = hoy(), f = saludDias().filter(k => k <= f0 && suenoDe(k)).pop(); return f ? { f, h: suenoDe(f) } : null; }
+// ---------- Sueño: se apunta a mano (no duerme con reloj y sin él el iPhone solo estima el rato en la cama) ----------
+// S.sueno = {fecha en que se despierta: {d: hora a la que se durmió, a: hora a la que se despertó}}. Manda sobre lo que llegue de Salud (S.salud[f].sueno).
+const minHora = v => +v.slice(0, 2) * 60 + +v.slice(3);
+// Horas entre dormirse y despertarse, pasando por medianoche; null si no puede ser (menos de 30 min o más de 16 h)
+const horasSueno = (d, a) => { if (!esHora(d) || !esHora(a)) return null; const m = (minHora(a) - minHora(d) + 1440) % 1440; return m >= 30 && m <= 960 ? m / 60 : null; };
+const suenoMano = f => { const x = (S.sueno || {})[f]; return x && horasSueno(x.d, x.a) ? x : null; };
+const suenoDe = f => { const x = suenoMano(f), v = x ? horasSueno(x.d, x.a) : +((S.salud || {})[f] || {}).sueno; return v > 0 ? v : null; };
+const suenoDias = () => [...new Set([...saludDias(), ...Object.keys(S.sueno || {})])].filter(k => k <= hoy() && suenoDe(k)).sort();
+function ultimoSueno() { const f = suenoDias().pop(); return f ? { f, h: suenoDe(f) } : null; }
+function ponerSueno(f, d, a) {
+  const l = Object.entries({ ...(S.sueno || {}), [f]: { d, a } }).sort((x, y) => x[0].localeCompare(y[0])).slice(-400);
+  S.sueno = Object.fromEntries(l);
+}
+// Hoja con las dos horas (salen puestas las de esa noche o las de la última vez)
+function hojaSueno(f = hoy()) {
+  const ya = suenoMano(f), k = Object.keys(S.sueno || {}).sort().pop(), x = ya || (k && suenoMano(k)) || { d: '00:30', a: '08:00' };
+  hoja(`<div class="t2" style="margin-bottom:4px">${f === hoy() ? 'Sueño de anoche' : `Sueño · ${fcorta(f)}`}</div><p class="mut sm">¿A qué hora te dormiste y a qué hora te despertaste?</p>
+    <div class="sue-horas"><label><span>Me dormí</span><input class="campo" type="time" id="sueD" value="${esc(x.d)}"></label><label><span>Me desperté</span><input class="campo" type="time" id="sueA" value="${esc(x.a)}"></label></div>
+    <div class="sue-tot" id="sueTot" aria-live="polite"></div>
+    <button class="btn pri" id="sueOk">Guardar</button>${ya ? '<button class="btn" id="sueNo" style="margin-top:10px">Quitar esta noche</button>' : ''}`, null, sh => {
+    const d = $('#sueD', sh), a = $('#sueA', sh), h = () => horasSueno(d.value, a.value);
+    const pinta = () => { const v = h(); $('#sueTot', sh).textContent = v ? `Dormiste ${txtSueno(v)}` : 'Revisa las horas'; $('#sueOk', sh).disabled = !v; };
+    d.oninput = a.oninput = d.onchange = a.onchange = pinta; pinta();
+    const fin = (txt, hacer) => { const antes = S.sueno; hacer(); guardar(); cerrarHoja(); render(); avisoDeshacerPend(txt, () => { S.sueno = antes; guardar(); render(); }); };
+    $('#sueOk', sh).onclick = () => { const v = h(); if (v) fin(`Sueño apuntado: ${txtSueno(v)}`, () => ponerSueno(f, d.value, a.value)); };
+    const no = $('#sueNo', sh); if (no) no.onclick = () => fin('Noche quitada', () => { S.sueno = { ...S.sueno }; delete S.sueno[f]; });
+  });
+}
 const horasMin = h => { const m = Math.round(h * 60); return [Math.floor(m / 60), m % 60]; };
 const txtSueno = h => { const [a, b] = horasMin(h); return `${a} h${b ? ` ${b} min` : ''}`; };
 // Widget de Inicio: lo dormido anoche y la semana L-D (raya a 8 h; en color las noches de 7 h o más)
@@ -87,14 +112,13 @@ function tarjetaSueno() {
   const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(l0); d.setDate(l0.getDate() + i); const f = fstr(d); return { f, i, h: suenoDe(f) || 0, fut: f > f0 }; });
   const bar = d => `<div class="sue-d${d.f === f0 ? ' hoy' : ''}${d.h >= 7 ? ' ok' : ''}${d.fut || !d.h ? ' fut' : ''}"><i style="height:${d.fut || !d.h ? 4 : Math.max(4, Math.round(Math.min(d.h, max) / max * H))}px"></i><span>${'LMXJVSD'[d.i]}</span></div>`;
   if (!u) return `<button class="card ini-w peq ini-sueno sin" id="iniSueno"><div class="ini-et indigo">${ic('luna', 16)}Sueño</div>
-    <div class="ini-sub">${confCopia() ? 'Duerme con el Apple Watch y añade el sueño al atajo.' : 'Conecta Salud del iPhone y verás aquí cómo duermes.'}</div>
-    <span class="ini-conectar">${confCopia() ? 'Cómo se hace' : 'Conectar'} ${ic('der', 14)}</span><div class="sue-sem">${dias.map(bar).join('')}</div></button>`;
+    <div class="ini-sub">Apunta a qué hora te duermes y te despiertas.</div>
+    <span class="ini-conectar">Apuntar anoche ${ic('der', 14)}</span><div class="sue-sem">${dias.map(bar).join('')}</div></button>`;
   const [a, b] = horasMin(u.h), cuando = u.f === f0 ? 'Anoche' : `Última: ${fcorta(u.f)}`;
   return `<section class="card ini-w peq ini-sueno" data-actividad="${esc(u.f)}" role="button" aria-label="Sueño: ${txtSueno(u.h)} (${cuando.toLowerCase()}). Ver por días"><div class="ini-et indigo">${ic('luna', 16)}Sueño</div>
     <div class="ini-big"><span data-cuenta>${a}</span><small>h</small>${b ? ` <span data-cuenta>${b}</span><small>min</small>` : ''}</div><div class="ini-sub">${cuando}</div>
-    <div class="sue-sem" style="--meta:${Math.round(8 / max * H)}px">${dias.map(bar).join('')}</div></section>`;
+    <div class="sue-sem" style="--meta:${Math.round(8 / max * H)}px">${dias.map(bar).join('')}</div>${u.f === f0 ? '' : `<button class="ini-mandar" id="iniSuenoHoy" aria-label="Apuntar el sueño de anoche">${ic('mas', 14)}Apuntar anoche</button>`}</section>`;
 }
-const abrirGuiaSueno = () => confCopia() ? comoConectarSalud(true) : hojaAjuste('salud');
 
 // ---------- Agua: vasos de 250 ml al día en S.agua = {fecha: vasos} ----------
 IC.menos = '<path d="M5 12h14"/>';
@@ -148,14 +172,14 @@ function hojaActividad(f0 = hoy()) {
         <div class="sp"><div class="n-xl">${miles(x.pasos)}</div><div class="mut xs">pasos${x.t && esHoy ? ` · hasta las ${esc(x.t)}` : ''}</div>
           <div class="row" style="gap:18px;margin-top:10px"><div><div class="t3">${esc(x.kcal)}<small class="mut xs"> kcal</small></div><div class="mut xs">${x.est ? 'aprox.' : 'activas'}</div></div><div><div class="t3">${esc(String(x.km).replace('.', ','))}<small class="mut xs"> km</small></div><div class="mut xs">andados</div></div></div></div></div>`
       : `<div class="vacio" style="padding:28px 12px 8px"><div class="t3">Sin pasos de este día</div><div class="mut sm">${esHoy ? 'Toca «Mandar mis pasos ahora» y vuelve a la app.' : 'Ese día el iPhone no llegó a mandarlos.'}</div></div>`}
-      ${(sn => `<div class="act-sueno${sn ? '' : ' sin'}"><span class="act-sueno-ic">${ic('luna', 16)}</span><div class="sp"><div class="t4">Sueño</div><div class="mut xs">${sn ? (esHoy ? 'Anoche' : 'La noche anterior') : ultimoSueno() ? 'Sin datos de esa noche' : 'Aún sin datos: duerme con el Apple Watch'}</div></div>${sn ? `<b>${txtSueno(sn)}</b>` : ultimoSueno() ? '' : '<button class="enlace" id="actSueno">Cómo</button>'}</div>`)(suenoDe(f))}
+      ${(sn => `<div class="act-sueno${sn ? '' : ' sin'}"><span class="act-sueno-ic">${ic('luna', 16)}</span><div class="sp"><div class="t4">Sueño</div><div class="mut xs">${(m => m ? `${m.d} – ${m.a}` : sn ? (esHoy ? 'Anoche' : 'La noche anterior') : 'Sin apuntar')(suenoMano(f))}</div></div>${sn ? `<b>${txtSueno(sn)}</b>` : ''}<button class="enlace" id="actSueno">${sn ? 'Cambiar' : 'Apuntar'}</button></div>`)(suenoDe(f))}
       <div class="pasos-sem">${dias.map(d => `<button class="ps-d${d.k === f ? ' hoy' : ''}${d.p >= meta ? ' ok' : ''}${d.fut ? ' fut' : ''}" ${d.fut ? 'disabled' : `data-adf="${d.k}"`} aria-label="${fbonita(d.k)}: ${miles(d.p)} pasos"><i style="height:${d.fut ? 4 : Math.max(4, Math.round(d.p / max * 44))}px"></i><span>${'LMXJVSD'[d.i]}</span></button>`).join('')}</div>
       ${esHoy ? `<button class="btn pri" id="actYa" style="margin-top:18px">${ic('reinicio', 18)}Mandar mis pasos ahora</button>
         <div class="mut xs" style="margin-top:8px;text-align:center">Abre el atajo «${ATAJO_PASOS}» del iPhone; después vuelve aquí.</div>` : ''}`;
     $$('[data-ad]', sh).forEach(b => b.onclick = () => { const d = fdate(f); d.setDate(d.getDate() + +b.dataset.ad); f = fstr(d); pinta(sh); });
     $$('[data-adf]', sh).forEach(b => b.onclick = () => { f = b.dataset.adf; pinta(sh); });
     const ya = $('#actYa', sh); if (ya) ya.onclick = mandarPasosAhora;
-    const ss = $('#actSueno', sh); if (ss) ss.onclick = abrirGuiaSueno;
+    const ss = $('#actSueno', sh); if (ss) ss.onclick = () => hojaSueno(f);
   };
   hoja('<div id="actH"></div>', null, pinta);
 }
@@ -166,8 +190,8 @@ function contextoSalud() {
   return l.length ? 'ACTIVIDAD DIARIA (app Salud del iPhone; el día de hoy puede estar a medias): ' + l.map(f => { const x = completarSalud(S.salud[f]); return `${f} ${x.pasos} pasos, ${x.kcal} kcal activas${x.est ? ' (estimadas)' : ''}, ${x.km} km`; }).join('; ') : 'ACTIVIDAD DIARIA: aún sin datos de la app Salud.';
 }
 function contextoSueno() {
-  const l = saludDias().filter(suenoDe).slice(-7);
-  return l.length ? `SUEÑO (horas dormidas según el Apple Watch; la fecha es el día en que se despierta): ${l.map(f => `${f} ${txtSueno(suenoDe(f))}`).join('; ')}.` : 'SUEÑO: sin datos (no llega del iPhone).';
+  const l = suenoDias().slice(-7);
+  return l.length ? `SUEÑO (lo apunta él; la fecha es el día en que se despierta): ${l.map(f => { const m = suenoMano(f); return `${f} ${txtSueno(suenoDe(f))}${m ? ` (${m.d}-${m.a})` : ''}`; }).join('; ')}.` : 'SUEÑO: sin datos (aún no ha apuntado ninguna noche).';
 }
 function contextoAgua() {
   const n = vasosHoy(), obj = objetivoVasos(), prev = Object.keys(S.agua || {}).filter(f => f < hoy()).sort().slice(-6).map(f => `${f} ${S.agua[f]}`).join(', ');
@@ -195,7 +219,7 @@ function cablearSalud() {
 function urlAtajo() {
   const c = confCopia(); return c ? `${c.u}?clave=${encodeURIComponent(c.k)}&tipo=salud` : '';
 }
-function comoConectarSalud(irSueno) {
+function comoConectarSalud() {
   const paso = (n, t) => `<div class="row" style="align-items:flex-start;gap:12px;margin-top:14px"><span class="num-c">${n}</span><div class="sp sm" style="line-height:1.45">${t}</div></div>`;
   const ac = t => `<b style="color:var(--acc)">${t}</b>`;
   hoja(`<div class="eyebrow">Salud del iPhone</div><div class="t2" style="margin:4px 0 6px">Conectar los pasos</div>
@@ -210,19 +234,7 @@ function comoConectarSalud(irSueno) {
     ${paso(7, `Pulsa ${ac('▶︎')} abajo y elige ${ac('Permitir siempre')}. Vuelve aquí y toca ${ac('Actualizar')}: tienen que salir tus pasos.`)}
     ${paso(8, `Ponle nombre: toca el nombre del atajo arriba → ${ac('Renombrar')} → escribe ${ac(ATAJO_PASOS)}. Así el botón «Mandar mis pasos ahora» de Actividad lo encuentra.`)}
     ${paso(9, `Para que vaya solo: pestaña ${ac('Automatización')} → ${ac('+')} → ${ac('App')} → elige la app que más abres (WhatsApp, Instagram…) → ${ac('Se abre')} → ${ac('Ejecutar inmediatamente')} → ${ac('Siguiente')} → elige tu atajo. Con el iPhone bloqueado Salud no deja leer los pasos, por eso es mejor al abrir una app que a una hora fija.`)}
-    <div class="t3" id="slSueno" style="margin-top:26px;padding-top:18px;border-top:1px solid var(--sep)">Añadir el sueño</div>
-    <div class="mut sm" style="margin-top:4px">Si duermes con el Apple Watch, el mismo atajo manda también lo que dormiste anoche. Si ya tienes el atajo, empieza aquí.</div>
-    ${paso(10, `En ${ac('Atajos')}, mantén pulsado ${ac(ATAJO_PASOS)} y toca ${ac('Editar')}. Cada acción nueva se pone abajo del todo.`)}
-    ${paso(11, `Abajo, en ${ac('Buscar acciones')}, escribe <b>número</b> y toca ${ac('Número')}. Escribe <b>0</b>.`)}
-    ${paso(12, `Busca <b>variable</b> y toca ${ac('Definir variable')}. Toca ${ac('Nombre de variable')} y escribe <b>Minutos</b>.`)}
-    ${paso(13, `Busca <b>salud</b> y toca ${ac('Buscar muestras médicas')}. Toca ${ac('Pasos')} y cámbialo por ${ac('Sueño')} (en algunos iPhone pone «Análisis del sueño»).`)}
-    ${paso(14, `En esa misma tarjeta, toca ${ac('Añadir filtro')} tres veces y déjalos así: ${ac('Fecha de fin')} · ${ac('es hoy')} (si no te deja cambiar la fecha, pon ${ac('está en los últimos')} · <b>1</b> · ${ac('días')}); ${ac('Valor')} · ${ac('no es')} · ${ac('En cama')}; ${ac('Valor')} · ${ac('no es')} · ${ac('Despierto')}.`)}
-    ${paso(15, `Busca <b>repetir</b> y toca ${ac('Repetir con cada')}. Busca <b>entre fechas</b> y toca ${ac('Obtener tiempo entre fechas')}: se mete dentro. Pon ${ac('Minutos')}; en la primera fecha elige ${ac('Ítem de repetición')} → ${ac('Fecha de inicio')} y en la segunda ${ac('Ítem de repetición')} → ${ac('Fecha de fin')}.`)}
-    ${paso(16, `Busca <b>calcular</b> y toca ${ac('Calcular')} (también dentro). Debe quedar ${ac('Tiempo entre fechas')} ${ac('+')} ${ac('Minutos')}. Luego otra ${ac('Definir variable')}: ${ac('Minutos')} = ${ac('Resultado del cálculo')}.`)}
-    ${paso(17, `Debajo de ${ac('Terminar repetición')}, otra ${ac('Calcular')}: ${ac('Minutos')} ${ac('÷')} <b>60</b>. Son tus horas dormidas. Si en el atajo aparece una acción ${ac('Detener y generar')}, bórrala.`)}
-    ${paso(18, `Mantén pulsada ${ac('Obtener contenido de URL')} y arrástrala abajo del todo. Toca la dirección, ve al final, escribe <b>&amp;sueno=</b> y toca ${ac('Resultado del cálculo')} encima del teclado. Pulsa ${ac('▶︎')}: en Inicio saldrá tu sueño de anoche.`)}
     <div class="mut xs" style="margin-top:16px">La dirección lleva tu clave privada: no la compartas.</div>`, null, sh => {
-    if (irSueno) sh.scrollTop = $('#slSueno', sh).offsetTop - 40; // el título, sin quedar bajo el asa
     $('#slCopiar').onclick = async () => { try { await navigator.clipboard.writeText(urlAtajo() + '&pasos='); toast('Dirección copiada'); } catch (e) { dialogo({ titulo: 'Copia esta dirección', texto: 'Mantén pulsado el texto y elige Copiar.', campo: urlAtajo() + '&pasos=', si: 'Listo', no: null }); } };
   });
 }
