@@ -88,9 +88,9 @@ function bienvenida(sig) {
 }
 const fotoEj = id => { const e = id && ej(id); return e && e.img ? `<div class="ini-foto"><img src="fotos/${esc(e.img)}" alt=""></div>` : ''; };
 
-// Pesarse va arriba por la mañana mientras no se haya pesado hoy
-const tocaPesarse = () => new Date().getHours() < 12 && !pesosTodos().some(x => x.f === hoy());
-const tarjetaPesarse = () => `<section class="card ini-w ancho ini-pesar"><div class="ini-et lima">${ic('bascula', 16)}Pesarte</div>${filaPeso('iniPw')}<button class="btn pri" id="iniPwOk">Guardar</button></section>`;
+// Pesarse va arriba por la mañana solo si hace 3 días o más del último pesaje (2-3 veces por semana), y «Hoy no» la quita hasta mañana
+const tocaPesarse = () => { const u = pesosTodos().slice(-1)[0]; return new Date().getHours() < 12 && !((S.avisosOcultos || {})[hoy()] || []).includes('peso') && (!u || diasEntre(u.f, hoy()) >= 3); };
+const tarjetaPesarse = () => `<section class="card ini-w ancho ini-pesar"><div class="ini-et lima">${ic('bascula', 16)}Pesarte</div>${filaPeso('iniPw')}<button class="btn pri" id="iniPwOk">Guardar</button><button class="mini" id="iniPwNo" style="display:block;margin:10px auto 0">Hoy no</button></section>`;
 
 // Widget de entreno: en curso (con el descanso en directo), hecho hoy o el próximo. toca: es lo que toca ahora (botón principal)
 function widgetEntreno(f, dia, sig, nuevo, toca) {
@@ -218,6 +218,7 @@ function vInicio() {
   on('iniPeso', () => apuntarPeso(vInicio));
   const pw = $('#iniPwOk'), antes = S.pesos;
   if (pw) cablearPeso($('.ini-pesar'), 'iniPw', pw, v => { render(); avisoDeshacerPend(`Peso apuntado: ${kg(v)} kg`, () => { S.pesos = antes; guardar(); render(); }); });
+  on('iniPwNo', () => { const f = hoy(); S.avisosOcultos = { [f]: [...((S.avisosOcultos || {})[f] || []), 'peso'] }; guardar(); render(); });
   on('iniNota', hojaNota);
   on('iniIA', () => abrirEntrenador());
   on('iniSalud', () => hojaAjuste('salud'));

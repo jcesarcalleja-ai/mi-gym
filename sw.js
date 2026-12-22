@@ -1,4 +1,4 @@
-const SELLO = '20261222045055'; // publicar.sh cambia esta línea en cada publicación: Safari solo instala el service worker nuevo si cambia ESTE archivo (no mira version.js)
+const SELLO = '20261222091205'; // publicar.sh cambia esta línea en cada publicación: Safari solo instala el service worker nuevo si cambia ESTE archivo (no mira version.js)
 // Caché ligada a BUILD (version.js, que publicar.sh sella en cada publicación): cada versión precarga todos sus
 // archivos en una caché nueva y borra la vieja. Así todo, también la página, sale de la caché al momento (aunque en el
 // gym no haya cobertura) y siempre es de la misma versión. Solo version.txt va a la red: es lo que avisa de que hay
